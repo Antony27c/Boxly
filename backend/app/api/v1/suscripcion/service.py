@@ -113,6 +113,20 @@ def plan_del_taller(db: Session, taller: Taller) -> Plan:
     return plan_o_404(db, taller.plan_codigo, solo_activos=False)
 
 
+def plan_proximo(db: Session, taller: Taller) -> Plan | None:
+    """Plan que eligió el taller para el próximo período, si hay uno pendiente."""
+    if taller.plan_proximo_codigo is None:
+        return None
+    return plan_o_404(db, taller.plan_proximo_codigo, solo_activos=False)
+
+
+def plan_a_cobrar(db: Session, taller: Taller) -> Plan:
+    """El plan del próximo pago: el elegido para el próximo período o, sin
+    cambio pendiente, el actual. Es el monto de la preapproval y el que tiene
+    que coincidir con cada cobro de Mercado Pago."""
+    return plan_proximo(db, taller) or plan_del_taller(db, taller)
+
+
 def estado_del_taller(taller: Taller) -> str:
     """Estado de la suscripción según el vencimiento y el tipo de acceso."""
     return estado_suscripcion(taller.suscripcion_vence_en, tipo_acceso=taller.tipo_acceso)
@@ -143,17 +157,19 @@ def funciones_efectivas(db: Session, taller: Taller) -> list[str]:
 def armar_suscripcion(db: Session, taller: Taller) -> SuscripcionResponse:
     """SuscripcionResponse del taller: la usa el taller y también la plataforma."""
     plan = plan_del_taller(db, taller)
+    proximo = plan_proximo(db, taller)
     vence_en = taller.suscripcion_vence_en
     fin_gracia, fin_acceso = fechas_limite(vence_en, tipo_acceso=taller.tipo_acceso)
     return SuscripcionResponse(
         plan=PlanResponse.model_validate(plan),
+        plan_proximo=PlanResponse.model_validate(proximo) if proximo else None,
         vence_en=vence_en,
         estado=estado_del_taller(taller),
         dias_para_vencer=dias_para_vencer(vence_en),
         cobro_automatico=taller.cobro_automatico,
         personal_activo=personal_activo(db, taller.id),
         max_personal=plan.max_personal,
-        proximo_monto=plan.precio_mensual,
+        proximo_monto=(proximo or plan).precio_mensual,
         tipo_acceso=taller.tipo_acceso,
         adicionales=[
             AdicionalResponse.model_validate(a) for a in adicionales_vigentes(db, taller.id)
@@ -200,14 +216,37 @@ def exigir_cupo_plan(db: Session, taller: Taller, plan: Plan) -> None:
         )
 
 
-def cambiar_plan(db: Session, taller: Taller, codigo: str) -> SuscripcionResponse:
-    """Cambio de plan compartido por el taller y por la plataforma.
+def elegir_plan(db: Session, taller: Taller, codigo: str) -> SuscripcionResponse:
+    """El taller elige su plan: rige desde el próximo período, con el próximo
+    pago aprobado (``aplicar_pago_aprobado``). Hasta entonces sigue el plan
+    vigente, así una demo o un piloto no suben gratis y un taller pago no usa
+    un plan más caro que el que pagó (ni baja justo antes del cobro).
 
-    Rige ya; el precio nuevo se cobra desde el próximo período. Solo planes
-    activos: uno inactivo o inexistente responde 404."""
+    Elegir el plan vigente cancela el cambio pendiente. El cupo de personal se
+    valida contra el plan elegido: con más personal que su límite, 409 (el
+    administrador puede dar de baja personal aunque el taller esté en solo
+    lectura o suspendido, ver core/dependencies.py). Solo planes activos."""
+    plan = plan_o_404(db, codigo, solo_activos=True)
+    if plan.codigo == taller.plan_codigo:
+        taller.plan_proximo_codigo = None
+    else:
+        exigir_cupo_plan(db, taller, plan)
+        taller.plan_proximo_codigo = plan.codigo
+    db.add(taller)
+    db.commit()
+    db.refresh(taller)
+    avisar_cambio_plan(taller, plan)
+    return armar_suscripcion(db, taller)
+
+
+def cambiar_plan(db: Session, taller: Taller, codigo: str) -> SuscripcionResponse:
+    """Cambio de plan de la plataforma (superadmin): rige ya y descarta el
+    cambio que el taller tuviera pendiente. Solo planes activos: uno inactivo
+    o inexistente responde 404."""
     plan = plan_o_404(db, codigo, solo_activos=True)
     exigir_cupo_plan(db, taller, plan)
     taller.plan_codigo = plan.codigo
+    taller.plan_proximo_codigo = None
     db.add(taller)
     db.commit()
     db.refresh(taller)
@@ -416,10 +455,14 @@ def registrar_pago_manual(
 
 
 def aplicar_pago_aprobado(taller: Taller, pagado_hasta: date) -> None:
-    """Un pago aprobado extiende el vencimiento y, si el taller era demo o
-    piloto, lo pasa a pago (docs/Oferta.md)."""
+    """Un pago aprobado extiende el vencimiento, aplica el plan que el taller
+    eligió para el próximo período y, si el taller era demo o piloto, lo pasa
+    a pago (docs/Oferta.md)."""
     taller.suscripcion_vence_en = pagado_hasta
     taller.tipo_acceso = ACCESO_PAGO
+    if taller.plan_proximo_codigo is not None:
+        taller.plan_codigo = taller.plan_proximo_codigo
+        taller.plan_proximo_codigo = None
 
 
 def pago_response(db: Session, pago: PagoSuscripcion) -> PagoSuscripcionResponse:

@@ -37,7 +37,7 @@ class OrdenBase(BaseModel):
 class OrdenCreate(OrdenBase):
     vehiculo_id:int
     mecanico_id: Optional[int]= None
-    costo_estimado: Optional[Decimal] = Field(default=None, ge=0)
+    costo_estimado: Optional[Decimal] = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     fecha_estimada_entrega: Optional[datetime]= None
 
 class OrdenUpdate(BaseModel):
@@ -45,14 +45,15 @@ class OrdenUpdate(BaseModel):
     mecanico_id: Optional[int]=None
     descripcion_ingreso: Optional[str]=None
     comentario_cambio: Optional[str]= None
-    costo_estimado: Optional[Decimal]= Field(default= None, ge=0)
-    costo_final: Optional[Decimal]= Field(default= None, ge=0)
+    costo_estimado: Optional[Decimal]= Field(default= None, ge=0, max_digits=12, decimal_places=2)
+    # Fijar el costo final emite el cobro: mismas reglas que POST /cobro.
+    costo_final: Optional[Decimal]= Field(default= None, gt=0, max_digits=12, decimal_places=2)
     fecha_estimada_entrega: Optional[datetime]= None
     fecha_entrega: Optional[datetime]= None
     diagnostico: Optional[str]=None
 
 class CobroRequest(BaseModel):
-    monto: Optional[Decimal] = Field(default=None, gt=0)
+    monto: Optional[Decimal] = Field(default=None, gt=0, max_digits=12, decimal_places=2)
 
 
 class PagoLocalRequest(BaseModel):

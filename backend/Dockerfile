@@ -12,8 +12,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-# gunicorn no está en requirements.txt: se instala acá sin tocar ese archivo.
-RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
+# gunicorn está en requirements.txt (versión fija), igual que en la CI.
+RUN pip install --no-cache-dir -r requirements.txt
 
 RUN groupadd --system boxly && useradd --system --gid boxly --home-dir /app boxly
 

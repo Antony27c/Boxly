@@ -205,12 +205,18 @@ def _exigir_sin_superadmin(rol: RolUsuario | None) -> None:
 def _exigir_cupo_personal(db: Session, taller_id: int | None) -> None:
     """Límite de personal del plan del taller (docs/Suscripciones.md, S1):
     crear o reactivar personal por encima de ``max_personal`` → 409.
-    Las cuentas de cliente no cuentan y ``max_personal`` null no limita."""
+    Las cuentas de cliente no cuentan y ``max_personal`` null no limita.
+    Con un plan elegido para el próximo período rige el más restrictivo de los
+    dos: si no, se sumaba personal con el plan grande y se pagaba el chico."""
     if taller_id is None:
         return
     taller = db.get(Taller, taller_id)
-    plan = db.get(Plan, taller.plan_codigo) if taller is not None else None
-    if plan is None or plan.max_personal is None:
+    codigos = (
+        {taller.plan_codigo, taller.plan_proximo_codigo} - {None} if taller is not None else set()
+    )
+    planes = [p for p in (db.get(Plan, c) for c in codigos) if p and p.max_personal is not None]
+    plan = min(planes, key=lambda p: p.max_personal, default=None)
+    if plan is None:
         return
     if personal_activo(db, taller_id) >= plan.max_personal:
         raise ErrorConCodigo(

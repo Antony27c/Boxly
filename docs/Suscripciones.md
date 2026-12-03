@@ -56,7 +56,7 @@ registrado_por_id (null si fue automático), creado_en`.
 `registrado_por` (nombre|null).
 
 Un pago aprobado extiende `suscripcion_vence_en`: `periodo_desde = max(vence_en + 1,
-hoy)`, `periodo_hasta = periodo_desde + 1 mes - 1 día` (o los meses que indique).
+hoy)`, `periodo_hasta = periodo_desde + 1 mes - 1 día` (o los meses que indique), y aplica el `plan_proximo` si hay uno.
 El cobro del abono es solo Mercado Pago (`docs/Oferta.md`: sin transferencias); el
 pago manual de este contrato queda como herramienta interna de la plataforma para
 ajustes, cortesías y pilotos.
@@ -69,7 +69,7 @@ Taller (administrador; GET también recepción y mecánico para ver el aviso):
 | --- | --- | --- |
 | GET | `/api/v1/suscripcion` | `SuscripcionResponse` |
 | GET | `/api/v1/suscripcion/planes` | `list[PlanResponse]` activos |
-| PUT | `/api/v1/suscripcion/plan` | `{plan}` → `SuscripcionResponse`. Rige ya; el precio nuevo, desde el próximo período. Bajar a un plan con menos lugar que el personal activo: 409 `"Tu personal activo supera el límite de ese plan"`. |
+| PUT | `/api/v1/suscripcion/plan` | `{plan}` → `SuscripcionResponse`. No rige ya: queda en `plan_proximo` y se aplica con el próximo pago aprobado (vale igual para pago, demo y piloto: una demo o un piloto no suben gratis y un taller pago no usa un plan más caro que el que pagó). Elegir el plan vigente cancela el cambio pendiente. Elegir un plan con menos lugar que el personal activo: 409 `"Tu personal activo supera el límite de ese plan"`. |
 | GET | `/api/v1/suscripcion/pagos` | `list[PagoSuscripcionResponse]` del taller |
 
 Plataforma (superadmin):
@@ -79,13 +79,23 @@ Plataforma (superadmin):
 | GET | `/api/v1/plataforma/planes` | todos los planes |
 | PUT | `/api/v1/plataforma/planes/{codigo}` | `{nombre?, precio_mensual?, max_personal?, activo?}` → `PlanResponse` |
 | GET | `/api/v1/plataforma/talleres/{id}/suscripcion` | `SuscripcionResponse` + `pagos` |
-| PUT | `/api/v1/plataforma/talleres/{id}/plan` | `{plan}`; mismas reglas que el taller |
+| PUT | `/api/v1/plataforma/talleres/{id}/plan` | `{plan}`; rige ya y descarta el `plan_proximo` del taller; mismo 409 de personal |
 | POST | `/api/v1/plataforma/talleres/{id}/pagos` | `{monto, meses (1-12, default 1), referencia?, fecha?}` → `201 PagoSuscripcionResponse` (manual, aprobado) y extiende el vencimiento |
 | POST | `/api/v1/plataforma/talleres/{id}/vencimiento` | `{vence_en}` → ajuste manual (cortesía o corrección), queda en auditoría |
 
 `TallerResumen` (P1) suma `plan_codigo`, `suscripcion_estado`, `suscripcion_vence_en`.
 
-Límite de personal en `/api/v1/users`: crear o reactivar personal por encima de
+`SuscripcionResponse` suma `plan_proximo: PlanResponse|null`; con un cambio pendiente
+`proximo_monto` es su precio. Columna `talleres.plan_proximo_codigo` (FK `planes`, null =
+sin cambio pendiente).
+
+Baja de personal con el taller bloqueado: el administrador puede listar usuarios
+(`GET /api/v1/users`) y dar de baja personal (`DELETE /api/v1/users/{id}`) aunque el
+taller esté en solo lectura o suspendido. Es la salida de una demo de Pro vencida con más
+personal que Esencial; crear o reactivar sigue bloqueado.
+
+Límite de personal en `/api/v1/users` (con un `plan_proximo`, rige el más restrictivo de
+los dos): crear o reactivar personal por encima de
 `max_personal` → 409 `"Tu plan permite hasta N usuarios del personal. Pasá a un plan
 mayor para sumar más."`.
 
@@ -103,7 +113,11 @@ en dev+debug.
 | POST | `/api/v1/suscripcion/webhook` | sin auth, firma verificada como el webhook de pagos; `preapproval` → actualiza `cobro_automatico`; `authorized_payment` aprobado → `pago_suscripcion` (medio mercadopago) y extiende el vencimiento; idempotente por `mp_payment_id` |
 | POST | `/api/v1/suscripcion/simular-cobro` | solo dev+debug: simula un cobro aprobado o rechazado |
 
-Cambio de plan con cobro automático: actualizar el monto de la preapproval.
+Cambio de plan con cobro automático: actualizar el monto de la preapproval al precio del
+plan a cobrar (`plan_proximo` o, sin cambio pendiente, el vigente). Cada `authorized_payment`
+aprobado tiene que coincidir con ese precio: si no, el pago queda `pendiente` para revisión
+(no extiende el vencimiento ni aplica el plan) con una fila de auditoría
+(`entidad = pago_suscripcion`).
 
 ## S3. El mecánico no pone precios (backend)
 

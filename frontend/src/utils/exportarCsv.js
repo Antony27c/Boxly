@@ -2,16 +2,28 @@
 // es-AR: separador ";", UTF-8 con BOM (para que las tildes se lean bien) y
 // números con punto decimal sin separador de miles.
 
+import { descargarBlob } from '@/lib/descargas'
 import { hoyAR } from '@/lib/fechas'
 
 const BOM = String.fromCharCode(0xfeff)
 const SEPARADOR = ';'
 const SALTO = '\r\n'
 
+// Inyección de fórmulas: Excel ejecuta una celda que empieza con = + - @ o
+// tab/retorno (un nombre de mecánico "=HYPERLINK(...)", por ejemplo). Se le
+// antepone un apóstrofo para que quede como texto. Un número puro (un balance
+// negativo como "-1500.50") no es fórmula y se deja tal cual.
+const INICIO_FORMULA = /^[=+\-@\t\r]/
+const NUMERO = /^[-+]?\d+(\.\d+)?$/
+
+function neutralizar(texto) {
+  return INICIO_FORMULA.test(texto) && !NUMERO.test(texto) ? `'${texto}` : texto
+}
+
 // Solo se entrecomilla lo que hace falta: comillas, separador o saltos de línea.
 // Las comillas internas se escapan duplicándolas (""hola"").
 function escapar(valor) {
-  const texto = String(valor ?? '')
+  const texto = neutralizar(String(valor ?? ''))
   return /[";\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto
 }
 
@@ -37,20 +49,8 @@ export function exportarCsv(nombreArchivo, columnas, filas) {
   }
   const csv = BOM + lineas.join(SALTO) + SALTO
 
-  if (
-    typeof document !== 'undefined' &&
-    typeof Blob !== 'undefined' &&
-    typeof URL !== 'undefined' &&
-    typeof URL.createObjectURL === 'function'
-  ) {
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const enlace = document.createElement('a')
-    enlace.href = url
-    enlace.download = nombreArchivo
-    document.body.appendChild(enlace)
-    enlace.click()
-    enlace.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+  if (typeof Blob !== 'undefined') {
+    descargarBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nombreArchivo)
   }
 
   return csv

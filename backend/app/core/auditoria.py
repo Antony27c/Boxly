@@ -11,7 +11,8 @@ del usuario en cada fila.
 
 El registro nunca cambia la respuesta: cualquier excepción se loguea con
 logger.exception y se sigue de largo. En POST /api/v1/auth/login se lee el
-body (sin consumirlo para la app) y se guarda solo el email intentado.
+body (sin consumirlo para la app) y se guarda solo el email intentado, si
+tiene forma de email (ver ``_email_valido``).
 
 La IP auditada es la de la conexión (app.core.ip): no se lee X-Forwarded-For
 a mano porque se puede falsear; detrás de un proxy la reescribe uvicorn.
@@ -20,6 +21,7 @@ import json
 import logging
 import urllib.parse
 
+from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import func, select
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -142,8 +144,20 @@ def _email_del_login(scope: Scope, cuerpo: bytes) -> str | None:
             email = campos.get("email", [None])[0]
         else:
             return None
-        return str(email)[:120] if email else None
+        return _email_valido(email)
     except Exception:
+        return None
+
+
+def _email_valido(email) -> str | None:
+    """El email intentado, solo si tiene forma de email (como el que valida
+    LoginRequest). Lo que no lo es (``=HYPERLINK(...)``, basura, un 422) no
+    se guarda: es texto anónimo que después termina en el CSV de auditoría."""
+    if not isinstance(email, str) or len(email) > 120:
+        return None
+    try:
+        return validate_email(email, check_deliverability=False).normalized
+    except EmailNotValidError:
         return None
 
 

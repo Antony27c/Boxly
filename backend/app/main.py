@@ -2,8 +2,7 @@ import logging
 
 from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import text
 
 # Importar modelos para que Base.metadata los registre.
@@ -15,6 +14,7 @@ from app.core.config import UPLOADS_DIR, get_settings
 from app.core.enmascarado import EnmascaradoSoporteMiddleware
 from app.core.errores import registrar_manejador_errores
 from app.core.exceptions import register_exception_handlers
+from app.core.imagenes import archivo_firmado
 from app.core.logging_config import configurar_logging
 from app.core.rate_limit import configurar_rate_limit
 from app.db.session import SessionLocal
@@ -65,7 +65,20 @@ def create_app() -> FastAPI:
     configurar_rate_limit(app)
     app.include_router(api_router)
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+
+    # Fotos de órdenes: sin estáticos públicos. Solo con una URL firmada y
+    # vigente, que la API entrega a quien puede ver la orden (app/core/imagenes.py).
+    @app.get("/uploads/s/{vence}/{firma}/{ruta:path}", include_in_schema=False)
+    def archivo_subido(vence: str, firma: str, ruta: str):
+        archivo, tipo, restante = archivo_firmado(vence, firma, ruta)
+        return FileResponse(
+            archivo,
+            media_type=tipo,
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": f"private, max-age={restante}",
+            },
+        )
 
     @app.get("/", tags=["Health"])
     def health():

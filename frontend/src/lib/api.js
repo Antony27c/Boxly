@@ -1,4 +1,9 @@
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+import { descargarBlob, nombreDeDescarga } from '@/lib/descargas'
+
+/* Origen de la API. Vacío = mismo origen (en dev vite proxea /api). El
+   fallback a localhost:8000 es solo para desarrollo: un build de producción
+   sin VITE_API_URL llama a su propio origen. */
+const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
 /* Códigos estables que el backend suma a algunos errores ({detail, codigo}).
    El frontend reconoce los errores por acá y nunca por el texto del detail,
@@ -37,6 +42,9 @@ export function setUnauthorizedHandler(fn) {
 let tallerSoporte = null
 export function setTallerSoporte(id) {
   tallerSoporte = id ?? null
+}
+export function getTallerSoporte() {
+  return tallerSoporte
 }
 
 /* Cuando el backend responde 403 con el código `soporte_sin_acceso` (el
@@ -82,7 +90,10 @@ export function urlArchivo(ruta) {
   return `${BASE_URL}${ruta.startsWith('/') ? '' : '/'}${ruta}`
 }
 
-async function enviar(path, { method = 'GET', body, token, form = false } = {}) {
+/* Única salida de red del front: todo request (JSON o binario) pasa por acá
+   para llevar el token y el header de soporte y manejar 401/403 igual.
+   Con `blob: true` la respuesta OK se devuelve como Blob (descargas). */
+async function enviar(path, { method = 'GET', body, token, form = false, blob = false } = {}) {
   const headers = {}
   if (token) headers.Authorization = `Bearer ${token}`
   if (tallerSoporte != null) headers['X-Taller-Soporte'] = String(tallerSoporte)
@@ -104,6 +115,8 @@ async function enviar(path, { method = 'GET', body, token, form = false } = {}) 
   } catch {
     throw new ApiError('No hay conexión con el servidor. Intentá de nuevo en unos minutos.', 0)
   }
+
+  if (blob && response.ok) return { datos: await response.blob(), headers: response.headers }
 
   const texto = await response.text()
   let datos
@@ -151,6 +164,12 @@ export const api = {
   patch: (path, body, token) => request(path, { method: 'PATCH', body, token }),
   del: (path, token) => request(path, { method: 'DELETE', token }),
   subir: (path, formData, token) => request(path, { method: 'POST', body: formData, token }),
+  /* Descarga un archivo del servidor (ZIP, CSV): mismo manejo de errores que
+     el resto y el nombre que mande Content-Disposition (o `nombre`). */
+  descargar: async (path, token, nombre) => {
+    const { datos, headers } = await enviar(path, { token, blob: true })
+    descargarBlob(datos, nombreDeDescarga(headers, nombre))
+  },
 }
 
 export const authApi = {

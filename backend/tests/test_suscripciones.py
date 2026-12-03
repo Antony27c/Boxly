@@ -270,12 +270,12 @@ def test_cambio_de_plan_taller_y_plataforma(api, datos):
     r = api.put("/api/v1/suscripcion/plan", headers=h, json={"plan": "no_existe"})
     assert r.status_code == 404
 
-    # El taller sube a pro y rige ya.
+    # El taller elige pro: rige con el próximo pago, hasta entonces sigue esencial.
     r = api.put("/api/v1/suscripcion/plan", headers=h, json={"plan": "pro"})
     assert r.status_code == 200, r.text
-    assert r.json()["plan"]["codigo"] == "pro"
-    assert r.json()["plan"]["precio_mensual"] == "79000.00"
-    assert r.json()["max_personal"] == 10
+    assert r.json()["plan"]["codigo"] == "esencial"
+    assert r.json()["plan_proximo"]["codigo"] == "pro"
+    assert r.json()["proximo_monto"] == "79000.00"
 
     # La plataforma cambia el plan del taller 2 (pro -> profesional).
     r = api.put(f"/api/v1/plataforma/talleres/{t2}/plan", headers=hs,
@@ -300,8 +300,9 @@ def test_bajar_de_plan_con_personal_de_mas_da_409(api, datos):
     assert r.status_code == 409
     assert r.json()["detail"] == MSG_TOPE_PLAN
 
-    # Del lado del taller: subir a pro, sumar un cuarto y bajar -> 409.
-    assert api.put("/api/v1/suscripcion/plan", headers=h,
+    # Del lado del taller: pasar a pro (la plataforma, rige ya), sumar un
+    # cuarto y elegir esencial -> 409.
+    assert api.put("/api/v1/plataforma/talleres/1/plan", headers=hs,
                    json={"plan": "pro"}).status_code == 200
     r = api.post("/api/v1/users", headers=h, json={
         "nombre": "Mec", "apellido": "Nuevo", "email": "mec_nuevo@x.com",

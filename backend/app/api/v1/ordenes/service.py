@@ -4,7 +4,6 @@ from typing import List, Optional
 
 import anyio
 from fastapi import BackgroundTasks, HTTPException, UploadFile, status
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -92,11 +91,59 @@ class OrdenService:
         if orden.pagada:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La orden ya está pagada")
 
+    def _orden_bloqueada(self, db: Session, orden_id: int) -> Orden:
+        """La orden con lock y datos frescos (ver OrdenRepository.obtener_bloqueada)."""
+        orden = orden_repository.obtener_bloqueada(db, orden_id)
+        if orden is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Orden no encontrada")
+        return orden
+
     def _aprobar_cobro(self, orden: Orden, monto, usuario_id: int) -> None:
+        # Sin propuesta previa (el flujo actual) quien emite el cobro es también
+        # quien fija el monto; una propuesta vieja ('pendiente') se conserva
+        # para saber qué se había propuesto y quién.
+        if orden.cobro_estado != "pendiente":
+            orden.monto_propuesto = monto
+            orden.cobro_propuesto_por_id = usuario_id
         orden.costo_final = monto
         orden.cobro_estado = "aprobado"
         orden.cobro_aprobado_por_id = usuario_id
         orden.cobro_aprobado_en = datetime.now(timezone.utc)
+
+    def _fijar_cobro(self, orden: Orden, monto, usuario_id: int) -> bool:
+        """Única vía para emitir o aprobar el cobro: POST /cobro, POST
+        /cobro/aprobar y PATCH costo_final validan lo mismo.
+
+        La orden tiene que venir de `_orden_bloqueada`: con el lock, un
+        agregar_detalle o un pago en paralelo no pueden colarse entre la
+        validación y la escritura. Devuelve False si el cobro ya estaba
+        emitido por ese mismo monto (doble clic): no cambia nada ni se
+        vuelve a avisar al cliente.
+        """
+        self._validar_cobrable(orden)
+        # Reemitir pisaría el monto de un link de pago que el cliente ya
+        # puede tener: primero se anula (eso rechaza los pagos pendientes).
+        if orden.cobro_estado == "aprobado":
+            if monto is not None and monto == orden.costo_final:
+                return False
+            raise ErrorConCodigo(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="El cobro ya está emitido; anulalo para emitir otro",
+                codigo=COBRO_EMITIDO,
+            )
+        if any(pago.estado in ("pendiente", "aprobado") for pago in orden.pagos):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="La orden tiene un pago pendiente o aprobado; no se puede cambiar el costo final",
+            )
+        if any(d.precio_unitario is None for d in orden.detalles):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Hay trabajos sin cotizar")
+        if monto is None or monto <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Indicá el monto a cobrar",
+            )
+        self._aprobar_cobro(orden, monto, usuario_id)
+        return True
 
     def _avisar_cobro(self, orden: Orden, background_tasks: BackgroundTasks | None) -> None:
         if background_tasks is None or not orden.cliente or not orden.cliente.email:
@@ -109,33 +156,24 @@ class OrdenService:
     ) -> Orden:
         if usuario.rol == RolUsuario.mecanico:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="El mecánico no emite cobros")
-        orden = self.obtener_detalle_orden(db, orden_id)
-        self._validar_cobrable(orden)
-        if any(d.precio_unitario is None for d in orden.detalles):
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Hay trabajos sin cotizar")
-        if monto is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Indicá el monto a cobrar",
-            )
-        self._aprobar_cobro(orden, monto, usuario.id)
+        orden = self._orden_bloqueada(db, orden_id)
+        emitido = self._fijar_cobro(orden, monto, usuario.id)
         orden = orden_repository.guardar_cambios(db, orden)
-        self._avisar_cobro(orden, background_tasks)
+        if emitido:
+            self._avisar_cobro(orden, background_tasks)
         return orden
 
     def aprobar_cobro(
         self, db: Session, orden_id: int, monto, usuario_id: int,
         background_tasks: BackgroundTasks | None = None,
     ) -> Orden:
-        orden = self.obtener_detalle_orden(db, orden_id)
-        self._validar_cobrable(orden)
-        monto = monto or orden.monto_propuesto
-        if not monto:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="No hay un cobro propuesto para aprobar",
-            )
-        self._aprobar_cobro(orden, monto, usuario_id)
+        """Aprueba un cobro propuesto (órdenes viejas en 'pendiente') o lo emite
+        con el monto indicado; mismas reglas que emitir_cobro."""
+        orden = self._orden_bloqueada(db, orden_id)
+        emitido = self._fijar_cobro(orden, monto or orden.monto_propuesto, usuario_id)
         orden = orden_repository.guardar_cambios(db, orden)
-        self._avisar_cobro(orden, background_tasks)
+        if emitido:
+            self._avisar_cobro(orden, background_tasks)
         return orden
 
     def anular_cobro(self, db: Session, orden_id: int, usuario: Usuario) -> Orden:
@@ -148,9 +186,7 @@ class OrdenService:
         """
         # Mismo lock que registrar_pago_local: serializa con el webhook de MP,
         # que también bloquea la orden antes de aprobar un pago.
-        if db.scalar(select(Orden.id).where(Orden.id == orden_id).with_for_update()) is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Orden no encontrada")
-        orden = self.obtener_detalle_orden(db, orden_id)
+        orden = self._orden_bloqueada(db, orden_id)
         if orden.pagada:
             raise ErrorConCodigo(
                 status_code=status.HTTP_409_CONFLICT,
@@ -166,6 +202,8 @@ class OrdenService:
         orden.cobro_estado = None
         orden.cobro_aprobado_por_id = None
         orden.cobro_aprobado_en = None
+        orden.monto_propuesto = None
+        orden.cobro_propuesto_por_id = None
         for pago in orden.pagos:
             if pago.estado == "pendiente":
                 pago.estado = "rechazado"
@@ -186,9 +224,7 @@ class OrdenService:
         camino que un pago online aprobado y las métricas lo cuentan igual.
         """
         # Lock de la orden: dos registros simultáneos no pueden pagarla dos veces.
-        if db.scalar(select(Orden.id).where(Orden.id == orden_id).with_for_update()) is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Orden no encontrada")
-        orden = self.obtener_detalle_orden(db, orden_id)
+        orden = self._orden_bloqueada(db, orden_id)
         if orden.pagada:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La orden ya está pagada")
         if orden.cobro_estado != "aprobado" or orden.costo_final is None:
@@ -332,8 +368,9 @@ class OrdenService:
         self, db: Session, orden_id: int, datos: OrdenUpdate, usuario_id: int,
         background_tasks: BackgroundTasks | None = None,
     ) -> Orden:
-       
-        orden = self.obtener_detalle_orden(db, orden_id)
+        # Lock primero: dos "Cancelar" a la vez no pueden ver las dos la orden
+        # abierta y devolver el stock dos veces.
+        orden = self._orden_bloqueada(db, orden_id)
         # El PATCH también lo puede hacer el mecánico: la exposición de dinero
         # va por rol (administración y recepción sí ven precios y montos).
         orden.sin_dinero = db.get(Usuario, usuario_id).rol == RolUsuario.mecanico
@@ -363,13 +400,9 @@ class OrdenService:
 
         notificar_estado = None
 
-        if datos.costo_final is not None:
-            self._validar_cobrable(orden)
-            if any(pago.estado in ("pendiente", "aprobado") for pago in orden.pagos):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="La orden tiene un pago pendiente o aprobado; no se puede cambiar el costo final",
-                )
+        cobro_emitido = datos.costo_final is not None and self._fijar_cobro(
+            orden, datos.costo_final, usuario_id
+        )
         if datos.mecanico_id is not None:
             self._validar_mecanico(db,datos.mecanico_id)
        
@@ -420,17 +453,14 @@ class OrdenService:
             "descripcion_ingreso",
             "diagnostico",
             "costo_estimado",
-            "costo_final",
             "fecha_estimada_entrega",
             "fecha_entrega",
         ):
             valor= getattr(datos, campo)
             if valor is not None:
                 setattr(orden, campo, valor)
-        if datos.costo_final is not None:
-            self._aprobar_cobro(orden, datos.costo_final, usuario_id)
         orden = orden_repository.guardar_cambios(db, orden)
-        if datos.costo_final is not None:
+        if cobro_emitido:
             self._avisar_cobro(orden, background_tasks)
         if notificar_estado and background_tasks is not None and orden.cliente and orden.cliente.email:
             background_tasks.add_task(
@@ -527,7 +557,7 @@ class OrdenService:
         return respuesta
 
     def eliminar_orden(self, db:Session, orden_id:int) -> Orden:
-        orden = self.obtener_detalle_orden(db, orden_id)
+        orden = self._orden_bloqueada(db, orden_id)
         if orden.estado != "pendiente":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -609,7 +639,7 @@ class OrdenService:
         self, db: Session, orden_id: int, datos: DetalleOrdenCreate,
         usuario: Usuario,
     ) -> DetalleOrdenResponse:
-        orden= self.obtener_detalle_orden(db, orden_id)
+        orden = self._orden_bloqueada(db, orden_id)
         self._validar_orden_editable(orden)
         es_mecanico = usuario.rol == RolUsuario.mecanico
         if es_mecanico and datos.precio_unitario is not None:
@@ -670,7 +700,7 @@ class OrdenService:
         datos: DetallePrecioUpdate, usuario_id: int,
     ) -> DetalleOrdenResponse:
         """Cotiza o corrige el precio de una línea (administración y recepción)."""
-        orden = self.obtener_detalle_orden(db, orden_id)
+        orden = self._orden_bloqueada(db, orden_id)
         self._validar_orden_editable(orden)
         detalle = orden_repository.obtener_detalle(db, orden_id, detalle_id)
         if detalle is None:
@@ -692,11 +722,17 @@ class OrdenService:
         return self._a_response_detalle(orden_repository.guardar_detalle(db, detalle))
 
     def quitar_detalle( self, db:Session, orden_id: int, detalle_id:int, usuario_id:int) -> None:
-        orden= self.obtener_detalle_orden(db, orden_id)
+        orden = self._orden_bloqueada(db, orden_id)
         self._validar_orden_editable(orden)
 
         detalle = orden_repository.obtener_detalle(db, orden_id, detalle_id)
         if detalle is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Linea no encontrada en esta Orden",
+            )
+        # El stock vuelve solo si este request borró la línea: un DELETE que
+        # llega tarde (doble clic) borra 0 filas y no devuelve nada.
+        if not orden_repository.borrar_detalle(db, detalle):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Linea no encontrada en esta Orden",
             )
@@ -712,7 +748,7 @@ class OrdenService:
             estado_nuevo=orden.estado,
             comentario=f"Linea quitada: {detalle.cantidad} x {detalle.descripcion}",
         )
-        orden_repository.eliminar_detalle(db, detalle)
+        db.commit()
     def listar_imagenes(self, db:Session, orden_id: int) -> List[ImagenOrdenResponse]:
         self.obtener_detalle_orden(db, orden_id)
         return [

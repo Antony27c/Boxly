@@ -3,6 +3,8 @@ fastapi==0.141.1
 fastapi-mail==1.4.0
 httpx==0.28.1
 uvicorn[standard]==0.52.4
+# Servidor de producción (Dockerfile): gunicorn con workers de uvicorn.
+gunicorn==23.0.0
 pydantic==2.13.4
 pydantic-settings==2.15.0
 email-validator==2.3.0

@@ -10,9 +10,11 @@ import useRecurso from '@/hooks/useRecurso'
 import { etiquetaFuncion, funcionesDePlan } from '@/lib/funcionesPlan'
 import { suscripcionService } from '@/services/suscripcion'
 import { pesos } from '@/utils/formato'
+import BajaPersonal from './BajaPersonal'
 import { esDemo } from './finDemo'
 import {
   AVISO_COBRO_NO_HABILITADO,
+  AVISO_SIN_LINK_DE_PAGO,
   DIAS_DEMO,
   loQueSePierde,
   mensajeErrorPlan,
@@ -38,9 +40,13 @@ export function ListaFunciones({ funciones, className = '' }) {
 
 /* Confirmación del plan elegido. Si el taller pierde algo (funciones que usa
    hoy o lugar para su personal), se lo lista antes de confirmar; si el
-   personal no entra, no se puede confirmar hasta desactivar a alguien. */
-function ConfirmarPlan({ plan, suscripcion, demo, error, aviso, procesando, onConfirmar, onCerrar }) {
+   personal no entra, no se puede confirmar hasta desactivar a alguien (se
+   puede desde acá, aunque el taller esté en solo lectura o suspendido). */
+function ConfirmarPlan({
+  plan, suscripcion, demo, error, aviso, procesando, onConfirmar, onCerrar, onCambio,
+}) {
   const perdida = loQueSePierde(suscripcion, plan)
+  const actual = plan.codigo === suscripcion?.plan?.codigo
   const precio = `El plan ${plan.nombre} cuesta ${pesos(plan.precio_mensual)} por mes.`
   return (
     <Modal abierto titulo={`Pasar a ${plan.nombre}`} onCerrar={procesando ? () => {} : onCerrar} ancho="max-w-md">
@@ -48,7 +54,9 @@ function ConfirmarPlan({ plan, suscripcion, demo, error, aviso, procesando, onCo
         <p className="text-muted">
           {demo
             ? `${precio} Después de confirmar, activás el débito automático en Mercado Pago.`
-            : `${precio} El precio nuevo rige desde el próximo período; el actual no se prorratea.`}
+            : actual
+              ? `${precio} Seguís con tu plan actual y se cancela el cambio que tenías elegido.`
+              : `${precio} Rige desde tu próximo pago: hasta entonces seguís con tu plan actual.`}
         </p>
         {perdida.hayPerdida && (
           <div className="rounded-box border border-amber/50 bg-amber/10 p-3">
@@ -60,13 +68,14 @@ function ConfirmarPlan({ plan, suscripcion, demo, error, aviso, procesando, onCo
               {perdida.sobran > 0 && (
                 <li>
                   Lugar para todo tu personal: tenés {suscripcion.personal_activo} personas activas y{' '}
-                  {plan.nombre} permite hasta {plan.max_personal}. Desactivá a {perdida.sobran} desde
-                  Usuarios antes de cambiar.
+                  {plan.nombre} permite hasta {plan.max_personal}. Desactivá a {perdida.sobran} antes
+                  de cambiar.
                 </li>
               )}
             </ul>
           </div>
         )}
+        {perdida.sobran > 0 && <BajaPersonal onBaja={onCambio} />}
         {error && <Alert>{error}</Alert>}
         {aviso && <Alert tipo="warning">{aviso}</Alert>}
       </div>
@@ -75,7 +84,7 @@ function ConfirmarPlan({ plan, suscripcion, demo, error, aviso, procesando, onCo
           Cancelar
         </Button>
         <Button onClick={onConfirmar} cargando={procesando} disabled={perdida.sobran > 0}>
-          {demo ? `Seguir con ${plan.nombre}` : 'Cambiar plan'}
+          {demo ? `Seguir con ${plan.nombre}` : actual ? 'Seguir con este plan' : 'Cambiar plan'}
         </Button>
       </div>
     </Modal>
@@ -98,11 +107,15 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
 
   const demo = esDemo(suscripcion)
   const planActual = suscripcion?.plan?.codigo
+  // El plan elegido rige con el próximo pago; hasta entonces sigue el actual.
+  const planProximo = suscripcion?.plan_proximo?.codigo
+  const planElegido = planProximo ?? planActual
 
   async function irAPagar() {
     if (suscripcion?.cobro_automatico) return false
     antesDeIrAPagar?.()
     const { init_point } = await suscripcionService.activarCobro(token)
+    if (!init_point) throw new Error(AVISO_SIN_LINK_DE_PAGO)
     window.location.assign(init_point)
     return true
   }
@@ -112,12 +125,18 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
     setError('')
     setAviso('')
     let cambio = false
+    // Yendo a Mercado Pago el botón queda deshabilitado: un segundo clic
+    // mientras navega pedía otra preapproval.
+    let yendoAPagar = false
     try {
-      if (plan.codigo !== planActual) {
+      if (plan.codigo !== planElegido) {
         await suscripcionService.cambiarPlan(plan.codigo, token)
         cambio = true
       }
-      if (demo && (await irAPagar())) return
+      if (demo && (await irAPagar())) {
+        yendoAPagar = true
+        return
+      }
       avisar('Plan actualizado.')
       setAConfirmar(null)
       await onCambio?.()
@@ -126,7 +145,7 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
       else setError(cambio ? problema.message : mensajeErrorPlan(problema, plan, suscripcion))
       if (cambio) onCambio?.()
     } finally {
-      setProcesando(false)
+      if (!yendoAPagar) setProcesando(false)
     }
   }
 
@@ -148,6 +167,7 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
       <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((plan) => {
           const actual = plan.codigo === planActual
+          const proximo = plan.codigo === planProximo
           const recomendado = plan.codigo === PLAN_RECOMENDADO
           const destacado = demo && recomendado
           return (
@@ -167,6 +187,7 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
                 <div className="flex flex-wrap gap-1.5">
                   {recomendado && <Badge tono="ambar">Recomendado</Badge>}
                   {actual && !demo && <Badge tono="ok">Plan actual</Badge>}
+                  {proximo && <Badge tono="neutro">Desde tu próximo pago</Badge>}
                 </div>
               </div>
               <p className="mt-2 text-2xl font-bold text-ink">
@@ -196,9 +217,9 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
                   Elegir {plan.nombre}
                 </Button>
               ) : (
-                !actual && (
+                plan.codigo !== planElegido && (
                   <Button variante="secundario" className="mt-4" onClick={() => abrir(plan)}>
-                    Pasar a este plan
+                    {actual ? 'Seguir con este plan' : 'Pasar a este plan'}
                   </Button>
                 )
               )}
@@ -219,6 +240,7 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
           procesando={procesando}
           onConfirmar={() => elegir(aConfirmar)}
           onCerrar={() => setAConfirmar(null)}
+          onCambio={onCambio}
         />
       )}
     </>
