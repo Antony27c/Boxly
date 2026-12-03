@@ -25,15 +25,13 @@ class Turno(TallerMixin, Base):
             "'completado', 'cancelado', 'asistio')",
             name="ck_turnos_estado_valido",
         ),
-        # Un auto por horario en cada taller (con o sin mecánico asignado):
-        # respalda el chequeo de turnos/service.py ante altas simultáneas.
         Index(
-            "uq_turnos_taller_fecha_hora",
-            "taller_id",
+            "uq_turnos_mecanico_fecha_hora",
             "fecha_hora",
+            "mecanico_id",
             unique=True,
-            sqlite_where=text("estado <> 'cancelado'"),
-            postgresql_where=text("estado <> 'cancelado'"),
+            sqlite_where=text("estado <> 'cancelado' AND mecanico_id IS NOT NULL"),
+            postgresql_where=text("estado <> 'cancelado' AND mecanico_id IS NOT NULL"),
         ),
     )
 
