@@ -5,13 +5,15 @@ A — ``notificaciones_internas.repuesto_id`` es una FK sin ``ondelete``: en
 Postgres un repuesto con un aviso de stock bajo no se podía borrar (409
 genérico) y en SQLite, con las FK apagadas, quedaban avisos huérfanos. Ahora
 el borrado desvincula los avisos (quedan como historial, el mensaje trae
-nombre y código). Los tests activan ``PRAGMA foreign_keys=ON`` para que
-SQLite se comporte como Postgres.
+nombre y código). La app ya activa las FK de SQLite (app.db.session), así
+que estos tests fallan igual en los dos motores sin el fix.
 
 B — ``update_repuesto`` commiteaba los campos y después movía el stock en otra
 transacción, por delta calculado con un stock leído antes. Ahora campos y
 stock van juntos y el stock se fija en el valor absoluto pedido.
 """
+import threading
+import time
 from decimal import Decimal
 
 import pytest
@@ -29,20 +31,6 @@ from app.models.detalle_orden import DetalleOrden
 from app.models.notificacion import NotificacionInterna
 from app.models.usuario import RolUsuario
 from app.schemas.repuesto import RepuestoUpdate
-
-
-def _fk_on(conexion_dbapi, _registro) -> None:
-    conexion_dbapi.execute("PRAGMA foreign_keys=ON")
-
-
-@pytest.fixture
-def fk_activas():
-    """FK de SQLite activas en las conexiones nuevas (como en Postgres)."""
-    event.listen(engine, "connect", _fk_on)
-    engine.dispose()
-    yield
-    event.remove(engine, "connect", _fk_on)
-    engine.dispose()
 
 
 @pytest.fixture
@@ -101,12 +89,7 @@ def _avisos() -> list[NotificacionInterna]:
 # --- A. Borrado con avisos ------------------------------------------------------
 
 
-def test_las_fk_estan_activas(fk_activas):
-    with engine.connect() as conexion:
-        assert conexion.execute(text("PRAGMA foreign_keys")).scalar() == 1
-
-
-def test_borrar_un_repuesto_con_avisos_no_deja_huerfanos(api, datos, fk_activas):
+def test_borrar_un_repuesto_con_avisos_no_deja_huerfanos(api, datos):
     r = api.put(_url(datos), headers=datos["h"], json={"stock": 4})
     assert r.status_code == 200, r.text
     assert [a.repuesto_id for a in _avisos()] == [datos["repuesto"]]
@@ -119,11 +102,9 @@ def test_borrar_un_repuesto_con_avisos_no_deja_huerfanos(api, datos, fk_activas)
     assert len(avisos) == 1
     assert avisos[0].repuesto_id is None
     assert "Aceite 5W30" in avisos[0].mensaje
-    with engine.connect() as conexion:
-        assert conexion.execute(text("PRAGMA foreign_key_check")).all() == []
 
 
-def test_un_repuesto_usado_en_ordenes_sigue_sin_borrarse(api, datos, fk_activas):
+def test_un_repuesto_usado_en_ordenes_sigue_sin_borrarse(api, datos):
     with SessionLocal() as db:
         db.add(DetalleOrden(orden_id=datos["orden"], repuesto_id=datos["repuesto"],
                             descripcion="Aceite", cantidad=1, precio_unitario=Decimal("1500")))
@@ -168,10 +149,12 @@ def test_precio_y_stock_juntos(api, datos):
     assert (repuesto.precio, repuesto.stock) == (Decimal("1800.00"), 10)
 
 
+@pytest.mark.solo_sqlite
 def test_el_ajuste_absoluto_respeta_el_valor_pedido(api, datos):
     """Una orden descuenta 2 justo antes de que el ajuste escriba el stock:
     el resultado es el valor pedido, no "pedido - 2" (con el delta calculado
-    sobre el stock leído antes, quedaba 5 en vez de 7)."""
+    sobre el stock leído antes, quedaba 5 en vez de 7). En Postgres la otra
+    conexión esperaría el lock de la request: ahí lo cubre el test de abajo."""
     estado = {"hecho": False}
 
     def descuento_concurrente(conexion, _cursor, sentencia, _params, _contexto, _many):
@@ -192,6 +175,33 @@ def test_el_ajuste_absoluto_respeta_el_valor_pedido(api, datos):
     assert estado["hecho"]
     assert r.status_code == 200, r.text
     assert r.json()["stock"] == 7
+    assert _repuesto(datos).stock == 7
+
+
+@pytest.mark.solo_postgres
+def test_postgres_el_ajuste_espera_a_la_orden_y_fija_el_valor_pedido(api, datos):
+    """Una orden tiene la fila del repuesto tomada (descontó 2 sin commitear)
+    cuando llega el ajuste a 7: el ajuste espera el lock, relee el stock y
+    deja 7. Con el delta calculado sobre el stock leído antes del lock
+    (6 → 7 = +1), quedaba 4 + 1 = 5."""
+    resultado = {}
+
+    def ajustar():
+        r = api.put(_url(datos), headers=datos["h"], json={"stock": 7})
+        resultado["status"], resultado["stock"] = r.status_code, r.json().get("stock")
+
+    with engine.connect() as orden:
+        orden.execute(
+            text("UPDATE repuestos SET stock = stock - 2 WHERE id = :id"),
+            {"id": datos["repuesto"]},
+        )
+        hilo = threading.Thread(target=ajustar)
+        hilo.start()
+        time.sleep(1)
+        assert hilo.is_alive(), "el ajuste no esperó el lock del repuesto"
+        orden.commit()
+    hilo.join(10)
+    assert resultado == {"status": 200, "stock": 7}
     assert _repuesto(datos).stock == 7
 
 
