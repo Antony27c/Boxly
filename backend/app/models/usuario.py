@@ -2,7 +2,7 @@ import enum
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -51,6 +51,11 @@ class Usuario(Base):
         default=RolUsuario.recepcion,
     )
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Entró con una contraseña temporal (alta de taller o restablecimiento): hasta
+    # que elija la suya solo puede ver su perfil, cambiar la clave y salir.
+    debe_cambiar_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # Taller al que pertenece. NULL solo para el superadmin (operador de la plataforma).
     taller_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("talleres.id", name="fk_usuarios_taller_id_talleres"),

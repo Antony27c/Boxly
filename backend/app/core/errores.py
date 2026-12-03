@@ -28,6 +28,7 @@ SOPORTE_SIN_ACCESO = "soporte_sin_acceso"
 SOPORTE_SOLO_LECTURA = "soporte_solo_lectura"
 ORDEN_PAGADA = "orden_pagada"
 COBRO_EMITIDO = "cobro_emitido"
+CAMBIO_PASSWORD_OBLIGATORIO = "cambio_password_obligatorio"
 
 
 class ErrorConCodigo(HTTPException):

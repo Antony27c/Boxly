@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errores import (
+    CAMBIO_PASSWORD_OBLIGATORIO,
     SOPORTE_SIN_ACCESO,
     SOPORTE_SOLO_LECTURA,
     SUSCRIPCION_SOLO_LECTURA,
@@ -120,6 +121,7 @@ def get_current_user(
     user = db.get(Usuario, uid)
     if user is None or not user.activo or user.token_version != token_version:
         raise credentials_exception
+    _exigir_cambio_de_password(request, user)
     if user.taller_id is not None:
         taller = db.get(Taller, user.taller_id)
         if taller is None or not taller.activo:
@@ -143,6 +145,28 @@ def get_current_user(
 
 
 _METODOS_LECTURA = {"GET", "HEAD", "OPTIONS"}
+
+# Lo único que puede hacer quien tiene que cambiar la contraseña temporal.
+_RUTAS_CON_PASSWORD_TEMPORAL = {
+    ("GET", "/api/v1/auth/me"),
+    ("POST", "/api/v1/auth/cambiar-password"),
+    ("POST", "/api/v1/auth/logout"),
+}
+
+
+def _exigir_cambio_de_password(request: Request, user: Usuario) -> None:
+    """Con ``debe_cambiar_password`` (entró con una clave temporal) la API solo
+    deja ver el perfil, cambiar la clave y salir: la temporal no sirve para
+    trabajar, aunque alguien más la haya visto."""
+    if not user.debe_cambiar_password:
+        return
+    if (request.method, request.url.path) in _RUTAS_CON_PASSWORD_TEMPORAL:
+        return
+    raise ErrorConCodigo(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Tenés que cambiar la contraseña temporal antes de seguir.",
+        codigo=CAMBIO_PASSWORD_OBLIGATORIO,
+    )
 
 
 # Detalle de cada 403 del bloqueo por suscripción: no cambia (el frontend lo

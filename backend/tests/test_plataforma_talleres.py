@@ -157,13 +157,17 @@ def _body_alta(nombre_taller="Taller Sur", email="admin.sur@x.com"):
     }
 
 
-def test_alta_taller_crea_taller_config_y_admin_que_puede_entrar(api, datos):
+def test_alta_taller_crea_taller_config_y_admin_que_puede_entrar(api, datos, monkeypatch):
     h = datos["headers"]["superadmin"]
+    # La temporal va por correo al admin, no en la respuesta (test_cambio_clave.py).
+    correo = AsyncMock(return_value=ResultadoEnvio("enviado", "Tu cuenta de Boxly está lista"))
+    monkeypatch.setattr("app.api.v1.plataforma_talleres.service.enviar_password_temporal", correo)
     r = api.post("/api/v1/plataforma/talleres", headers=h, json=_body_alta())
     assert r.status_code == 201, r.text
     cuerpo = r.json()
     assert cuerpo["admin_email"] == "admin.sur@x.com"
-    temporal = cuerpo["password_temporal"]
+    assert "password_temporal" not in cuerpo
+    temporal = correo.await_args.args[2]
     assert len(temporal) == 12
     assert any(c.isalpha() for c in temporal)
     assert any(c.isdigit() for c in temporal)
@@ -181,10 +185,17 @@ def test_alta_taller_crea_taller_config_y_admin_que_puede_entrar(api, datos):
         assert admin.taller_id == taller_id
         assert admin.rol == RolUsuario.administrador
 
-    # La contraseña temporal sirve para entrar y el usuario queda en su taller.
+    # La contraseña temporal sirve para entrar; después de cambiarla, el usuario
+    # trabaja en su taller.
     r = api.post(
         "/api/v1/auth/login",
         json={"email": "admin.sur@x.com", "password": temporal},
+    )
+    assert r.status_code == 200, r.text
+    r = api.post(
+        "/api/v1/auth/cambiar-password",
+        headers={"Authorization": "Bearer " + r.json()["access_token"]},
+        json={"password_actual": temporal, "password_nueva": "MiClaveNueva1"},
     )
     assert r.status_code == 200, r.text
     token = {"Authorization": "Bearer " + r.json()["access_token"]}

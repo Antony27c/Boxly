@@ -384,16 +384,15 @@ PASSWORD_TEMPORAL_TEMPLATE = """
             <h1>🔧 Boxly Taller Mecánico</h1>
         </div>
         <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px;">
-            <h2>Restablecimos tu contraseña</h2>
+            <h2>{titulo}</h2>
             <p>Hola <strong>{nombre}</strong>,</p>
-            <p>Soporte de Boxly restableció la contraseña de tu cuenta ({email}).
-            Tus sesiones abiertas se cerraron. Tu contraseña temporal es:</p>
+            <p>{motivo} Tu contraseña temporal es:</p>
             <p style="text-align: center; margin: 24px 0; font-size: 22px; font-family: monospace;
                       letter-spacing: 2px;"><strong>{password}</strong></p>
-            <p>Entrá con ella y elegí una nueva apenas puedas: si sos administrador del
-            taller, desde Usuarios; si no, pedíselo al administrador de tu taller.</p>
+            <p>Entrá con tu correo ({email}) y esa contraseña: Boxly te va a pedir que elijas
+            una nueva antes de seguir. La temporal deja de servir apenas la cambiás.</p>
             <p style="font-size: 13px; color: #666;">
-                Si no pediste este cambio, avisale a Boxly o al administrador de tu taller.
+                Si no esperabas este correo, avisale a Boxly o al administrador de tu taller.
             </p>
             <p style="text-align: center; margin-top: 30px; color: #666; font-size: 12px;">
                 Boxly Taller Mecánico - {fecha}
@@ -405,12 +404,27 @@ PASSWORD_TEMPORAL_TEMPLATE = """
 """
 
 
-async def enviar_password_temporal(email: str, nombre: str, password: str) -> ResultadoEnvio:
-    """Contraseña temporal del restablecimiento: solo la ve el dueño del correo."""
+async def enviar_password_temporal(
+    email: str, nombre: str, password: str, *, taller_nuevo: str | None = None
+) -> ResultadoEnvio:
+    """Contraseña temporal (restablecimiento o, con ``taller_nuevo``, alta del
+    primer administrador de un taller): solo la ve el dueño del correo y la
+    tiene que cambiar en el primer ingreso."""
+    if taller_nuevo is None:
+        titulo, asunto = "Restablecimos tu contraseña", "Tu contraseña temporal de Boxly"
+        motivo = "Soporte de Boxly restableció la contraseña de tu cuenta y cerró tus sesiones abiertas."
+    else:
+        titulo, asunto = "Te damos la bienvenida a Boxly", "Tu cuenta de Boxly está lista"
+        motivo = (
+            f"Dimos de alta el taller <strong>{escape(taller_nuevo)}</strong> en Boxly "
+            "y vos sos su administrador."
+        )
     html = PASSWORD_TEMPORAL_TEMPLATE.format(
+        titulo=titulo,
+        motivo=motivo,
         nombre=escape(nombre),
         email=escape(email),
         password=escape(password),
         fecha=_fecha(),
     )
-    return await _enviar(email, "Tu contraseña temporal de Boxly", html, "restablecimiento")
+    return await _enviar(email, asunto, html, "alta de taller" if taller_nuevo else "restablecimiento")

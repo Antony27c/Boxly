@@ -24,6 +24,7 @@ from app.schemas.paginacion import ParametrosPagina
 from app.schemas.usuario import (
     ActivacionInfo,
     ActivacionRequest,
+    CambioPasswordRequest,
     LoginRequest,
     MecanicoResponse,
     TokenResponse,
@@ -43,6 +44,16 @@ _MSG_SIN_SUPERADMIN = "No se puede crear ni asignar el rol superadmin"
 
 def _to_response(user: Usuario) -> UsuarioResponse:
     return UsuarioResponse.model_validate(user)
+
+
+def _sesion(user: Usuario) -> TokenResponse:
+    """JWT nuevo con el token_version actual del usuario, más sus datos."""
+    token = create_access_token(
+        subject=user.id,
+        extra_claims={"rol": user.rol.value, "email": user.email},
+        token_version=user.token_version,
+    )
+    return TokenResponse(access_token=token, usuario=_to_response(user))
 
 
 def _validar_cliente(
@@ -134,12 +145,7 @@ def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
             detail="Usuario deshabilitado",
         )
     intentos_login.limpiar(data.email)
-    token = create_access_token(
-        subject=user.id,
-        extra_claims={"rol": user.rol.value, "email": user.email},
-        token_version=user.token_version,
-    )
-    return TokenResponse(access_token=token, usuario=_to_response(user))
+    return _sesion(user)
 
 
 def cerrar_sesion(db: Session, user: Usuario) -> None:
@@ -149,6 +155,32 @@ def cerrar_sesion(db: Session, user: Usuario) -> None:
     tokens de 60 minutos y un solo dispositivo por persona en el uso normal, no
     compensa."""
     repository.update(db, user, {"token_version": user.token_version + 1})
+
+
+def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) -> TokenResponse:
+    """Cambio de la clave propia (personal y clientes). Pide la actual, sube
+    token_version (las otras sesiones se cierran), limpia el cambio obligatorio
+    y devuelve un token nuevo para la sesión que hizo el cambio."""
+    if not verify_password(data.password_actual, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña actual no es correcta.",
+        )
+    if data.password_nueva == data.password_actual:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña nueva tiene que ser distinta de la actual.",
+        )
+    user = repository.update(
+        db,
+        user,
+        {
+            "password_hash": hash_password(data.password_nueva),
+            "token_version": user.token_version + 1,
+            "debe_cambiar_password": False,
+        },
+    )
+    return _sesion(user)
 
 
 def _cliente_de_invitacion(db: Session, token: str) -> Cliente:
@@ -206,12 +238,7 @@ def activar_cuenta(db: Session, data: ActivacionRequest) -> TokenResponse:
         # Explícito: el login y la activación corren sin contexto de taller.
         taller_id=cliente.taller_id,
     )
-    token = create_access_token(
-        subject=user.id,
-        extra_claims={"rol": user.rol.value, "email": user.email},
-        token_version=user.token_version,
-    )
-    return TokenResponse(access_token=token, usuario=_to_response(user))
+    return _sesion(user)
 
 
 def _exigir_sin_superadmin(rol: RolUsuario | None) -> None:
@@ -374,6 +401,8 @@ def update_usuario(
         payload["password_hash"] = hash_password(payload.pop("password"))
         # Invalida los tokens emitidos antes del cambio de contraseña.
         payload["token_version"] = user.token_version + 1
+        # La clave que pone el admin a otra persona es temporal: la tiene que cambiar.
+        payload["debe_cambiar_password"] = actor.id != user.id
 
     if "nombre" in payload and isinstance(payload["nombre"], str):
         payload["nombre"] = payload["nombre"].strip()

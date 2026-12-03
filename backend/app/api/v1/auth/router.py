@@ -9,6 +9,7 @@ from app.models.usuario import Usuario
 from app.schemas.usuario import (
     ActivacionInfo,
     ActivacionRequest,
+    CambioPasswordRequest,
     LoginRequest,
     MessageResponse,
     TokenResponse,
@@ -47,6 +48,19 @@ def logout(current_user: CurrentUser, db: DbSession) -> MessageResponse:
     """Invalida en el servidor los tokens del usuario (ver users.service.cerrar_sesion)."""
     service.cerrar_sesion(db, current_user)
     return MessageResponse(detail="Sesión cerrada")
+
+
+@router.post(
+    "/cambiar-password",
+    response_model=TokenResponse,
+    summary="Cambiar la contraseña propia",
+)
+@limiter.limit("5/minute")
+def cambiar_password(
+    request: Request, data: CambioPasswordRequest, current_user: CurrentUser, db: DbSession
+) -> TokenResponse:
+    """Pide la contraseña actual. Cierra las otras sesiones y devuelve un token nuevo."""
+    return service.cambiar_password(db, current_user, data)
 
 
 @router.post(

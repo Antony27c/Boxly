@@ -85,8 +85,9 @@ export function AuthProvider({ children }) {
     }
   }, [token, sesionVencida])
 
-  const login = useCallback(async ({ email, password }) => {
-    const datos = await authService.login({ email, password })
+  /* Guarda una sesión nueva ({ access_token, usuario }): la del login y la que
+     devuelve el cambio de contraseña (el token anterior deja de valer). */
+  const actualizarSesion = useCallback((datos) => {
     localStorage.setItem(CLAVE_TOKEN, datos.access_token)
     localStorage.setItem(CLAVE_USUARIO, JSON.stringify(datos.usuario))
     recienLogueado.current = true
@@ -97,6 +98,11 @@ export function AuthProvider({ children }) {
     setUsuario(datos.usuario)
     return datos.usuario
   }, [])
+
+  const login = useCallback(
+    async ({ email, password }) => actualizarSesion(await authService.login({ email, password })),
+    [actualizarSesion],
+  )
 
   /* Salida pedida por la persona: se cierra local primero (no espera a la red)
      y después se avisa al servidor para que el token deje de valer. Va después
@@ -125,8 +131,16 @@ export function AuthProvider({ children }) {
   }, [token, sesionVencida])
 
   const valor = useMemo(
-    () => ({ token, usuario, autenticado: Boolean(token), cargandoSesion, login, logout }),
-    [token, usuario, cargandoSesion, login, logout],
+    () => ({
+      token,
+      usuario,
+      autenticado: Boolean(token),
+      cargandoSesion,
+      login,
+      logout,
+      actualizarSesion,
+    }),
+    [token, usuario, cargandoSesion, login, logout, actualizarSesion],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

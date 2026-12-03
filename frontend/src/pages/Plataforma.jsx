@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FormularioTaller from '@/components/plataforma/FormularioTaller'
-import PasswordTemporal from '@/components/plataforma/PasswordTemporal'
 import TarjetaTaller from '@/components/plataforma/TarjetaTaller'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
@@ -82,7 +81,7 @@ export default function Plataforma() {
   // botón "Crear taller" de una solicitud de demo llega con los datos).
   const [altaManual, setAltaManual] = useState(false)
   const altaAbierta = parametros.get('nuevo') === '1' || altaManual
-  const [temporal, setTemporal] = useState(null)
+  const [creado, setCreado] = useState(null)
 
   useEffect(() => {
     const temporizador = setTimeout(() => {
@@ -130,11 +129,11 @@ export default function Plataforma() {
     const respuesta = await plataformaService.crearTaller(datos, token)
     setAltaManual(false)
     limpiarParametrosAlta()
-    // La contraseña temporal se muestra una sola vez y no se puede volver a ver.
-    setTemporal({
+    // La contraseña temporal va por correo al administrador: Boxly no la
+    // muestra (docs/Plataforma.md). Al entrar, la tiene que cambiar.
+    setCreado({
       nombre: respuesta?.taller?.nombre ?? datos.nombre,
       email: respuesta?.admin_email ?? datos.admin.email,
-      password: respuesta?.password_temporal ?? '',
     })
     await recargar()
   }
@@ -149,6 +148,18 @@ export default function Plataforma() {
         icono="herramienta"
         acciones={<Button onClick={abrirAlta}>Nuevo taller</Button>}
       />
+
+      {creado && (
+        <div className="mt-6 sm:max-w-2xl">
+          <Alert tipo="ok">
+            <span className="font-semibold">{tituloTallerCreado(creado.nombre)}.</span> Le mandamos a{' '}
+            {creado.email} un correo con la contraseña temporal; la tiene que cambiar al entrar.{' '}
+            <button type="button" className="underline" onClick={() => setCreado(null)}>
+              Cerrar
+            </button>
+          </Alert>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-4 sm:max-w-2xl sm:grid-cols-2">
         <Field
@@ -230,16 +241,6 @@ export default function Plataforma() {
           onCancelar={cerrarAlta}
         />
       </Modal>
-
-      <PasswordTemporal
-        abierto={Boolean(temporal)}
-        titulo={temporal?.nombre ? tituloTallerCreado(temporal.nombre) : 'Taller creado'}
-        descripcion={
-          temporal?.email ? `Contraseña temporal del administrador ${temporal.email}.` : undefined
-        }
-        password={temporal?.password ?? ''}
-        onCerrar={() => setTemporal(null)}
-      />
     </div>
   )
 }

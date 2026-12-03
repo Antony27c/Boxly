@@ -52,11 +52,27 @@ class UsuarioResponse(UsuarioBase):
     cliente_id: Optional[int] = None
     creado_en: datetime
     actualizado_en: datetime | None = None
+    # True: entró con una contraseña temporal y tiene que elegir la suya antes de seguir.
+    debe_cambiar_password: bool = False
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=72)
+
+
+class CambioPasswordRequest(BaseModel):
+    """Cambio de la clave propia: la actual y la nueva (misma política que el alta)."""
+
+    password_actual: str = Field(min_length=1, max_length=72)
+    password_nueva: str = Field(min_length=8, max_length=72)
+
+    @field_validator("password_nueva")
+    @classmethod
+    def password_strength(cls, value: str) -> str:
+        if value.isdigit() or value.isalpha():
+            raise ValueError("La contraseña debe combinar letras y números")
+        return value
 
 
 class TokenResponse(BaseModel):

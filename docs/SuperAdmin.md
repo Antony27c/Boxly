@@ -28,7 +28,7 @@ Rutas nuevas (superadmin):
 
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
-| POST | `/api/v1/admin/usuarios/{id}/restablecer-password` | `200` `{"password_temporal": "Xk4p9qLm2vRt"}`: 12 caracteres con letras y números, se muestra una sola vez. Sube `token_version` (cierra sus sesiones). `404` si no existe. |
+| POST | `/api/v1/admin/usuarios/{id}/restablecer-password` | Reemplazada por `/api/v1/plataforma/usuarios/{id}/restablecer-password` (docs/Plataforma.md, P1): responde `{detail}` y la contraseña temporal va solo por correo a la persona, que la tiene que cambiar en el primer ingreso. El superadmin ya no la ve. |
 | POST | `/api/v1/admin/usuarios/{id}/cerrar-sesiones` | `200` `{"detail": "Se cerraron las sesiones de ana@x.com"}`. Sube `token_version`. |
 
 ## B2. Auditoría (`app/core/auditoria.py`, `app/api/v1/admin_auditoria`)

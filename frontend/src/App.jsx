@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { TemaProvider } from '@/context/TemaContext'
 import { ToastProvider } from '@/context/ToastContext'
 import ProtectedRoute from '@/routes/ProtectedRoute'
+import GuardiaClave from '@/routes/GuardiaClave'
 import { ROLES_ADMIN, ROLES_CLIENTE, ROLES_MOSTRADOR, ROLES_SUPERADMIN, ROLES_TALLER } from '@/routes/navegacion'
 import Login from '@/pages/Login'
 import Raiz from '@/routes/Raiz'
@@ -36,6 +37,7 @@ const MODULOS_PRIVADOS = {
   ResultadoPago: () => import('@/pages/ResultadoPago'),
   Ayuda: () => import('@/pages/Ayuda'),
   Configuracion: () => import('@/pages/Configuracion'),
+  CambiarClave: () => import('@/pages/CambiarClave'),
   Admin: () => import('@/pages/Admin'),
   Plataforma: () => import('@/pages/Plataforma'),
   PlataformaTaller: () => import('@/pages/PlataformaTaller'),
@@ -66,6 +68,7 @@ const diferida = (nombre) => lazy(() => cargarPrivadas().then((m) => ({ default:
 
 const AppLayout = diferida('AppLayout')
 const ActivarCuenta = diferida('ActivarCuenta')
+const CambiarClave = diferida('CambiarClave')
 const Hoy = diferida('Hoy')
 const Clientes = diferida('Clientes')
 const Vehiculos = diferida('Vehiculos')
@@ -109,6 +112,13 @@ export default function App() {
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/activar" element={<ActivarCuenta />} />
 
+          {/* Cambio de contraseña: cualquier usuario con sesión, y el único lugar
+              al que puede ir quien tiene una temporal (GuardiaClave). */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/cambiar-clave" element={<CambiarClave />} />
+          </Route>
+
+          <Route element={<GuardiaClave />}>
           {/* GuardiaTerminos (P8): el admin de un taller sin términos aceptados va a /terminos. */}
           <Route element={<GuardiaTerminos />}>
           {/* GuardiaEncuesta: al terminar la demo, el admin va una vez a /gracias (docs/Oferta.md). */}
@@ -188,6 +198,7 @@ export default function App() {
             </Route>
           </Route>
 
+          </Route>
           </Route>
           </Route>
 
