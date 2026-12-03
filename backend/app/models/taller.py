@@ -145,3 +145,13 @@ event.listen(
         f"VALUES ({TALLER_PRINCIPAL_ID}, 'Taller principal', 'activo')"
     ),
 )
+# El id explícito no avanza la secuencia de Postgres: sin esto el primer
+# taller nuevo pediría nextval = 1 y chocaría con la PK.
+event.listen(
+    Taller.__table__,
+    "after_create",
+    DDL(
+        "SELECT setval(pg_get_serial_sequence('talleres', 'id'), "
+        "(SELECT MAX(id) FROM talleres))"
+    ).execute_if(dialect="postgresql"),
+)

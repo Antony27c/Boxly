@@ -187,7 +187,7 @@ event.listen(
     DDL(
         "INSERT INTO planes (codigo, nombre, precio_mensual, max_personal, funciones, activo) VALUES "
         + ", ".join(
-            f"('{c}', '{n}', {p}, {'NULL' if m is None else m}, '{json.dumps(f)}', 1)"
+            f"('{c}', '{n}', {p}, {'NULL' if m is None else m}, '{json.dumps(f)}', TRUE)"
             for c, n, p, m, f in PLANES_INICIALES
         )
     ),

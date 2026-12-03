@@ -15,7 +15,7 @@ from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.main import app
-from app.models import Auditoria, Cliente, Usuario
+from app.models import Auditoria, Cliente, Taller, Usuario
 from app.models.usuario import RolUsuario
 
 PASSWORD = "Clave1234"
@@ -89,6 +89,15 @@ def _insertar_fila(**campos) -> int:
         db.commit()
         db.refresh(fila)
         return fila.id
+
+
+def _otro_taller() -> int:
+    """Un segundo taller real: auditoria.taller_id es FK a talleres."""
+    with SessionLocal() as db:
+        taller = Taller(nombre="Taller Norte")
+        db.add(taller)
+        db.commit()
+        return taller.id
 
 
 def _login(api, email, password):
@@ -284,7 +293,7 @@ def test_taller_auditoria_solo_muestra_su_taller(api, datos):
     """El administrador ve las filas de su taller (taller_id=1): las de otros
     talleres y las de plataforma (taller_id NULL) quedan afuera."""
     propia = _insertar_fila(taller_id=1, entidad="clientes", estado_http=201)
-    _insertar_fila(taller_id=2, entidad="clientes", estado_http=201)
+    _insertar_fila(taller_id=_otro_taller(), entidad="clientes", estado_http=201)
     _insertar_fila(taller_id=None, entidad="clientes", estado_http=201)
 
     headers = datos["headers"]["administrador"]
@@ -303,8 +312,9 @@ def test_taller_auditoria_solo_muestra_su_taller(api, datos):
 
 
 def test_plataforma_auditoria_filtra_por_taller_id(api, datos):
+    otro = _otro_taller()
     del_taller1 = _insertar_fila(taller_id=1, entidad="clientes")
-    del_taller2 = _insertar_fila(taller_id=2, entidad="clientes")
+    del_taller2 = _insertar_fila(taller_id=otro, entidad="clientes")
     _insertar_fila(taller_id=None, entidad="clientes")
 
     headers = datos["headers"]["superadmin"]
@@ -312,11 +322,11 @@ def test_plataforma_auditoria_filtra_por_taller_id(api, datos):
     r = api.get(PLATAFORMA_LISTA, headers=headers)
     assert r.status_code == 200
     assert len(r.json()) == 3
-    assert {f["taller_id"] for f in r.json()} == {1, 2, None}
+    assert {f["taller_id"] for f in r.json()} == {1, otro, None}
     # Con filtro, solo las del taller pedido.
     r = api.get(PLATAFORMA_LISTA, headers=headers, params={"taller_id": 1})
     assert [f["id"] for f in r.json()] == [del_taller1]
-    r = api.get(PLATAFORMA_LISTA, headers=headers, params={"taller_id": 2})
+    r = api.get(PLATAFORMA_LISTA, headers=headers, params={"taller_id": otro})
     assert [f["id"] for f in r.json()] == [del_taller2]
     assert r.headers["X-Total-Count"] == "1"
     # El exportar también lo aplica.

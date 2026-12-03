@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.db.base import Base
 
 settings = get_settings()
 
@@ -24,6 +25,27 @@ engine = create_engine(
     connect_args=_connect_args,
     **_engine_kwargs,
 )
+
+if engine.dialect.name == "sqlite":
+
+    @event.listens_for(engine, "checkout")
+    def _sqlite_foreign_keys(conexion_dbapi, _registro, _proxy) -> None:
+        # SQLite no valida las FK salvo que se pida en cada conexión: sin esto
+        # se aceptaban filas que en Postgres fallan. Se fija en cada checkout
+        # (no solo al conectar) para que una conexión que volvió al pool con
+        # las FK apagadas (ver abajo) no quede así.
+        conexion_dbapi.execute("PRAGMA foreign_keys=ON")
+
+    # talleres y usuarios se referencian en ciclo: create_all/drop_all no
+    # tienen un orden válido con las FK activas (el taller principal se inserta
+    # antes de que exista usuarios). Durante el DDL se apagan en esa conexión
+    # (pysqlite no abre transacción antes del primer DDL, así que el PRAGMA
+    # tiene efecto) y el próximo checkout las vuelve a prender.
+    @event.listens_for(Base.metadata, "before_create")
+    @event.listens_for(Base.metadata, "before_drop")
+    def _sqlite_sin_fk_durante_ddl(_metadata, conexion, **_kw) -> None:
+        if conexion.dialect.name == "sqlite":
+            conexion.exec_driver_sql("PRAGMA foreign_keys=OFF")
 
 SessionLocal = sessionmaker(
     bind=engine,

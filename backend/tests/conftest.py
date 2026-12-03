@@ -3,15 +3,48 @@ import sqlite3
 import tempfile
 
 import bcrypt
-from sqlalchemy import Engine, event
+import pytest
+from sqlalchemy import Engine, create_engine, event, make_url
 
-# Antes de importar la app: base SQLite descartable y sin credenciales SMTP reales.
-# mkdtemp() da un directorio nuevo por proceso, así que con pytest-xdist cada
-# worker (gw0, gw1, ...) tiene su propio archivo y no comparten base. El id del
-# worker va en el prefijo solo para reconocer los directorios al depurar.
+# Antes de importar la app: base descartable y sin credenciales SMTP reales.
+# Con pytest-xdist cada worker (gw0, gw1, ...) tiene su propia base y no
+# comparten datos; el id del worker va en el nombre para reconocerla al depurar.
 _WORKER = os.environ.get("PYTEST_XDIST_WORKER", "main")
-_DB = os.path.join(tempfile.mkdtemp(prefix=f"boxly-tests-{_WORKER}-"), "test.db")
-os.environ["DATABASE_URL"] = f"sqlite:///{_DB}"
+# TEST_DATABASE_URL (postgresql+psycopg2://...) corre la suite contra Postgres,
+# como en la CI. Sin ella, SQLite en un archivo temporal (lo de siempre).
+_URL_POSTGRES = os.environ.get("TEST_DATABASE_URL")
+
+
+def _base_postgres_del_worker(url_base: str) -> str:
+    """Crea de cero ``<base>_test_<worker>`` y devuelve su URL.
+
+    La base de la URL solo se usa para conectarse y crear la del worker: nunca
+    se tocan sus tablas. Cada test sigue haciendo drop_all/create_all sobre la
+    base del worker, igual que en SQLite.
+    """
+    url = make_url(url_base)
+    nombre = f"{url.database}_test_{_WORKER}"
+    admin = create_engine(url, isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conexion:
+            conexion.exec_driver_sql(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+            conexion.exec_driver_sql(f'CREATE DATABASE "{nombre}"')
+    finally:
+        admin.dispose()
+    # lock_timeout: un test que simula concurrencia en un solo hilo (dos
+    # sesiones donde la segunda espera un lock de la primera) se bloquea para
+    # siempre en Postgres. Así falla con LockNotAvailable en vez de colgar la
+    # suite; ningún test legítimo espera un lock tanto tiempo.
+    return url.set(
+        database=nombre, query={**url.query, "options": "-c lock_timeout=15000"}
+    ).render_as_string(hide_password=False)
+
+
+if _URL_POSTGRES:
+    os.environ["DATABASE_URL"] = _base_postgres_del_worker(_URL_POSTGRES)
+else:
+    _DB = os.path.join(tempfile.mkdtemp(prefix=f"boxly-tests-{_WORKER}-"), "test.db")
+    os.environ["DATABASE_URL"] = f"sqlite:///{_DB}"
 for _clave in ("SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM_EMAIL"):
     os.environ[_clave] = ""
 # Rate limit apagado por defecto en tests; los tests que lo ejercitan lo
@@ -46,3 +79,14 @@ def _sqlite_journal_en_memoria(conexion_dbapi, _registro) -> None:
     if isinstance(conexion_dbapi, sqlite3.Connection):
         conexion_dbapi.execute("PRAGMA journal_mode=MEMORY")
         conexion_dbapi.execute("PRAGMA synchronous=OFF")
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    """Los tests marcados ``solo_postgres`` (FOR UPDATE, secuencias) se
+    saltean en SQLite, donde no prueban nada."""
+    if _URL_POSTGRES:
+        return
+    saltear = pytest.mark.skip(reason="solo corre contra Postgres (TEST_DATABASE_URL)")
+    for item in items:
+        if "solo_postgres" in item.keywords:
+            item.add_marker(saltear)
