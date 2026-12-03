@@ -149,14 +149,19 @@ def test_confirmar_avisa_cuando_el_cobro_coincide(api, datos, monkeypatch):
 
 
 @pytest.mark.parametrize("cobrado", ["1000.00", "2000.00"])
-def test_confirmar_rechaza_cobro_distinto_al_costo_final(api, datos, monkeypatch, cobrado):
+def test_confirmar_cobro_distinto_al_costo_final_queda_para_devolver(
+    api, datos, monkeypatch, cobrado
+):
     _settings(monkeypatch, mp_access_token="token")
     monkeypatch.setattr(
         mercadopago, "obtener_pago",
         lambda *a, **k: _pago_mp("322", monto=cobrado, referencia=str(datos["pago"])),
     )
     r = _confirmar(api, datos, "322")
-    assert r.status_code == 200 and r.json()["estado"] == "rechazado"
+    # MP cobró igual: no se rechaza en silencio, queda a devolver o revisar.
+    assert r.status_code == 200 and r.json()["estado"] == "duplicado"
+    with SessionLocal() as db:
+        assert db.get(Orden, datos["orden"]).pagada is False
 
 
 def test_webhook_avisa_pago_cuando_el_cobro_coincide(api, datos, monkeypatch):
