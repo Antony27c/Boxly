@@ -7,11 +7,12 @@ grilla del taller y se guarda como hora de pared argentina, sin zona. La
 conexión a Postgres fija ``timezone=UTC`` (app.db.session) para que ``now()``
 y los casteos no dependan de la configuración del servidor.
 """
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime
 from sqlalchemy.types import TypeDecorator
+
+from app.core.suscripcion import ZONA_ARGENTINA as ZONA_TALLER
 
 
 class FechaHoraUTC(TypeDecorator):
@@ -46,12 +47,6 @@ class FechaHoraUTC(TypeDecorator):
         if value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)
-
-
-try:
-    ZONA_TALLER = ZoneInfo("America/Argentina/Buenos_Aires")
-except ZoneInfoNotFoundError:  # sin base de zonas: UTC-3 fijo (sin horario de verano)
-    ZONA_TALLER = timezone(timedelta(hours=-3), "ART")
 
 
 class FechaHoraTaller(TypeDecorator):
