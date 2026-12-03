@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Dict, List
 
-from sqlalchemy import extract, func, select, text
+from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 
 from app.core.suscripcion import ZONA_ARGENTINA
@@ -22,12 +22,13 @@ def _es_sqlite(db: Session) -> bool:
 
 
 def _formato_argentino(db: Session, columna, formato_sqlite: str, formato_pg: str):
-    """Formatea un DateTime guardado en UTC naive según la hora argentina,
-    portable entre SQLite y Postgres: se le suman ``HORAS_ARGENTINA`` horas
-    antes de formatear, así 02:30 UTC del 1/2 cae en el 31/1 argentino."""
+    """Formatea un instante UTC según la hora argentina, así 02:30 UTC del 1/2
+    cae en el 31/1 argentino. SQLite guarda UTC naive: se le suman
+    ``HORAS_ARGENTINA`` horas. En Postgres la columna es ``timestamptz`` y se
+    pasa a la zona del taller (sin depender de la zona de la sesión)."""
     if _es_sqlite(db):
         return func.strftime(formato_sqlite, columna, f"{HORAS_ARGENTINA} hours")
-    return func.to_char(columna + text(f"interval '{HORAS_ARGENTINA} hours'"), formato_pg)
+    return func.to_char(func.timezone("America/Argentina/Buenos_Aires", columna), formato_pg)
 
 
 def _mes_de(db: Session, columna):

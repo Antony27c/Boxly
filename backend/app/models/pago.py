@@ -2,10 +2,11 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.tipos import FechaHoraUTC
 from app.models.taller import TallerMixin
 
 if TYPE_CHECKING:
@@ -59,8 +60,8 @@ class Pago(TallerMixin, Base):
     preference_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     payment_id: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     creado_en: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
+        FechaHoraUTC(), server_default=func.now(), nullable=False
     )
-    fecha_pago: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    fecha_pago: Mapped[Optional[datetime]] = mapped_column(FechaHoraUTC(), nullable=True)
 
     orden: Mapped["Orden"] = relationship(back_populates="pagos")

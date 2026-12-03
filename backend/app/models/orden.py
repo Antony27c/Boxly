@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import (
     CheckConstraint,
-    DateTime,
     ForeignKey,
     Numeric,
     String,
@@ -15,6 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.tipos import FechaHoraUTC
 from app.models.taller import TallerMixin
 
 if TYPE_CHECKING:
@@ -72,14 +72,14 @@ class Orden(TallerMixin, Base):
     cobro_aprobado_por_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("usuarios.id"), nullable=True
     )
-    cobro_aprobado_en: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    cobro_aprobado_en: Mapped[Optional[datetime]] = mapped_column(FechaHoraUTC(), nullable=True)
     fecha_ingreso: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False, index=True
+        FechaHoraUTC(), server_default=func.now(), nullable=False, index=True
     )
     fecha_estimada_entrega: Mapped[Optional[datetime]] = mapped_column(
-        DateTime, nullable=True
+        FechaHoraUTC(), nullable=True
     )
-    fecha_entrega: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    fecha_entrega: Mapped[Optional[datetime]] = mapped_column(FechaHoraUTC(), nullable=True)
 
     cliente: Mapped["Cliente"] = relationship(back_populates="ordenes")
     vehiculo: Mapped["Vehiculo"] = relationship(back_populates="ordenes")
@@ -160,7 +160,7 @@ class Historial_estado(Base):
     estado_nuevo: Mapped[str] = mapped_column(String(30), nullable=False)
     comentario: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     fecha: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
+        FechaHoraUTC(), server_default=func.now(), nullable=False
     )
 
     orden: Mapped["Orden"] = relationship(back_populates="historial_estados")
