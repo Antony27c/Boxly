@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import { Ficha } from '@/components/ui/Ficha'
-import { accionEjecutable, pagosDuplicados } from '@/services/ordenes'
+import { ETIQUETA_PAGO_A_DEVOLVER, accionEjecutable, pagosDuplicados } from '@/services/ordenes'
 import { DatoOrden, DatoVehiculo, LineaPersona } from './DatosFila'
 import { ACENTO_TURNO, BOTON_FILA, FILA, acentoOrden } from './estilos'
 
@@ -22,7 +22,7 @@ export function FilaOrden({ orden, rol, detalle = '' }) {
       </Link>
       {tienePagoDuplicado(orden) && (
         <span className="inline-flex max-sm:ml-4">
-          <Badge tono="peligro">Pago duplicado</Badge>
+          <Badge tono="peligro">{ETIQUETA_PAGO_A_DEVOLVER}</Badge>
         </span>
       )}
       <span className="hidden sm:inline-flex">

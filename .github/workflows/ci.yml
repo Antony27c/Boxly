@@ -45,9 +45,18 @@ jobs:
         working-directory: backend
         run: alembic upgrade head
 
-      - name: Tests
+      # Misma suite dos veces: contra Postgres (FOR UPDATE, FK, secuencias y
+      # SQL de métricas como en producción; cada worker de xdist usa su propia
+      # base boxly_test_gwN) y contra SQLite, que es lo que corre en local.
+      - name: Tests sobre Postgres
         working-directory: backend
-        run: python -m pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/boxly
+        run: python -m pytest -q -n auto
+
+      - name: Tests sobre SQLite
+        working-directory: backend
+        run: python -m pytest -q -n auto
 
       - name: Ruff
         working-directory: backend

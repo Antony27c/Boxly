@@ -136,7 +136,7 @@ def test_sistema_devuelve_estado(api, datos, monkeypatch, tmp_path):
     settings = get_settings()
     assert body["version"] == settings.app_version
     assert body["entorno"] == settings.environment
-    assert body["db"] == {"motor": "sqlite", "ok": True, "revision": None}
+    assert body["db"] == {"motor": engine.dialect.name, "ok": True, "revision": None}
     assert body["conteos"] == {
         "usuarios": 6,
         "clientes": 1,

@@ -12,6 +12,7 @@ const vehiculos = vi.hoisted(() => ({
   actualizar: vi.fn(),
   eliminar: vi.fn(),
   historial: vi.fn(),
+  buscar: vi.fn(),
 }))
 const clientes = vi.hoisted(() => ({
   listar: vi.fn(),
@@ -29,7 +30,7 @@ const turnos = vi.hoisted(() => ({
   cambiarEstado: vi.fn(),
   eliminar: vi.fn(),
 }))
-const ordenes = vi.hoisted(() => ({ crear: vi.fn(), cambiarEstado: vi.fn() }))
+const ordenes = vi.hoisted(() => ({ crear: vi.fn(), cambiarEstado: vi.fn(), fijarEntregaEstimada: vi.fn() }))
 const catalogo = vi.hoisted(() => ({ marcas: vi.fn(), modelos: vi.fn() }))
 const mecanicos = vi.hoisted(() => ({ listar: vi.fn() }))
 const avisar = vi.hoisted(() => vi.fn())
@@ -85,7 +86,7 @@ async function buscarPatente(valor) {
 // la misma patente: una sola búsqueda.
 async function esperarPatenteNueva() {
   await screen.findByText('Patente nueva, cargamos el auto.')
-  expect(apiMock.get).toHaveBeenCalledTimes(1)
+  expect(vehiculos.buscar).toHaveBeenCalledTimes(1)
 }
 
 const pausa = (ms) => new Promise((resolver) => setTimeout(resolver, ms))
@@ -107,7 +108,7 @@ describe('IngresoRapido', () => {
   })
 
   it('con patente existente crea la orden y la pasa a Ingresado sin duplicar nada', async () => {
-    apiMock.get.mockResolvedValue([VEHICULO])
+    vehiculos.buscar.mockResolvedValue([VEHICULO])
     const { onCerrar, onListo } = montar()
 
     await buscarPatente('ab123cd')
@@ -141,7 +142,7 @@ describe('IngresoRapido', () => {
   })
 
   it('con patente nueva crea el cliente y el vehículo antes de la orden', async () => {
-    apiMock.get.mockResolvedValue([])
+    vehiculos.buscar.mockResolvedValue([])
     clientes.crear.mockResolvedValue({ id: 11, nombre: 'Juan', apellido: 'Pérez' })
     vehiculos.crear.mockResolvedValue({ id: 12, patente: 'XY987ZY', cliente_id: 11 })
     montar()
@@ -215,7 +216,7 @@ describe('IngresoRapido', () => {
   })
 
   it('si falla a mitad avisa qué se creó y el reintento no duplica', async () => {
-    apiMock.get.mockResolvedValue([])
+    vehiculos.buscar.mockResolvedValue([])
     clientes.crear.mockResolvedValue({ id: 11, nombre: 'Juan', apellido: 'Pérez' })
     vehiculos.crear.mockResolvedValue({ id: 12, patente: 'XY987ZY', cliente_id: 11 })
     ordenes.cambiarEstado
@@ -315,7 +316,7 @@ describe('IngresoRapido', () => {
   it('sin coincidencias y formato válido ofrece cargar como patente nueva', async () => {
     vehiculos.listar.mockResolvedValue([])
     clientes.listar.mockResolvedValue([])
-    apiMock.get.mockResolvedValue([])
+    vehiculos.buscar.mockResolvedValue([])
     montar()
     const input = await screen.findByLabelText('Patente')
     fireEvent.change(input, { target: { value: 'zz999zz' } })
@@ -330,7 +331,7 @@ describe('IngresoRapido', () => {
   })
 
   it('con patente nueva valida cliente, vehículo y trabajo sin crear nada', async () => {
-    apiMock.get.mockResolvedValue([])
+    vehiculos.buscar.mockResolvedValue([])
     montar()
     await buscarPatente('XY987ZY')
     await esperarPatenteNueva()
@@ -363,8 +364,8 @@ describe('IngresoRapido', () => {
   })
 
   it('con patente nueva y cliente existente usa su id, con mecánico, entrega y chips', async () => {
-    apiMock.get.mockResolvedValue([])
-    apiMock.patch.mockResolvedValue({})
+    vehiculos.buscar.mockResolvedValue([])
+    ordenes.fijarEntregaEstimada.mockResolvedValue({})
     mecanicos.listar.mockResolvedValue([{ id: 9, nombre: 'Mario', apellido: 'Gómez' }])
     clientes.listarPaginado.mockResolvedValue({ items: [CLIENTE], total: 1 })
     vehiculos.crear.mockResolvedValue({ id: 12, patente: 'XY987ZY', cliente_id: 3 })
@@ -404,17 +405,13 @@ describe('IngresoRapido', () => {
       'tok',
     )
     expect(ordenes.cambiarEstado).toHaveBeenCalledWith(7, 'Ingresado', 'Auto recibido en el taller.', 'tok')
-    expect(apiMock.patch).toHaveBeenCalledWith(
-      '/api/v1/ordenes/7',
-      { fecha_estimada_entrega: '2030-01-15T12:00:00' },
-      'tok',
-    )
+    expect(ordenes.fijarEntregaEstimada).toHaveBeenCalledWith(7, '2030-01-15', 'tok')
     expect(avisar).toHaveBeenCalledWith('Auto XY987ZY recibido en el taller.', expect.anything())
     expect(onListo).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }))
   })
 
   it('escribir el cliente justo después de Buscar no se pierde ni se repite la búsqueda', async () => {
-    apiMock.get.mockResolvedValue([])
+    vehiculos.buscar.mockResolvedValue([])
     montar()
     await buscarPatente('XY987ZY')
     await screen.findByText('Patente nueva, cargamos el auto.')
@@ -425,11 +422,11 @@ describe('IngresoRapido', () => {
     await act(() => pausa(500))
 
     expect(screen.getByLabelText('Nombre')).toHaveValue('Juan')
-    expect(apiMock.get).toHaveBeenCalledTimes(1)
+    expect(vehiculos.buscar).toHaveBeenCalledTimes(1)
   })
 
   it('Cambiar el vehículo vuelve a la patente vacía', async () => {
-    apiMock.get.mockResolvedValue([VEHICULO])
+    vehiculos.buscar.mockResolvedValue([VEHICULO])
     montar()
     await buscarPatente('AB123CD')
     expect(await screen.findByText(/Titular: Pérez, Juan/)).toBeInTheDocument()

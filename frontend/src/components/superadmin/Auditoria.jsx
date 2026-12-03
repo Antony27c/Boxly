@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Alert from '@/components/ui/Alert'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -7,12 +7,12 @@ import Loader from '@/components/ui/Loader'
 import Paginacion from '@/components/ui/Paginacion'
 import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
-import { api } from '@/lib/api'
 import { formatearFechaHora } from '@/lib/fechas'
 import { useAuth } from '@/context/AuthContext'
 import usePaginacion from '@/hooks/usePaginacion'
 import useRecurso from '@/hooks/useRecurso'
 import { auditoriaService } from '@/services/auditoria'
+import { plataformaService } from '@/services/plataforma'
 import { etiquetaRol } from '@/routes/navegacion'
 
 // Entidades que registra el middleware: el primer segmento después de
@@ -44,6 +44,10 @@ function etiquetaEntidad(valor) {
 }
 
 const VERBOS = { POST: 'Creó', PUT: 'Modificó', PATCH: 'Modificó', DELETE: 'Eliminó' }
+
+// Búsqueda de talleres del selector de plataforma.
+const ESPERA_BUSQUEDA_TALLER_MS = 300
+const LIMITE_TALLERES = 50
 
 /* Frase legible de la acción: "Creó en Órdenes", "Modificó Clientes #12",
    "Eliminó Turnos #3". El login tiene texto propio según salga bien o mal. */
@@ -129,20 +133,32 @@ export default function Auditoria({ ambito = 'taller' }) {
   }, [entidad, metodo, tallerId, esPlataforma, desde, hasta, soloErrores])
   const hayFiltros = Object.keys(filtros).length > 0
 
-  // En plataforma el selector de taller sale de la lista de talleres; se pide
-  // directo con api para no depender de services/plataforma.js (otro frente).
+  // En plataforma el selector de taller sale de la búsqueda de talleres del
+  // servidor (por nombre): con muchos talleres, una página fija dejaba
+  // afuera a los que sobraban. El elegido se conserva aunque ya no esté
+  // entre los resultados de la búsqueda.
+  const [busquedaTaller, setBusquedaTaller] = useState('')
+  const [terminoTaller, setTerminoTaller] = useState('')
+  const [tallerElegido, setTallerElegido] = useState(null)
+  useEffect(() => {
+    const temporizador = setTimeout(() => setTerminoTaller(busquedaTaller.trim()), ESPERA_BUSQUEDA_TALLER_MS)
+    return () => clearTimeout(temporizador)
+  }, [busquedaTaller])
   const cargarTalleres = useCallback(
-    (t) => (esPlataforma ? api.get('/api/v1/plataforma/talleres?limit=100', t) : Promise.resolve([])),
-    [esPlataforma],
+    (t) =>
+      esPlataforma
+        ? plataformaService
+            .listarTalleres({ q: terminoTaller, limit: LIMITE_TALLERES }, t)
+            .then(({ items }) => items)
+        : Promise.resolve([]),
+    [esPlataforma, terminoTaller],
   )
   const { datos: talleres } = useRecurso(cargarTalleres)
-  const opcionesTalleres = useMemo(
-    () => [
-      { valor: '', texto: 'Todos los talleres' },
-      ...(talleres ?? []).map((t) => ({ valor: String(t.id), texto: t.nombre })),
-    ],
-    [talleres],
-  )
+  const opcionesTalleres = useMemo(() => {
+    const lista = (talleres ?? []).map((t) => ({ valor: String(t.id), texto: t.nombre }))
+    const falta = tallerElegido && !lista.some((o) => o.valor === tallerElegido.valor)
+    return [{ valor: '', texto: 'Todos los talleres' }, ...(falta ? [tallerElegido] : []), ...lista]
+  }, [talleres, tallerElegido])
 
   const cargarAuditoria = useCallback(
     (t) =>
@@ -179,17 +195,29 @@ export default function Auditoria({ ambito = 'taller' }) {
 
       <div className="mt-4 flex flex-wrap items-end gap-4">
         {esPlataforma && (
-          <Select
-            label="Taller"
-            className="w-full sm:max-w-52"
-            value={tallerId}
-            data-lectura
-            onChange={(e) => {
-              setTallerId(e.target.value)
-              reiniciar()
-            }}
-            opciones={opcionesTalleres}
-          />
+          <>
+            <Field
+              label="Buscar taller"
+              className="w-full sm:max-w-52"
+              value={busquedaTaller}
+              data-lectura
+              onChange={(e) => setBusquedaTaller(e.target.value)}
+              placeholder="Nombre del taller"
+            />
+            <Select
+              label="Taller"
+              className="w-full sm:max-w-52"
+              value={tallerId}
+              data-lectura
+              onChange={(e) => {
+                const valor = e.target.value
+                setTallerId(valor)
+                setTallerElegido(opcionesTalleres.find((o) => o.valor === valor && valor) ?? null)
+                reiniciar()
+              }}
+              opciones={opcionesTalleres}
+            />
+          </>
         )}
         <Select
           label="Entidad"

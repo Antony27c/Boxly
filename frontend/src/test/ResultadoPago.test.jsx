@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { StrictMode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,5 +112,51 @@ describe('ResultadoPago', () => {
     const adorno = container.querySelector('[aria-hidden="true"].rounded-full')
     expect(adorno).toHaveTextContent('…')
     expect(adorno.querySelector('svg')).not.toBeInTheDocument()
+  })
+
+  it('"Reintentar pago" queda deshabilitado mientras va a Mercado Pago (un solo link)', async () => {
+    window.location.hash = ''
+    pagos.confirmar.mockResolvedValue({ ...PAGO, estado: 'rechazado' })
+    pagos.crear.mockResolvedValue({ url_pago: '#mp-reintento' })
+    montar()
+    const boton = await screen.findByRole('button', { name: 'Reintentar pago' })
+    fireEvent.click(boton)
+    await waitFor(() => expect(window.location.hash).toBe('#mp-reintento'))
+    expect(boton).toBeDisabled()
+    fireEvent.click(boton)
+    expect(pagos.crear).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin url_pago no navega y avisa', async () => {
+    window.location.hash = ''
+    pagos.confirmar.mockResolvedValue({ ...PAGO, estado: 'rechazado' })
+    pagos.crear.mockResolvedValue({ url_pago: null })
+    montar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar pago' }))
+    expect(await screen.findByText(/Mercado Pago no devolvió el link de pago/)).toBeInTheDocument()
+    expect(window.location.hash).toBe('')
+    expect(screen.getByRole('button', { name: 'Reintentar pago' })).not.toBeDisabled()
+  })
+
+  it('si confirmar falla por red deja reintentar', async () => {
+    pagos.confirmar.mockRejectedValueOnce(new Error('No se pudo conectar con el servidor.'))
+    montar()
+    expect(await screen.findByText('No se pudo conectar con el servidor.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('¡Pago aprobado!')).toBeInTheDocument()
+    expect(pagos.confirmar).toHaveBeenLastCalledWith('9', '555', 'tok')
+  })
+
+  it('un pago que no se pudo acreditar no dice "pendiente"', async () => {
+    pagos.confirmar.mockResolvedValue({ ...PAGO, estado: 'duplicado' })
+    montar()
+    expect(await screen.findByText('Recibimos el pago, pero no se aplicó a la orden')).toBeInTheDocument()
+    expect(screen.queryByText('Pago pendiente')).not.toBeInTheDocument()
+  })
+
+  it('el monto usa el formato de pesos de la app', async () => {
+    pagos.confirmar.mockResolvedValue({ ...PAGO, monto: 15000 })
+    montar()
+    expect(await screen.findByText(/\$\s?15\.000$/)).toBeInTheDocument()
   })
 })

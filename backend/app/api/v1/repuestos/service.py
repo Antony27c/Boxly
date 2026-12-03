@@ -38,8 +38,11 @@ def _to_response(repuesto, usuario: Usuario | None = None) -> RepuestoResponse:
     return respuesta
 
 
-def _get_or_404(db: Session, repuesto_id: int):
-    repuesto = repository.get_by_id(db, repuesto_id)
+def _get_or_404(db: Session, repuesto_id: int, *, bloquear: bool = False):
+    if bloquear:
+        repuesto = repository.get_bloqueado(db, repuesto_id)
+    else:
+        repuesto = repository.get_by_id(db, repuesto_id)
     if repuesto is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -117,6 +120,19 @@ def registrar_movimiento_stock(db: Session, repuesto: Repuesto, delta: int) -> b
     return True
 
 
+def fijar_stock(db: Session, repuesto: Repuesto, stock: int) -> None:
+    """Ajuste manual: deja el stock en el valor pedido (absoluto, no por delta).
+
+    Si una orden descontó entre la lectura y el ajuste, el resultado sigue
+    siendo el que se pidió. Evalúa el aviso de stock mínimo igual que un
+    movimiento, en la misma transacción.
+    """
+    db.flush()
+    db.execute(update(Repuesto).where(Repuesto.id == repuesto.id).values(stock=stock))
+    db.refresh(repuesto)
+    _evaluar_aviso_stock_minimo(db, repuesto)
+
+
 def list_repuestos(
     db: Session,
     *,
@@ -153,35 +169,41 @@ def create_repuesto(db: Session, data: RepuestoCreate) -> RepuestoResponse:
 
 
 def update_repuesto(db: Session, repuesto_id: int, data: RepuestoUpdate) -> RepuestoResponse:
-    repuesto = _get_or_404(db, repuesto_id)
+    """Campos y stock en una sola transacción: si algo falla no queda nada a medias."""
+    repuesto = _get_or_404(db, repuesto_id, bloquear=True)
     payload = data.model_dump(exclude_unset=True)
     for campo in ("codigo", "nombre", "stock", "stock_minimo", "precio", "activo"):
         if campo in payload and payload[campo] is None:
             payload.pop(campo)
     if "codigo" in payload:
         _validar_codigo_unico(db, payload["codigo"], excluir_id=repuesto.id)
-    # El stock se mueve por delta para que un ajuste que baje del mínimo
-    # también dispare el aviso (y uno que lo supere lo rearme).
     nuevo_stock = payload.pop("stock", None)
-    repuesto = repository.update(db, repuesto, payload)
+    if nuevo_stock is not None and nuevo_stock < 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se puede bajar el stock por debajo de cero.",
+        )
+    for campo, valor in payload.items():
+        setattr(repuesto, campo, valor)
+    # Por fijar_stock y no por asignación: un ajuste que baje del mínimo
+    # también dispara el aviso (y uno que lo supere lo rearma).
     if nuevo_stock is not None and nuevo_stock != repuesto.stock:
-        if not registrar_movimiento_stock(db, repuesto, nuevo_stock - repuesto.stock):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="No se puede bajar el stock por debajo de cero.",
-            )
-        db.commit()
-        db.refresh(repuesto)
+        fijar_stock(db, repuesto, nuevo_stock)
+    db.commit()
+    db.refresh(repuesto)
     return _to_response(repuesto)
 
 
 def delete_repuesto(db: Session, repuesto_id: int) -> None:
-    repuesto = _get_or_404(db, repuesto_id)
+    # Con el lock, una orden que está agregando el repuesto (descuenta stock
+    # sobre la misma fila) termina antes y su línea se ve acá.
+    repuesto = _get_or_404(db, repuesto_id, bloquear=True)
     if repository.tiene_detalles(db, repuesto.id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="No se puede eliminar: el repuesto se usó en órdenes. Desactivalo.",
         )
+    repository.desvincular_avisos(db, repuesto.id)
     repository.delete(db, repuesto)
 
 
