@@ -90,6 +90,8 @@ def crear_cuenta_con_dni(db: Session, cliente: Cliente) -> Usuario | None:
         password_hash=hash_password(cliente.dni.strip()),
         rol=RolUsuario.cliente,
         cliente_id=cliente.id,
+        # Explícito: el login y la activación corren sin contexto de taller.
+        taller_id=cliente.taller_id,
     )
 
 
@@ -97,9 +99,14 @@ def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
     user = repository.get_by_email(db, data.email)
     if user is None and get_settings().cliente_password_dni:
         # Cliente que todavía no tiene cuenta: la primera vez entra con su correo y su DNI.
-        cliente = repository.get_cliente_by_email(db, data.email)
-        if cliente is not None and data.password == cliente.dni.strip():
-            user = crear_cuenta_con_dni(db, cliente)
+        # El mismo correo puede ser cliente en varios talleres: el DNI decide cuál.
+        # Si coincide en más de uno no se sabe de qué taller es y no se crea nada.
+        candidatos = [
+            c for c in repository.clientes_por_email(db, data.email)
+            if data.password == c.dni.strip()
+        ]
+        if len(candidatos) == 1:
+            user = crear_cuenta_con_dni(db, candidatos[0])
     # verify_password corre siempre (contra el hash real o el dummy): si el email
     # no existe la demora es la misma y no se puede saber qué correos están dados
     # de alta. El error es idéntico en ambos casos.
@@ -176,6 +183,8 @@ def activar_cuenta(db: Session, data: ActivacionRequest) -> TokenResponse:
         password_hash=hash_password(data.password),
         rol=RolUsuario.cliente,
         cliente_id=cliente.id,
+        # Explícito: el login y la activación corren sin contexto de taller.
+        taller_id=cliente.taller_id,
     )
     token = create_access_token(
         subject=user.id,

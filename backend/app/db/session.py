@@ -5,7 +5,7 @@ La URL de conexión sale de la configuración central (POSTGRES_* / DATABASE_URL
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -94,6 +94,14 @@ class TallerAjenoError(RuntimeError):
     """Se intentó guardar una fila de otro taller (o de un taller desde la plataforma)."""
 
 
+def _taller_del_cliente(session: Session, cliente_id: int) -> int | None:
+    from app.models.cliente import Cliente
+
+    stmt = select(Cliente.taller_id).where(Cliente.id == cliente_id)
+    with session.no_autoflush:
+        return session.scalar(stmt.execution_options(**{SIN_FILTRO_TALLER: True}))
+
+
 @event.listens_for(Session, "before_flush")
 def _completar_y_verificar_taller(session: Session, _ctx, _instancias) -> None:
     from app.models.taller import TALLER_PRINCIPAL_ID, TallerMixin
@@ -103,6 +111,10 @@ def _completar_y_verificar_taller(session: Session, _ctx, _instancias) -> None:
     actual = session.info.get(CLAVE_TALLER)
 
     for obj in session.new:
+        if isinstance(obj, Usuario) and obj.cliente_id is not None and obj.taller_id is None:
+            # La cuenta de un cliente es del taller del cliente, no del principal:
+            # la activación y el login corren sin contexto de taller.
+            obj.taller_id = _taller_del_cliente(session, obj.cliente_id)
         if isinstance(obj, TallerMixin) or (
             isinstance(obj, Usuario) and obj.rol != RolUsuario.superadmin
         ):
@@ -113,6 +125,15 @@ def _completar_y_verificar_taller(session: Session, _ctx, _instancias) -> None:
                 obj.taller_id = actual if hay_contexto else TALLER_PRINCIPAL_ID
             elif hay_contexto and obj.taller_id != actual:
                 raise TallerAjenoError("La fila pertenece a otro taller")
+
+    for obj in (*session.new, *session.dirty):
+        if (
+            isinstance(obj, Usuario)
+            and obj.cliente_id is not None
+            and (obj in session.new or inspect(obj).attrs.cliente_id.history.has_changes())
+            and obj.taller_id != _taller_del_cliente(session, obj.cliente_id)
+        ):
+            raise TallerAjenoError("El cliente de la cuenta es de otro taller")
 
     if hay_contexto:
         for obj in session.dirty:

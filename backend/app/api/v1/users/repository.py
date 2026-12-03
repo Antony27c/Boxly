@@ -16,9 +16,11 @@ def get_by_email(db: Session, email: str) -> Usuario | None:
     return db.scalar(stmt)
 
 
-def get_cliente_by_email(db: Session, email: str) -> Cliente | None:
+def clientes_por_email(db: Session, email: str) -> list[Cliente]:
+    """Todos los clientes con ese correo, de cualquier taller: el mismo correo
+    puede estar cargado en más de un taller (el DNI es único por taller)."""
     stmt = select(Cliente).where(func.lower(Cliente.email) == email.lower().strip())
-    return db.scalars(stmt).first()
+    return list(db.scalars(stmt).all())
 
 
 def get_by_cliente_id(db: Session, cliente_id: int) -> Usuario | None:
@@ -85,7 +87,9 @@ def create(
     password_hash: str,
     rol: RolUsuario,
     cliente_id: int | None = None,
+    taller_id: int | None = None,
 ) -> Usuario:
+    """``taller_id`` None: el del contexto de la sesión (ver app.db.session)."""
     user = Usuario(
         nombre=nombre.strip(),
         apellido=apellido.strip(),
@@ -93,6 +97,7 @@ def create(
         password_hash=password_hash,
         rol=rol,
         cliente_id=cliente_id,
+        taller_id=taller_id,
         activo=True,
     )
     db.add(user)
