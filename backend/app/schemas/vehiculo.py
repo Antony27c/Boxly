@@ -64,3 +64,6 @@ class VehiculoResponse(VehiculoBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    # "Apellido, Nombre" del dueño: la pantalla de vehículos no necesita bajar
+    # todos los clientes para mostrarlo.
+    cliente_nombre: Optional[str] = None

@@ -86,7 +86,7 @@ async function buscarPatente(valor) {
 // la misma patente: una sola búsqueda.
 async function esperarPatenteNueva() {
   await screen.findByText('Patente nueva, cargamos el auto.')
-  expect(vehiculos.buscar).toHaveBeenCalledTimes(1)
+  expect(vehiculos.buscar.mock.calls.filter((llamada) => llamada[2] === undefined)).toHaveLength(1)
 }
 
 const pausa = (ms) => new Promise((resolver) => setTimeout(resolver, ms))
@@ -287,8 +287,7 @@ describe('IngresoRapido', () => {
   })
 
   it('al escribir sugiere vehículos que coinciden por patente, modelo o cliente', async () => {
-    vehiculos.listar.mockResolvedValue([VEHICULO])
-    clientes.listar.mockResolvedValue([CLIENTE])
+    vehiculos.buscar.mockResolvedValue([{ ...VEHICULO, cliente_nombre: 'Pérez, Juan' }])
     montar()
     const input = await screen.findByLabelText('Patente')
     fireEvent.change(input, { target: { value: 'ab1' } })
@@ -296,11 +295,14 @@ describe('IngresoRapido', () => {
     const opcion = await screen.findByRole('option', { name: /AB123CD/ })
     expect(opcion).toHaveTextContent('Ford Focus')
     expect(opcion).toHaveTextContent('Pérez, Juan')
+    // Las sugerencias piden pocos autos con el texto: nunca la lista completa.
+    expect(vehiculos.buscar).toHaveBeenCalledWith('AB1', 'tok', 20)
+    expect(vehiculos.listar).not.toHaveBeenCalled()
+    expect(clientes.listar).not.toHaveBeenCalled()
   })
 
   it('elegir una sugerencia con el teclado selecciona el vehículo', async () => {
-    vehiculos.listar.mockResolvedValue([VEHICULO])
-    clientes.listar.mockResolvedValue([CLIENTE])
+    vehiculos.buscar.mockResolvedValue([{ ...VEHICULO, cliente_nombre: 'Pérez, Juan' }])
     montar()
     const input = await screen.findByLabelText('Patente')
     fireEvent.change(input, { target: { value: 'ab1' } })
@@ -422,7 +424,8 @@ describe('IngresoRapido', () => {
     await act(() => pausa(500))
 
     expect(screen.getByLabelText('Nombre')).toHaveValue('Juan')
-    expect(vehiculos.buscar).toHaveBeenCalledTimes(1)
+    // Una sola búsqueda exacta (las de sugerencias llevan el límite).
+    expect(vehiculos.buscar.mock.calls.filter((llamada) => llamada[2] === undefined)).toHaveLength(1)
   })
 
   it('Cambiar el vehículo vuelve a la patente vacía', async () => {

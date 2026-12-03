@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import AltaClienteGuiada from '@/components/clientes/AltaClienteGuiada'
+import AutocompleteCliente from '@/components/clientes/AutocompleteCliente'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Confirmacion from '@/components/ui/Confirmacion'
@@ -9,18 +10,16 @@ import Field from '@/components/ui/Field'
 import Loader from '@/components/ui/Loader'
 import Modal from '@/components/ui/Modal'
 import Paginacion from '@/components/ui/Paginacion'
-import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
 import FormularioVehiculo from '@/components/vehiculos/FormularioVehiculo'
 import TarjetaVehiculo from '@/components/vehiculos/TarjetaVehiculo'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
+import useBusquedaDebounced from '@/hooks/useBusquedaDebounced'
 import usePaginacion from '@/hooks/usePaginacion'
 import useRecurso from '@/hooks/useRecurso'
 import { clientesService } from '@/services/clientes'
 import { vehiculosService } from '@/services/vehiculos'
-
-const ESPERA_BUSQUEDA_MS = 300
 
 export default function Vehiculos() {
   const { token } = useAuth()
@@ -38,18 +37,9 @@ export default function Vehiculos() {
 
   // La búsqueda y el filtro por cliente los resuelve el servidor (?q=,
   // ?cliente_id=), paginado: no se baja la lista completa para filtrarla acá.
-  const [termino, setTermino] = useState('')
   const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal, reiniciar } =
     usePaginacion()
-  useEffect(() => {
-    const nuevo = patente.trim()
-    if (nuevo === termino) return
-    const temporizador = setTimeout(() => {
-      setTermino(nuevo)
-      reiniciar()
-    }, ESPERA_BUSQUEDA_MS)
-    return () => clearTimeout(temporizador)
-  }, [patente, termino, reiniciar])
+  const termino = useBusquedaDebounced(patente, { alCambiar: reiniciar })
 
   const cargarVehiculos = useCallback(
     (t) =>
@@ -59,7 +49,13 @@ export default function Vehiculos() {
       ),
     [limite, offset, termino, clienteFiltro],
   )
-  const cargarClientes = useCallback((t) => clientesService.listar(t), [])
+  // Solo hace falta saber si hay clientes (X-Total-Count): los nombres vienen
+  // con cada vehículo y el filtro busca en el servidor.
+  const contarClientes = useCallback((t) => clientesService.contar(t), [])
+  const [nombreFiltro, setNombreFiltro] = useState({ id: '', texto: '' })
+  // Se suma al limpiar los filtros para que el selector de cliente vuelva a
+  // quedar vacío (mientras se tipea, el selector maneja su propio texto).
+  const [reinicioFiltro, setReinicioFiltro] = useState(0)
 
   const { datos: paginaVehiculos, cargando, error, recargar } = useRecurso(cargarVehiculos)
   const filtrados = paginaVehiculos?.items ?? []
@@ -67,18 +63,18 @@ export default function Vehiculos() {
     if (paginaVehiculos?.total != null) setTotal(paginaVehiculos.total)
   }, [paginaVehiculos, setTotal])
   const {
-    datos: clientes,
+    datos: cantidadClientes,
     error: errorClientes,
     recargar: recargarClientes,
-  } = useRecurso(cargarClientes)
+  } = useRecurso(contarClientes)
 
   // ?nuevo=1 abre el formulario de vehículo (o el asistente de cliente +
   // vehículo si todavía no hay clientes) una vez que cargaron los clientes;
   // el efecto de abajo limpia el parámetro de la URL.
   const quiereNuevo = parametros.get('nuevo') === '1'
-  const clientesListos = clientes !== null || Boolean(errorClientes)
+  const clientesListos = cantidadClientes !== null || Boolean(errorClientes)
   if (quiereNuevo && clientesListos && !formularioAbierto && !asistenteAbierto) {
-    if ((clientes ?? []).length === 0) setAsistenteAbierto(true)
+    if (!cantidadClientes) setAsistenteAbierto(true)
     else {
       setEnEdicion(null)
       setFormularioAbierto(true)
@@ -91,12 +87,14 @@ export default function Vehiculos() {
     setParametros(proximos, { replace: true })
   }, [quiereNuevo, clientesListos, parametros, setParametros])
 
-  const clientesPorId = useMemo(() => {
-    const mapa = new Map()
-    for (const cliente of clientes ?? []) mapa.set(cliente.id, cliente)
-    return mapa
-  }, [clientes])
 
+
+  function elegirClienteFiltro(cliente) {
+    setNombreFiltro(
+      cliente ? { id: String(cliente.id), texto: `${cliente.apellido}, ${cliente.nombre}` } : { id: '', texto: '' },
+    )
+    cambiarCliente(cliente ? String(cliente.id) : '')
+  }
 
   function cambiarCliente(valor) {
     const proximos = new URLSearchParams(parametros)
@@ -166,7 +164,7 @@ export default function Vehiculos() {
     }
   }
 
-  const sinClientes = clientes?.length === 0
+  const sinClientes = cantidadClientes === 0
   const hayFiltros = patente.trim() !== '' || clienteFiltro !== ''
 
   return (
@@ -201,18 +199,13 @@ export default function Vehiculos() {
           value={patente}
           onChange={(e) => setPatente(e.target.value)}
         />
-        <Select
+        <AutocompleteCliente
+          key={reinicioFiltro}
           label="Cliente"
-          value={clienteFiltro}
-          data-lectura
-          onChange={(e) => cambiarCliente(e.target.value)}
-          opciones={[
-            { valor: '', texto: 'Todos los clientes' },
-            ...(clientes ?? []).map((cliente) => ({
-              valor: cliente.id,
-              texto: `${cliente.apellido}, ${cliente.nombre}`,
-            })),
-          ]}
+          clienteId={clienteFiltro}
+          textoInicial={nombreFiltro.id === clienteFiltro ? nombreFiltro.texto : ''}
+          onElegir={elegirClienteFiltro}
+          placeholder="Todos los clientes"
         />
       </div>
 
@@ -253,6 +246,8 @@ export default function Vehiculos() {
                   onClick={() => {
                     setPatente('')
                     cambiarCliente('')
+                    setNombreFiltro({ id: '', texto: '' })
+                    setReinicioFiltro((n) => n + 1)
                   }}
                 >
                   Limpiar filtros
@@ -270,7 +265,7 @@ export default function Vehiculos() {
           }`}
         >
           {filtrados.map((vehiculo) => {
-            const cliente = clientesPorId.get(vehiculo.cliente_id)
+            const cliente = vehiculo.cliente_nombre
             return (
               <TarjetaVehiculo
                 key={vehiculo.id}
@@ -310,7 +305,9 @@ export default function Vehiculos() {
       >
         <FormularioVehiculo
           vehiculo={enEdicion ?? (clienteFiltro ? { cliente_id: clienteFiltro } : null)}
-          clientes={clientes ?? []}
+          clienteTexto={
+            enEdicion?.cliente_nombre ?? (nombreFiltro.id === clienteFiltro ? nombreFiltro.texto : '')
+          }
           onGuardar={guardar}
           onCancelar={() => setFormularioAbierto(false)}
         />

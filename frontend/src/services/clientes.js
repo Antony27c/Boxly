@@ -14,13 +14,33 @@ function aParamsPaginacion({ limit, offset, ...filtros }) {
   return params
 }
 
+/* Opción de un Autocomplete de clientes: "Apellido, Nombre" y el DNI. */
+export function opcionCliente(cliente) {
+  return {
+    valor: String(cliente.id),
+    texto: `${cliente.apellido}, ${cliente.nombre}`,
+    detalle: cliente.dni ? `DNI ${cliente.dni}` : undefined,
+    cliente,
+  }
+}
+
+function listarPaginado(params = {}, token) {
+  const consulta = aParamsPaginacion(params).toString()
+  return api.getConTotal(`${RECURSO}${consulta ? `?${consulta}` : ''}`, token)
+}
+
 export const clientesService = {
   listar: (token) => api.get(RECURSO, token),
 
-  listarPaginado: (params = {}, token) => {
-    const consulta = aParamsPaginacion(params).toString()
-    return api.getConTotal(`${RECURSO}${consulta ? `?${consulta}` : ''}`, token)
-  },
+  listarPaginado,
+
+  // Sugerencias para elegir un cliente: las busca el servidor (?q=) y trae
+  // pocas, en vez de bajar todos los clientes para filtrarlos acá.
+  buscarOpciones: (q, token, limite = 8) =>
+    listarPaginado({ q, limit: limite }, token).then(({ items }) => items.map(opcionCliente)),
+
+  // Cuántos clientes hay (X-Total-Count de una página de uno).
+  contar: (token) => listarPaginado({ limit: 1 }, token).then(({ total }) => total),
 
   obtener: (id, token) => api.get(`${RECURSO}/${id}`, token),
 

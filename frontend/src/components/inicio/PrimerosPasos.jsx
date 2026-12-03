@@ -106,7 +106,8 @@ export default function PrimerosPasos({ onOcultar, className = '' }) {
         repuestosService.listarPaginado
           ? repuestosService.listarPaginado({ limit: 1 }, token).catch(() => null)
           : Promise.resolve(null),
-        vehiculosService.listar(token).catch(() => null),
+        // Alcanza con saber si hay alguno (X-Total-Count de una página de uno).
+        vehiculosService.listarPaginado({ limit: 1 }, token).catch(() => null),
         // Alcanza con saber si hay alguna: se pide una sola.
         ordenesService.listar(token, { limit: 1 }).catch(() => null),
         mecanicosService.listar(token).catch(() => null),
@@ -140,7 +141,7 @@ export default function PrimerosPasos({ onOcultar, className = '' }) {
         recepcion: usuarios
           ? usuarios.some((u) => mismoRol(u.rol, 'recepcion') && u.activo !== false)
           : null,
-        cliente: vehiculos ? vehiculos.length > 0 : null,
+        cliente: vehiculos ? vehiculos.total > 0 : null,
         orden: ordenes ? ordenes.length > 0 : null,
       })
       setCargando(false)

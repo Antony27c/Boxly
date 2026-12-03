@@ -5,11 +5,15 @@ import AltaClienteGuiada from '@/components/clientes/AltaClienteGuiada'
 
 const clientes = vi.hoisted(() => ({
   listar: vi.fn(),
+  listarPaginado: vi.fn(),
+  buscarOpciones: vi.fn(),
+  obtener: vi.fn(),
   crear: vi.fn(),
   invitar: vi.fn(),
 }))
 const vehiculos = vi.hoisted(() => ({
   listar: vi.fn(),
+  listarPaginado: vi.fn(),
   crear: vi.fn(),
   eliminar: vi.fn(),
 }))
@@ -101,16 +105,19 @@ function completarVehiculo() {
 describe('AltaClienteGuiada', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    clientes.listar.mockResolvedValue([])
+    clientes.listarPaginado.mockResolvedValue({ items: [], total: 0 })
+    clientes.buscarOpciones.mockResolvedValue([])
     clientes.crear.mockResolvedValue(CLIENTE_NUEVO)
-    vehiculos.listar.mockResolvedValue([])
+    vehiculos.listarPaginado.mockResolvedValue({ items: [], total: 0 })
     vehiculos.crear.mockResolvedValue(VEHICULO_NUEVO)
     catalogo.marcas.mockResolvedValue([])
     catalogo.modelos.mockResolvedValue([])
   })
 
   it('detecta un DNI existente y no crea un cliente duplicado', async () => {
-    clientes.listar.mockResolvedValue([CLIENTE_EXISTENTE])
+    clientes.listarPaginado.mockImplementation(async ({ q }) =>
+      q === '30999888' ? { items: [CLIENTE_EXISTENTE], total: 1 } : { items: [], total: 0 },
+    )
     montar()
 
     await esperarFormularioCliente()
@@ -126,6 +133,9 @@ describe('AltaClienteGuiada', () => {
 
     expect(await screen.findByText(/Ya existe Pérez, Juan/)).toBeInTheDocument()
     expect(clientes.crear).not.toHaveBeenCalled()
+    // El repetido lo busca el servidor: no se baja la lista de clientes.
+    expect(clientes.listarPaginado).toHaveBeenCalledWith({ q: '30999888', limit: 20 }, 'tok')
+    expect(clientes.listar).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: /usar este cliente/i }))
 

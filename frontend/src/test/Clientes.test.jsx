@@ -72,6 +72,16 @@ describe('Clientes', () => {
     expect(screen.getByRole('heading', { name: 'Apellido1, Nombre1' })).toBeInTheDocument()
   })
 
+  it('el conteo de vehículos viene con cada cliente: no se baja la lista de vehículos', async () => {
+    clientes.listarPaginado.mockResolvedValue({
+      items: [{ ...CLIENTE_ANA, cantidad_vehiculos: 3 }],
+      total: 1,
+    })
+    montar()
+    expect((await screen.findAllByText('3 vehículo(s)')).length).toBeGreaterThan(0)
+    expect(vehiculos.listar).not.toHaveBeenCalled()
+  })
+
   it('al pasar de página pide el offset siguiente', async () => {
     montar()
     await screen.findByText('Mostrando 1 a 20 de 45')

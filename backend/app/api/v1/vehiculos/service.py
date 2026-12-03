@@ -9,7 +9,11 @@ from app.schemas.vehiculo import VehiculoCreate, VehiculoResponse, VehiculoUpdat
 
 
 def _to_response(vehiculo) -> VehiculoResponse:
-    return VehiculoResponse.model_validate(vehiculo)
+    respuesta = VehiculoResponse.model_validate(vehiculo)
+    cliente = vehiculo.cliente
+    if cliente is not None:
+        respuesta.cliente_nombre = f"{cliente.apellido}, {cliente.nombre}"
+    return respuesta
 
 
 def _get_or_404(db: Session, vehiculo_id: int, mecanico_id: int | None = None):

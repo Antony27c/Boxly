@@ -1,13 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
-import Loader from '@/components/ui/Loader'
 import Modal from '@/components/ui/Modal'
 import FormularioCliente from '@/components/clientes/FormularioCliente'
 import FormularioVehiculo from '@/components/vehiculos/FormularioVehiculo'
 import { useAuth } from '@/context/AuthContext'
-import useRecurso from '@/hooks/useRecurso'
 import { clientesService } from '@/services/clientes'
 import { vehiculosService } from '@/services/vehiculos'
 
@@ -88,46 +86,37 @@ function Asistente({ onCerrar, onResultado }) {
   const [errorCambiar, setErrorCambiar] = useState('')
   const [cambiando, setCambiando] = useState(false)
 
-  const cargarClientes = useCallback((t) => clientesService.listar(t), [])
-  const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
-  const {
-    datos: clientes,
-    cargando: cargandoClientes,
-    error: errorClientes,
-    recargar: recargarClientes,
-  } = useRecurso(cargarClientes)
-  const {
-    datos: vehiculos,
-    cargando: cargandoVehiculos,
-    error: errorVehiculos,
-    recargar: recargarVehiculos,
-  } = useRecurso(cargarVehiculos)
-
   useEffect(() => {
     onResultado?.({ cliente, vehiculo })
   }, [cliente, vehiculo, onResultado])
 
-  // Con error de red las listas quedan vacías y el asistente sigue usable:
-  // el backend valida duplicados igual al crear.
-  const listasListas =
-    (clientes !== null || !cargandoClientes || errorClientes) &&
-    (vehiculos !== null || !cargandoVehiculos || errorVehiculos)
+  // Los repetidos se buscan en el servidor (?q=) en vez de bajar todos los
+  // clientes y vehículos del taller. Con error de red se sigue igual: el
+  // backend valida duplicados al crear.
+  async function buscar(servicio, q) {
+    if (!q) return []
+    try {
+      const { items } = await servicio.listarPaginado({ q, limit: 20 }, token)
+      return items
+    } catch {
+      return []
+    }
+  }
 
-  // El cliente recién creado (o el existente elegido) tiene que estar en las
-  // opciones del autocompletado del formulario de vehículo.
-  const listaClientes = useMemo(() => {
-    const mapa = new Map()
-    for (const c of clientes ?? []) mapa.set(c.id, c)
-    if (cliente) mapa.set(cliente.id, cliente)
-    return [...mapa.values()]
-  }, [clientes, cliente])
-  const listaVehiculos = vehiculos ?? []
-
-  async function guardarCliente(datos) {
+  async function clienteRepetido(datos) {
     const documento = datos.dni.trim()
-    const encontrado = listaClientes.find(
+    const telefono = soloDigitos(datos.telefono)
+    const [porDni, porTelefono] = await Promise.all([
+      buscar(clientesService, documento),
+      telefono.length >= 8 ? buscar(clientesService, telefono.slice(-8)) : [],
+    ])
+    return [...porDni, ...porTelefono].find(
       (c) => String(c.dni ?? '').trim() === documento || mismoTelefono(c.telefono, datos.telefono),
     )
+  }
+
+  async function guardarCliente(datos) {
+    const encontrado = await clienteRepetido(datos)
     if (encontrado) {
       setCandidato(encontrado)
       return
@@ -136,7 +125,6 @@ function Asistente({ onCerrar, onResultado }) {
     setCliente(nuevo)
     setCandidato(null)
     setPaso(2)
-    recargarClientes()
   }
 
   function usarCandidato() {
@@ -147,7 +135,9 @@ function Asistente({ onCerrar, onResultado }) {
 
   async function guardarVehiculo(datos) {
     const chapa = normalizarPatente(datos.patente)
-    const repetido = listaVehiculos.find((v) => normalizarPatente(v.patente) === chapa)
+    const repetido = (await buscar(vehiculosService, chapa)).find(
+      (v) => normalizarPatente(v.patente) === chapa,
+    )
     if (repetido) {
       throw new Error(
         `Ya hay un vehículo con la patente ${chapa} (${repetido.marca} ${repetido.modelo}).`,
@@ -156,7 +146,6 @@ function Asistente({ onCerrar, onResultado }) {
     const nuevo = await vehiculosService.crear(datos, token)
     setVehiculo(nuevo)
     setPaso(3)
-    recargarVehiculos()
   }
 
   async function cambiarVehiculo() {
@@ -165,7 +154,6 @@ function Asistente({ onCerrar, onResultado }) {
     try {
       await vehiculosService.eliminar(vehiculo.id, token)
       setVehiculo(null)
-      recargarVehiculos()
     } catch (problema) {
       setErrorCambiar(problema.message)
     } finally {
@@ -190,8 +178,6 @@ function Asistente({ onCerrar, onResultado }) {
     setCandidato(null)
     setPaso(1)
     setCambiando(false)
-    recargarVehiculos()
-    recargarClientes()
   }
 
   async function invitar() {
@@ -264,155 +250,149 @@ function Asistente({ onCerrar, onResultado }) {
       )}
 
       <div className="mt-4">
-        {!listasListas ? (
-          <Loader texto="Cargando datos…" />
-        ) : (
-          <>
-            {paso === 1 && (
-              <div>
-                <div hidden={Boolean(candidato) || Boolean(cliente)}>
-                  <FormularioCliente onGuardar={guardarCliente} onCancelar={onCerrar} />
+        {paso === 1 && (
+          <div>
+            <div hidden={Boolean(candidato) || Boolean(cliente)}>
+              <FormularioCliente onGuardar={guardarCliente} onCancelar={onCerrar} />
+            </div>
+
+            {candidato && !cliente && (
+              <div className="rounded-box border border-amber/50 bg-amber/10 p-4">
+                <p className="font-semibold">
+                  Ya existe {candidato.apellido}, {candidato.nombre}
+                </p>
+                <p className="mt-1 text-sm text-muted">{contactoDe(candidato)}</p>
+                <p className="mt-2 text-sm">¿Usamos este cliente? Así no se carga dos veces.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button onClick={usarCandidato}>Usar este cliente</Button>
+                  <Button variante="fantasma" onClick={() => setCandidato(null)}>
+                    Es otra persona
+                  </Button>
                 </div>
-
-                {candidato && !cliente && (
-                  <div className="rounded-box border border-amber/50 bg-amber/10 p-4">
-                    <p className="font-semibold">
-                      Ya existe {candidato.apellido}, {candidato.nombre}
-                    </p>
-                    <p className="mt-1 text-sm text-muted">{contactoDe(candidato)}</p>
-                    <p className="mt-2 text-sm">¿Usamos este cliente? Así no se carga dos veces.</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button onClick={usarCandidato}>Usar este cliente</Button>
-                      <Button variante="fantasma" onClick={() => setCandidato(null)}>
-                        Es otra persona
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {cliente && !candidato && (
-                  <div className="rounded-box border border-ok/40 bg-ok/10 p-4">
-                    <p className="font-semibold text-ok">
-                      ✓ {cliente.apellido}, {cliente.nombre}
-                    </p>
-                    <p className="mt-1 text-sm text-muted">{contactoDe(cliente)}</p>
-                    {errorCambiar && (
-                      <div className="mt-2">
-                        <Alert>{errorCambiar}</Alert>
-                      </div>
-                    )}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button onClick={() => irPaso(2)}>Continuar</Button>
-                      <Button
-                        variante="secundario"
-                        cargando={cambiando}
-                        onClick={cambiarCliente}
-                      >
-                        Cambiar cliente
-                      </Button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
-            {/* El formulario queda montado aunque esté oculto: al volver
-                atrás no se pierde lo que ya se tipeó. */}
-            {cliente && (
-              <div hidden={paso !== 2 || Boolean(vehiculo)}>
-                <FormularioVehiculo
-                  key={cliente.id}
-                  vehiculo={{ cliente_id: cliente.id }}
-                  clientes={listaClientes}
-                  onGuardar={guardarVehiculo}
-                  onCancelar={onCerrar}
-                />
-              </div>
-            )}
-
-            {paso === 2 && vehiculo && (
+            {cliente && !candidato && (
               <div className="rounded-box border border-ok/40 bg-ok/10 p-4">
                 <p className="font-semibold text-ok">
-                  ✓ {vehiculo.patente} · {vehiculo.marca} {vehiculo.modelo}
+                  ✓ {cliente.apellido}, {cliente.nombre}
                 </p>
-                <p className="mt-1 text-sm text-muted">
-                  Ya quedó en la ficha de {cliente?.apellido}.
-                </p>
+                <p className="mt-1 text-sm text-muted">{contactoDe(cliente)}</p>
                 {errorCambiar && (
                   <div className="mt-2">
                     <Alert>{errorCambiar}</Alert>
                   </div>
                 )}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button onClick={() => irPaso(3)}>Continuar</Button>
-                  <Button variante="secundario" cargando={cambiando} onClick={cambiarVehiculo}>
-                    Cambiar vehículo
+                  <Button onClick={() => irPaso(2)}>Continuar</Button>
+                  <Button
+                    variante="secundario"
+                    cargando={cambiando}
+                    onClick={cambiarCliente}
+                  >
+                    Cambiar cliente
                   </Button>
                 </div>
               </div>
             )}
+          </div>
+        )}
 
-            {paso === 2 && !vehiculo && (
-              <div className="mt-4 text-center">
-                <Button variante="fantasma" onClick={() => irPaso(3)}>
-                  Lo cargo después
-                </Button>
+        {/* El formulario queda montado aunque esté oculto: al volver
+            atrás no se pierde lo que ya se tipeó. */}
+        {cliente && (
+          <div hidden={paso !== 2 || Boolean(vehiculo)}>
+            <FormularioVehiculo
+              key={cliente.id}
+              vehiculo={{ cliente_id: cliente.id }}
+              clienteTexto={`${cliente.apellido}, ${cliente.nombre}`}
+              onGuardar={guardarVehiculo}
+              onCancelar={onCerrar}
+            />
+          </div>
+        )}
+
+        {paso === 2 && vehiculo && (
+          <div className="rounded-box border border-ok/40 bg-ok/10 p-4">
+            <p className="font-semibold text-ok">
+              ✓ {vehiculo.patente} · {vehiculo.marca} {vehiculo.modelo}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              Ya quedó en la ficha de {cliente?.apellido}.
+            </p>
+            {errorCambiar && (
+              <div className="mt-2">
+                <Alert>{errorCambiar}</Alert>
               </div>
             )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button onClick={() => irPaso(3)}>Continuar</Button>
+              <Button variante="secundario" cargando={cambiando} onClick={cambiarVehiculo}>
+                Cambiar vehículo
+              </Button>
+            </div>
+          </div>
+        )}
 
-            {paso === 3 && (
-              <div className="space-y-3">
-                <div>
-                  <h3 className="font-semibold">¿Qué hacemos ahora?</h3>
-                  <p className="mt-1 text-sm text-muted">
-                    {vehiculo
-                      ? `${vehiculo.patente} ya está cargado. Elegí el próximo paso.`
-                      : 'El vehículo quedó para después. Podés seguir con el cliente.'}
-                  </p>
-                </div>
+        {paso === 2 && !vehiculo && (
+          <div className="mt-4 text-center">
+            <Button variante="fantasma" onClick={() => irPaso(3)}>
+              Lo cargo después
+            </Button>
+          </div>
+        )}
 
-                {vehiculo && (
-                  <>
-                    <Button
-                      className="w-full"
-                      onClick={() => irA(`/ordenes?ingreso=1&vehiculo=${vehiculo.id}`)}
-                    >
-                      Recibir el auto ahora
-                    </Button>
-                    <Button
-                      variante="secundario"
-                      className="w-full"
-                      onClick={() => irA(`/turnos?nuevo=1&vehiculo=${vehiculo.id}`)}
-                    >
-                      Darle un turno
-                    </Button>
-                  </>
-                )}
+        {paso === 3 && (
+          <div className="space-y-3">
+            <div>
+              <h3 className="font-semibold">¿Qué hacemos ahora?</h3>
+              <p className="mt-1 text-sm text-muted">
+                {vehiculo
+                  ? `${vehiculo.patente} ya está cargado. Elegí el próximo paso.`
+                  : 'El vehículo quedó para después. Podés seguir con el cliente.'}
+              </p>
+            </div>
 
-                {cliente?.email && !cliente.tiene_cuenta && (
-                  invitado ? (
-                    <Alert tipo="ok">
-                      Le enviamos un correo a {cliente.email} para que entre al portal.
-                    </Alert>
-                  ) : (
-                    <Button
-                      variante="secundario"
-                      className="w-full"
-                      cargando={invitando}
-                      onClick={invitar}
-                    >
-                      Invitarlo al portal
-                    </Button>
-                  )
-                )}
-                {errorInvitar && <Alert>{errorInvitar}</Alert>}
-
-                <Button variante="fantasma" className="w-full" onClick={onCerrar}>
-                  Listo, cerrar
+            {vehiculo && (
+              <>
+                <Button
+                  className="w-full"
+                  onClick={() => irA(`/ordenes?ingreso=1&vehiculo=${vehiculo.id}`)}
+                >
+                  Recibir el auto ahora
                 </Button>
-              </div>
+                <Button
+                  variante="secundario"
+                  className="w-full"
+                  onClick={() => irA(`/turnos?nuevo=1&vehiculo=${vehiculo.id}`)}
+                >
+                  Darle un turno
+                </Button>
+              </>
             )}
-          </>
+
+            {cliente?.email && !cliente.tiene_cuenta && (
+              invitado ? (
+                <Alert tipo="ok">
+                  Le enviamos un correo a {cliente.email} para que entre al portal.
+                </Alert>
+              ) : (
+                <Button
+                  variante="secundario"
+                  className="w-full"
+                  cargando={invitando}
+                  onClick={invitar}
+                >
+                  Invitarlo al portal
+                </Button>
+              )
+            )}
+            {errorInvitar && <Alert>{errorInvitar}</Alert>}
+
+            <Button variante="fantasma" className="w-full" onClick={onCerrar}>
+              Listo, cerrar
+            </Button>
+          </div>
         )}
       </div>
     </div>

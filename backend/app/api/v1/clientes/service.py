@@ -45,7 +45,13 @@ def list_clientes(
     clientes, total = repository.list_clientes(
         db, q=q, mecanico_id=mecanico_id, limit=limit, offset=offset
     )
-    return [_to_response(c) for c in clientes], total
+    cantidades = repository.contar_vehiculos(
+        db, [c.id for c in clientes], mecanico_id=mecanico_id
+    )
+    respuestas = [_to_response(c) for c in clientes]
+    for respuesta in respuestas:
+        respuesta.cantidad_vehiculos = cantidades.get(respuesta.id, 0)
+    return respuestas, total
 
 
 def get_cliente(
