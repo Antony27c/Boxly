@@ -31,8 +31,14 @@ En `.env` completar como mínimo:
 | `POSTGRES_PASSWORD` | Clave larga y aleatoria, solo letras y números (`openssl rand -hex 24`); compose arma con ella la `DATABASE_URL` de la API |
 | `JWT_SECRET_KEY` | Generar con `openssl rand -hex 32` |
 | `MP_ACCESS_TOKEN` | Access Token de **producción** de Mercado Pago |
-| `SMTP_*` | Gmail SMTP con contraseña de aplicación |
-| `BOXLY_ADMIN_PASSWORD` | Clave del primer administrador |
+| `MP_WEBHOOK_SECRET` | Secreto de la firma del webhook de pagos; sin él, en producción el webhook responde 401 |
+| `BOXLY_MP_ACCESS_TOKEN` y `BOXLY_MP_WEBHOOK_SECRET` | Cuenta de Mercado Pago **de Boxly**, la que cobra las suscripciones de los talleres (sin ellas, el cobro automático responde 503) |
+| `SMTP_*` (o `RESEND_API_KEY` / `BREVO_API_KEY`) | Gmail SMTP con contraseña de aplicación, o un proveedor por HTTPS. También envía la clave temporal del alta de talleres y del restablecimiento: sin correo configurado, en producción esas operaciones responden 502 |
+| `BOXLY_ADMIN_PASSWORD` | Clave del primer administrador (en producción, 12 o más caracteres con letras y números, y no una de ejemplo) |
+| `REDIS_URL` | Opcional. Con varios workers, comparte los contadores del rate limit; sin él, cada worker cuenta en su memoria |
+
+La lista completa y comentada está en `.env.prod.example`; las variables que lee la
+API están en `backend/app/core/config.py`.
 
 ```bash
 # 3. Levantar todo (primera vez tarda: baja imágenes y compila)
@@ -44,6 +50,20 @@ docker compose logs -f api     # las migraciones corren solas al arrancar api
 docker compose logs -f caddy
 ```
 
+Cada servicio tiene su healthcheck en `docker-compose.yml`, y Compose arranca en
+orden (`api` espera a `db` sano; `caddy` espera a `api` y a `web`):
+
+| Servicio | Healthcheck |
+| --- | --- |
+| `db` | `pg_isready` contra el usuario y la base de `.env` |
+| `api` | `GET /` a `127.0.0.1:8000` (el proceso responde; las migraciones ya corrieron). Hasta 60 s de margen al arrancar |
+| `web` | `wget` a nginx |
+| `caddy` | API de administración de Caddy en `127.0.0.1:2019` |
+
+Para saber si la API llega a la base, `GET /health` (200 con `{estado, db, version}`
+o 503): no lo publica Caddy (solo enruta `/api/*` y `/uploads/*`), se consulta desde
+adentro con `docker compose exec api python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/health').status)"`.
+
 Cuando el DNS ya propaga, `https://tudominio` sirve el frontend con certificado
 válido (Caddy lo emite solo; los puertos 80/443 tienen que estar abiertos).
 
@@ -54,7 +74,11 @@ docker compose exec api python -m scripts.create_admin
 
 # 6. Mercado Pago → ir a "Webhooks" del panel de desarrollador y registrar:
 #    https://tudominio/api/v1/pagos/webhook
+#    (y, en la cuenta de Boxly que cobra las suscripciones, https://tudominio/api/v1/suscripcion/webhook)
 ```
+
+`create_admin` frena en producción con una clave de ejemplo o débil, y `seed_demo`
+no corre con `ENVIRONMENT=prod`: los datos de demo son solo para desarrollo.
 
 ## Actualizar a una versión nueva
 
@@ -65,13 +89,30 @@ docker compose logs -f api      # verificar que las migraciones corrieron bien
 ```
 
 Las migraciones de Alembic corren automáticamente cada vez que arranca el
-servicio `api` (`alembic upgrade head` en su entrypoint).
+servicio `api` (`alembic upgrade head` en su entrypoint). **Antes de actualizar,
+hacer un backup** (`bash scripts/backup.sh`): una migración que aborta deja el
+servicio sin arrancar y los cambios de tipo de columna no se deshacen solos.
+
+### Migraciones de la auditoría de diciembre de 2026
+
+Se aplican en este orden. La tercera y la cuarta pueden pedir atención (columna "Ojo"):
+
+| Migración | Qué hace | Ojo |
+| --- | --- | --- |
+| `b3e6d9f2a4c7` | `talleres.plan_proximo_codigo` (FK a `planes`): el plan que elige el taller rige con el próximo pago | — |
+| `a7c2e5f9b130` | Alinea las secuencias de Postgres con el `MAX(id)` de cada tabla (el taller principal se insertó con `id = 1` explícito y el primer alta de taller chocaba con la PK) | No cambia datos; en SQLite no hace nada |
+| `c4f8a2d6e913` | Fechas: los instantes (`ordenes`, `historial_estado`, `pagos`, `imagenes_orden`, `notificaciones`, `notificaciones_internas`) pasan a `timestamptz` leyendo lo guardado como UTC; `turnos.fecha_hora` pasa a `timestamp` sin zona (hora de pared del taller); `notificaciones_internas.repuesto_id` queda `ON DELETE SET NULL` | Supone que la sesión de Postgres estaba en UTC al guardar (la zona de la imagen oficial); la API ahora la fija. Reescribe columnas: con muchas filas tarda |
+| `d2b7e4a9c615` | Reemplaza el índice único de turnos (`fecha_hora`, `mecanico_id`) por `uq_turnos_taller_fecha_hora` (`taller_id`, `fecha_hora`) donde `estado <> 'cancelado'`: un turno vigente por horario en cada taller | **Aborta** si ya hay dos turnos vigentes en el mismo horario de un taller, y muestra la lista: cancelar o mover uno de cada par a mano y volver a correr `docker compose up -d` |
+| `c4f8a1d2e6b9` | `usuarios.debe_cambiar_password` (cambio de clave obligatorio con una clave temporal); las cuentas existentes quedan sin la marca | — |
 
 ## Backups
 
 `scripts/backup.sh` genera un dump comprimido de PostgreSQL y un tar del
 volumen `uploads` en `./backups/boxly-AAAAMMDD-HHMMSS/`, con un `SHA256SUMS`,
 conservando los últimos 14 días (`DIAS_RETENCION` para cambiarlo).
+
+El `pg_dump` va con `pipefail`: si falla, el script corta con error y no deja un
+backup vacío con aspecto de bueno.
 
 Cron diario, por ejemplo a las 3:00:
 
@@ -176,6 +217,20 @@ docker compose logs -f db       # PostgreSQL
 docker compose ps               # estado y healthchecks
 docker compose exec api python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/').status)"
 ```
+
+## Dependencias reproducibles
+
+Las imágenes y la CI instalan desde los locks con hash, no desde los `requirements*.txt`:
+
+- Backend: `requirements.lock` (`pip install --require-hashes -r requirements.lock` en
+  `backend/Dockerfile`; `requirements-dev.lock` suma las de desarrollo). Pip rechaza
+  un paquete cuyo hash no coincide.
+- Frontend: `npm ci` contra `package-lock.json`.
+
+Para cambiar una dependencia del backend: editar `requirements.txt` (o
+`requirements-dev.txt`), regenerar los locks con `uv pip compile ... --generate-hashes`
+(los comandos están en el README) y `docker build backend` para comprobar que instala.
+La CI corre `pip-audit` y `npm audit` en cada push.
 
 ## Encabezados de seguridad
 
