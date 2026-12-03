@@ -243,3 +243,22 @@ describe('Ayuda', () => {
     }
   })
 })
+
+describe('Ayuda: contraseñas', () => {
+  it('explica el cambio de clave propia en Configuración y la pantalla de cambio obligatorio', () => {
+    const porId = Object.fromEntries(PREGUNTAS.map((p) => [p.id, p.respuesta.join(' ')]))
+    expect(porId['cambiar-contrasena']).toMatch(/Configuración, sección "Contraseña"/)
+    expect(porId['cambiar-contrasena']).toMatch(/cierra tus otras sesiones/)
+    expect(porId.contrasena).toMatch(/pedile al administrador/)
+    expect(porId.contrasena).toMatch(/"Elegí tu contraseña"/)
+  })
+
+  it('el cliente del portal también encuentra cómo cambiar su contraseña', () => {
+    auth.usuario = { id: 9, nombre: 'Juan', apellido: 'Perez', rol: 'cliente' }
+    montar()
+    fireEvent.change(screen.getByRole('searchbox', { name: /buscar/i }), {
+      target: { value: 'cambio mi contrasena' },
+    })
+    expect(screen.getByRole('button', { name: /cómo cambio mi contraseña/i })).toBeInTheDocument()
+  })
+})
