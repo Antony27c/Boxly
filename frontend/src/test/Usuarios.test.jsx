@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import process from 'node:process'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,10 +15,6 @@ const usuarios = vi.hoisted(() => ({
   actualizar: vi.fn(),
   cambiarEstado: vi.fn(),
   eliminar: vi.fn(),
-}))
-const cuentas = vi.hoisted(() => ({
-  restablecerPassword: vi.fn(),
-  cerrarSesiones: vi.fn(),
 }))
 const limite = vi.hoisted(() => ({
   obtener: vi.fn(),
@@ -34,7 +33,6 @@ vi.mock('@/services/usuarios', async (importOriginal) => {
   const real = await importOriginal()
   return { ...real, usuariosService: usuarios }
 })
-vi.mock('@/services/cuentas', () => ({ cuentasService: cuentas }))
 vi.mock('@/services/suscripcion', async (importOriginal) => {
   const real = await importOriginal()
   return { ...real, suscripcionService: limite }
@@ -117,10 +115,6 @@ describe('Usuarios', () => {
     usuarios.listarPaginado.mockResolvedValue({ items: [USUARIO_ADMIN, USUARIO_MECANICO], total: 2 })
     usuarios.listar.mockResolvedValue([USUARIO_ADMIN, USUARIO_MECANICO])
     usuarios.contarAdministradoresActivos.mockResolvedValue(2)
-    cuentas.restablecerPassword.mockResolvedValue({ password_temporal: 'Tmp1234ab' })
-    cuentas.cerrarSesiones.mockResolvedValue({
-      detail: 'Se cerraron las sesiones de nico@taller.com',
-    })
     // Plan sin límite por defecto: estos tests no ejercitan el tope (eso va en
     // LimitePersonal.test.jsx).
     limite.obtener.mockResolvedValue({
@@ -247,86 +241,35 @@ describe('Usuarios', () => {
     expect(textos).toEqual(['Administrador', 'Recepcionista', 'Mecánico'])
   })
 
-  it('el superadmin restablece la contraseña, ve la temporal una vez y la copia', async () => {
-    auth.usuario = LECTOR_SUPER
-    usuarios.listarPaginado.mockResolvedValue({ items: [USUARIO_MECANICO], total: 1 })
-    montar()
-
-    await screen.findByRole('heading', { name: 'Nico, Meca' })
-    const tarjeta = tarjetaDe('Nico, Meca')
-    fireEvent.click(within(tarjeta).getByRole('button', { name: 'Restablecer contraseña' }))
-
-    const confirmacion = await screen.findByRole('dialog')
-    fireEvent.click(within(confirmacion).getByRole('button', { name: 'Restablecer' }))
-
-    await waitFor(() =>
-      expect(cuentas.restablecerPassword).toHaveBeenCalledWith(USUARIO_MECANICO.id, 'tok'),
-    )
-
-    const modal = await screen.findByRole('dialog')
-    expect(within(modal).getByText('Tmp1234ab')).toBeInTheDocument()
-    expect(within(modal).getByText(/no se vuelve a mostrar/)).toBeInTheDocument()
-
-    fireEvent.click(within(modal).getByRole('button', { name: 'Copiar' }))
-    await waitFor(() =>
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Tmp1234ab'),
-    )
-    expect(await within(modal).findByRole('button', { name: 'Copiado' })).toBeInTheDocument()
-  })
-
-  it('cerrar sesiones llama al servicio y muestra el aviso de éxito', async () => {
-    auth.usuario = LECTOR_SUPER
-    usuarios.listarPaginado.mockResolvedValue({ items: [USUARIO_MECANICO], total: 1 })
-    montar()
-
-    await screen.findByRole('heading', { name: 'Nico, Meca' })
-    const tarjeta = tarjetaDe('Nico, Meca')
-    fireEvent.click(within(tarjeta).getByRole('button', { name: 'Cerrar sesiones' }))
-
-    const confirmacion = await screen.findByRole('dialog')
-    fireEvent.click(within(confirmacion).getByRole('button', { name: 'Cerrar sesiones' }))
-
-    await waitFor(() =>
-      expect(cuentas.cerrarSesiones).toHaveBeenCalledWith(USUARIO_MECANICO.id, 'tok'),
-    )
-    expect(
-      await screen.findByText('Se cerraron las sesiones de nico@taller.com'),
-    ).toBeInTheDocument()
-  })
-
-  it('la tarjeta del propio usuario no tiene Desactivar ni Cerrar sesiones', async () => {
+  it('en soporte el superadmin no ve acciones de cuenta que el servidor rechaza', async () => {
+    // El superadmin solo llega a esta pantalla en modo soporte (solo lectura):
+    // restablecer contraseña y cerrar sesiones viven en el detalle del taller.
     auth.usuario = LECTOR_SUPER
     usuarios.listarPaginado.mockResolvedValue({ items: [USUARIO_SUPER, USUARIO_MECANICO], total: 2 })
     montar()
 
     await screen.findByRole('heading', { name: 'Super, Sara' })
-    const propia = tarjetaDe('Super, Sara')
-    expect(within(propia).getByRole('button', { name: 'Restablecer contraseña' })).toBeInTheDocument()
-    expect(within(propia).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument()
-    expect(within(propia).queryByRole('button', { name: 'Cerrar sesiones' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restablecer contraseña' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cerrar sesiones' })).not.toBeInTheDocument()
 
+    const propia = tarjetaDe('Super, Sara')
+    expect(within(propia).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument()
     const otra = tarjetaDe('Nico, Meca')
     expect(within(otra).getByRole('button', { name: 'Desactivar' })).toBeInTheDocument()
-    expect(within(otra).getByRole('button', { name: 'Cerrar sesiones' })).toBeInTheDocument()
   })
 
-  it('un error del servidor se muestra con su mensaje', async () => {
-    auth.usuario = LECTOR_SUPER
-    cuentas.cerrarSesiones.mockRejectedValue(
-      new Error('Solo el superadmin puede gestionar administradores'),
-    )
-    usuarios.listarPaginado.mockResolvedValue({ items: [USUARIO_MECANICO], total: 1 })
-    montar()
-
-    await screen.findByRole('heading', { name: 'Nico, Meca' })
-    const tarjeta = tarjetaDe('Nico, Meca')
-    fireEvent.click(within(tarjeta).getByRole('button', { name: 'Cerrar sesiones' }))
-
-    const confirmacion = await screen.findByRole('dialog')
-    fireEvent.click(within(confirmacion).getByRole('button', { name: 'Cerrar sesiones' }))
-
-    expect(
-      await within(confirmacion).findByText('Solo el superadmin puede gestionar administradores'),
-    ).toBeInTheDocument()
+  it('ningún archivo del front llama a /api/v1/admin/usuarios (no existe en el backend)', () => {
+    const raiz = join(process.cwd(), 'src')
+    const archivos = []
+    const recorrer = (dir) => {
+      for (const nombre of readdirSync(dir)) {
+        const ruta = join(dir, nombre)
+        if (statSync(ruta).isDirectory()) recorrer(ruta)
+        else if (/\.(jsx?|tsx?)$/.test(nombre) && !/\.test\./.test(nombre)) archivos.push(ruta)
+      }
+    }
+    recorrer(raiz)
+    const conRuta = archivos.filter((ruta) => readFileSync(ruta, 'utf-8').includes('/admin/usuarios'))
+    expect(conRuta).toEqual([])
   })
 })

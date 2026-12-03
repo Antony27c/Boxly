@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { authService } from '@/services/auth'
 import { setUnauthorizedHandler } from '../lib/api'
+import { limpiarSesion } from '@/lib/sesion'
 
 const CLAVE_TOKEN = 'boxly_token'
 const CLAVE_USUARIO = 'boxly_usuario'
@@ -56,6 +57,7 @@ export function AuthProvider({ children }) {
         setUsuario(null)
         localStorage.removeItem(CLAVE_TOKEN)
         localStorage.removeItem(CLAVE_USUARIO)
+        limpiarSesion()
       })
       .finally(() => {
         if (vigente) setCargandoSesion(false)
@@ -82,6 +84,8 @@ export function AuthProvider({ children }) {
     setCargandoSesion(false)
     setToken(null)
     setUsuario(null)
+    // Modo soporte, cachés de servicios: nada del usuario anterior sobrevive.
+    limpiarSesion()
   }, [])
 
   useEffect(() => {
