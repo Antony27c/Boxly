@@ -39,7 +39,7 @@ jobs:
 
       - name: Instalar dependencias
         working-directory: backend
-        run: pip install -r requirements-dev.txt
+        run: pip install --require-hashes -r requirements-dev.lock
 
       - name: Migraciones sobre Postgres
         working-directory: backend
@@ -61,6 +61,13 @@ jobs:
       - name: Ruff
         working-directory: backend
         run: ruff check .
+
+      # Vulnerabilidades conocidas en las dependencias de producción (lock con hashes).
+      - name: Auditoría de dependencias (pip-audit)
+        working-directory: backend
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r requirements.lock --require-hashes --disable-pip
 
   frontend:
     runs-on: ubuntu-latest
@@ -87,3 +94,19 @@ jobs:
 
       - name: Tests
         run: npm test
+
+      # Solo las dependencias que llegan al navegador; corta con altas o críticas.
+      - name: Auditoría de dependencias (npm audit)
+        run: npm audit --omit=dev --audit-level=high
+
+  # Un Dockerfile roto (o un lock que no instala) se detecta acá y no al desplegar.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Imagen del backend
+        run: docker build -t boxly-api:ci backend
+
+      - name: Imagen del frontend
+        run: docker build -t boxly-web:ci frontend

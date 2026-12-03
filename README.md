@@ -125,10 +125,22 @@ Desde `backend/`:
 ```bash
 python -m venv venv
 venv\Scripts\activate          # Windows (en Linux/macOS: source venv/bin/activate)
-pip install -r requirements.txt
-pip install -r requirements-dev.txt   # solo para correr los tests (pytest, httpx, ruff)
+pip install --require-hashes -r requirements-dev.lock   # app + tests (pytest, httpx, ruff)
+# solo la app (como en Docker): pip install --require-hashes -r requirements.lock
 copy .env.example .env                # Linux/macOS: cp .env.example .env
 ```
+
+**Dependencias.** `requirements.txt` y `requirements-dev.txt` son la fuente editable (solo
+las directas); `requirements.lock` y `requirements-dev.lock` fijan todo, transitivas
+incluidas, con hash. Docker y la CI instalan desde los locks. Después de tocar un
+`requirements*.txt`, regenerarlos con [uv](https://docs.astral.sh/uv/) (`pip install uv`):
+
+```bash
+uv pip compile requirements.txt --universal --python-version 3.12 --generate-hashes -o requirements.lock
+uv pip compile requirements-dev.txt --universal --python-version 3.12 --generate-hashes -o requirements-dev.lock
+```
+
+Para no tomar versiones recién publicadas, sumar `--exclude-newer <fecha de hace una semana>`.
 
 Ajustar `backend/.env` (ver [las variables](#variables-de-entorno-del-backend)). Crear la base `boxly` en PostgreSQL y luego:
 
@@ -163,11 +175,11 @@ Para entrar, usar los [usuarios de demo](#datos-de-demo) (contraseña `Demo1234`
 
 | | Comando | Qué cubre |
 |---|---|---|
-| Backend | `python -m pytest -q` (desde `backend/`) | 394 tests: matriz de roles por router, máquina de estados de la orden, pagos (concurrencia, firma del webhook, reembolsos), integridad de datos, rendimiento de listados (N+1), seguridad de auth y config, y un flujo completo del taller por la API |
-| Frontend | `npm test` (desde `frontend/`) | 317 tests de páginas y componentes con Vitest + Testing Library, incluidos los textos alternativos y `aria-label` de gráficos e ilustraciones |
+| Backend | `python -m pytest -q` (desde `backend/`) | Matriz de roles por router, máquina de estados de la orden, pagos (concurrencia, firma del webhook, reembolsos), integridad de datos, rendimiento de listados (N+1), seguridad de auth y config, y un flujo completo del taller por la API |
+| Frontend | `npm test` (desde `frontend/`) | Páginas y componentes con Vitest + Testing Library, incluidos los textos alternativos y `aria-label` de gráficos e ilustraciones |
 | Lint | `npm run lint` · `ruff check .` | ESLint en cero en el frontend; ruff en el backend |
 
-En cada push, **GitHub Actions** ([`ci.yml`](.github/workflows/ci.yml)) corre el backend sobre PostgreSQL 16 (migraciones con Alembic y pytest; ruff por ahora como aviso) y el frontend (lint, build y tests).
+En cada push, **GitHub Actions** ([`ci.yml`](.github/workflows/ci.yml)) corre el backend (migraciones con Alembic sobre PostgreSQL 16, pytest sobre Postgres y sobre SQLite, y ruff, que frena el build si encuentra algo) y el frontend (lint, build y tests). Además audita las dependencias (`npm audit --omit=dev --audit-level=high` y `pip-audit` sobre `requirements.lock`) y construye las imágenes de Docker del backend y del frontend, así un Dockerfile roto se detecta antes de desplegar.
 
 ## Seguridad
 

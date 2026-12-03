@@ -8,7 +8,7 @@ import { ToastProvider } from '@/context/ToastContext'
 import { api, getTallerSoporte, setTallerSoporte } from '@/lib/api'
 import { tallerService } from '@/services/taller'
 
-const auth = vi.hoisted(() => ({ login: vi.fn(), perfil: vi.fn() }))
+const auth = vi.hoisted(() => ({ login: vi.fn(), perfil: vi.fn(), logout: vi.fn(() => Promise.resolve(null)) }))
 vi.mock('@/services/auth', () => ({ authService: auth }))
 
 const fetchMock = vi.hoisted(() => vi.fn())
