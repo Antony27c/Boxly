@@ -3,8 +3,35 @@
 # Caddy obtiene y renueva el certificado solo: el dominio tiene que
 # resolver por DNS (registro A/AAAA) a la IP de este servidor.
 
+# Encabezados de seguridad para todas las respuestas (frontend, API y fotos).
+# Viven solo acá: nginx (web) no los repite, así no quedan duplicados.
+(seguridad) {
+	header {
+		# HTTPS obligatorio por un año. Sin includeSubDomains ni preload: no
+		# sabemos si todos los subdominios del dominio tienen HTTPS.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+		# CSP (ver docs/DEPLOY.md, "Encabezados de seguridad"):
+		# - todo sale del mismo origen: el bundle de Vite, las fuentes
+		#   (@fontsource, empaquetadas) y la API (VITE_API_URL vacío);
+		# - script-src: el hash es el del script inline de index.html que aplica
+		#   el tema antes del primer pintado (el navegador lo calcula con fin de
+		#   línea LF, aunque el checkout tenga CRLF). Si se cambia ese script,
+		#   hay que actualizarlo: frontend/src/test/csp.test.js avisa;
+		# - img-src data: lo usa el CSS de Tailwind (íconos SVG embebidos);
+		# - Mercado Pago no se embebe: el checkout es una redirección
+		#   (window.location), que la CSP no restringe.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-09dN38lb6jQBKjSk1x1RLhvbXoWAMAxWoTGqMaQBlNc='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+}
+
 {$DOMINIO} {
 	encode zstd gzip
+	import seguridad
 
 	# API de FastAPI (incluye el webhook de Mercado Pago).
 	# reverse_proxy manda X-Forwarded-For, X-Forwarded-Proto y X-Forwarded-Host.
@@ -17,9 +44,11 @@
 		reverse_proxy api:8000
 	}
 
-	# Archivos subidos por la API (imágenes de órdenes, etc.)
+	# Fotos de las órdenes: la API solo las entrega con una URL firmada y
+	# vigente (/uploads/s/...). Son de solo lectura: otro método no llega a la API.
 	handle /uploads/* {
-		header X-Content-Type-Options nosniff
+		@escritura not method GET HEAD
+		respond @escritura 405
 		reverse_proxy api:8000
 	}
 

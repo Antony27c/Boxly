@@ -70,13 +70,11 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # --if-present: el script "lint" todavia no existe en package.json
-      # (se agrega en la fase de calidad del frontend); cuando exista corre normal.
       - name: Lint
-        run: npm run lint --if-present
+        run: npm run lint
 
       - name: Build
         run: npm run build
 
       - name: Tests
-        run: npm test --if-present
+        run: npm test
