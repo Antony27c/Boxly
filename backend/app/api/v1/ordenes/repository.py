@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.detalle_orden import DetalleOrden
@@ -38,6 +38,30 @@ class OrdenRepository:
 
     def obtener_por_id(self, db: Session, orden_id: int) -> Optional[Orden]:
         return db.get(Orden, orden_id, options=_LOADERS_ORDEN)
+
+    def obtener_bloqueada(self, db: Session, orden_id: int) -> Optional[Orden]:
+        """La orden con lock de fila (FOR UPDATE; SQLite lo ignora) y datos frescos.
+
+        Todo lo que valida el estado de la orden y después escribe (estado,
+        líneas, stock, cobro) pasa por acá: con READ COMMITTED dos requests
+        que leen la orden antes de que la otra escriba validan las dos. El
+        lock va siempre primero (antes que pagos o repuestos) para que el
+        orden de los locks sea el mismo en todos los caminos.
+
+        ``populate_existing`` relee la orden y sus relaciones aunque ya estén
+        en la sesión (p. ej. por el pre-check del router); el ``flush`` previo
+        evita que esa relectura pise cambios pendientes (``autoflush`` está
+        apagado). ``of=Orden``: Postgres no bloquea el lado nullable de los
+        outer joins de las relaciones.
+        """
+        db.flush()
+        return db.scalar(
+            select(Orden)
+            .where(Orden.id == orden_id)
+            .options(*_LOADERS_ORDEN)
+            .with_for_update(of=Orden)
+            .execution_options(populate_existing=True)
+        )
 
     def siguiente_codigo(self, db:Session) -> str:
         codigos = db.scalars(select(Orden.codigo)).all()
@@ -137,9 +161,14 @@ class OrdenRepository:
         db.commit()
         db.refresh(detalle)
         return detalle
-    def eliminar_detalle(self, db:Session, detalle:DetalleOrden) -> None:
-        db.delete(detalle)
-        db.commit()
+    def borrar_detalle(self, db: Session, detalle: DetalleOrden) -> bool:
+        """Borra la línea sin commitear; False si ya no estaba (otro request la borró)."""
+        resultado = db.execute(
+            delete(DetalleOrden).where(
+                DetalleOrden.id == detalle.id, DetalleOrden.orden_id == detalle.orden_id
+            )
+        )
+        return resultado.rowcount == 1
 
     def listar_imagenes(self, db:Session, orden_id: int) -> List[ImagenOrden]:
         stmt = (
