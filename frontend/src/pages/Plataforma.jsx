@@ -12,6 +12,7 @@ import Paginacion from '@/components/ui/Paginacion'
 import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
 import { useAuth } from '@/context/AuthContext'
+import useBusquedaDebounced from '@/hooks/useBusquedaDebounced'
 import usePaginacion from '@/hooks/usePaginacion'
 import useRecurso from '@/hooks/useRecurso'
 import { plataformaService } from '@/services/plataforma'
@@ -73,23 +74,15 @@ export default function Plataforma() {
   const { token } = useAuth()
   const [parametros, setParametros] = useSearchParams()
   const [busqueda, setBusqueda] = useState('')
-  const [termino, setTermino] = useState('')
   const [estado, setEstado] = useState('')
   const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal, reiniciar } =
     usePaginacion()
+  const termino = useBusquedaDebounced(busqueda, { espera: ESPERA_BUSQUEDA_MS, alCambiar: reiniciar })
   // El alta está abierta si la abrió la persona o si la URL trae nuevo=1 (el
   // botón "Crear taller" de una solicitud de demo llega con los datos).
   const [altaManual, setAltaManual] = useState(false)
   const altaAbierta = parametros.get('nuevo') === '1' || altaManual
   const [creado, setCreado] = useState(null)
-
-  useEffect(() => {
-    const temporizador = setTimeout(() => {
-      setTermino(busqueda.trim())
-      reiniciar()
-    }, ESPERA_BUSQUEDA_MS)
-    return () => clearTimeout(temporizador)
-  }, [busqueda, reiniciar])
 
   // El total viaja con la página y se fija recién cuando useRecurso acepta la
   // respuesta: una respuesta lenta y vieja ya no pisa el total de la nueva.

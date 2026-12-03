@@ -63,13 +63,23 @@ describe('Clientes', () => {
     const { container } = montar()
 
     await waitFor(() =>
-      expect(clientes.listarPaginado).toHaveBeenCalledWith({ limit: 20, offset: 0 }, 'tok'),
+      expect(clientes.listarPaginado).toHaveBeenCalledWith({ limit: 20, offset: 0, q: '' }, 'tok'),
     )
     expect(clientes.listar).not.toHaveBeenCalled()
     expect(await screen.findByText('Mostrando 1 a 20 de 45')).toBeInTheDocument()
     expect(container.querySelectorAll('tbody tr')).toHaveLength(20)
     // En celular cada cliente es una ficha con el nombre como título.
     expect(screen.getByRole('heading', { name: 'Apellido1, Nombre1' })).toBeInTheDocument()
+  })
+
+  it('el conteo de vehículos viene con cada cliente: no se baja la lista de vehículos', async () => {
+    clientes.listarPaginado.mockResolvedValue({
+      items: [{ ...CLIENTE_ANA, cantidad_vehiculos: 3 }],
+      total: 1,
+    })
+    montar()
+    expect((await screen.findAllByText('3 vehículo(s)')).length).toBeGreaterThan(0)
+    expect(vehiculos.listar).not.toHaveBeenCalled()
   })
 
   it('al pasar de página pide el offset siguiente', async () => {
@@ -79,7 +89,7 @@ describe('Clientes', () => {
     fireEvent.click(screen.getByRole('button', { name: /siguiente/i }))
 
     await waitFor(() =>
-      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20 }, 'tok'),
+      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20, q: '' }, 'tok'),
     )
   })
 
@@ -94,7 +104,7 @@ describe('Clientes', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /siguiente/i }))
     await waitFor(() =>
-      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20 }, 'tok'),
+      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20, q: '' }, 'tok'),
     )
     clientes.listarPaginado.mockResolvedValueOnce({ items: PAGINA, total: 30 })
     fireEvent.click(screen.getByRole('button', { name: /anterior/i }))
@@ -104,14 +114,21 @@ describe('Clientes', () => {
     expect(screen.getByText('Mostrando 1 a 20 de 30')).toBeInTheDocument()
   })
 
-  it('con búsqueda carga la lista completa', async () => {
+  it('la búsqueda la hace el servidor con q, paginada y desde la primera página', async () => {
     montar()
     await screen.findByText('Mostrando 1 a 20 de 45')
+    fireEvent.click(screen.getByRole('button', { name: /siguiente/i }))
+    await waitFor(() =>
+      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20, q: '' }, 'tok'),
+    )
 
-    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'ana' } })
+    clientes.listarPaginado.mockResolvedValue({ items: [CLIENTE_ANA], total: 1 })
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: ' ana ' } })
 
-    await waitFor(() => expect(clientes.listar).toHaveBeenCalledWith('tok'))
+    await waitFor(() =>
+      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 0, q: 'ana' }, 'tok'),
+    )
     expect((await screen.findAllByText(/García, Ana/)).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/Mostrando/)).not.toBeInTheDocument()
+    expect(clientes.listar).not.toHaveBeenCalled()
   })
 })

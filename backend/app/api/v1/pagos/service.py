@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.v1.pagos import mercadopago
+from app.api.v1.pagos import mercadopago, motivos
 from app.core.config import get_settings
 from app.core.mercadopago import VENTANA_FIRMA_SEG, firma_valida, url_de_pago
 from app.db.session import SIN_FILTRO_TALLER, fijar_taller
@@ -262,19 +262,19 @@ def _consultar_mp(token: str, payment_id: str) -> dict:
 
 def _marcar_duplicado(
     db: Session, pago: Pago, orden: Orden, mp_id: str, origen: str,
-    *, motivo: str = "la orden ya estaba paga",
+    *, motivo: str = motivos.ORDEN_PAGADA, explicacion: str = "la orden ya estaba paga",
 ) -> None:
     """El cobro online llegó aprobado pero la orden no puede acreditarlo
     (ya estaba paga, o el cobro se anuló después — F4b): no se aprueba —
     queda 'duplicado' para que el taller devuelva la plata a mano, con una
-    fila en su auditoría."""
+    fila en su auditoría que lleva el código del motivo (pagos/motivos.py)."""
     logger.error(
         "Pago %s de la orden %s: Mercado Pago aprobó el cobro %s pero %s; "
         "queda 'duplicado' para devolución manual",
         pago.id,
         orden.id,
         mp_id,
-        motivo,
+        explicacion,
     )
     pago.estado = "duplicado"
     pago.payment_id = mp_id or pago.payment_id
@@ -292,34 +292,39 @@ def _marcar_duplicado(
             entidad="pago",
             entidad_id=pago.id,
             estado_http=200,
-            detalle=(
-                f"Pago online {mp_id} aprobado en Mercado Pago pero {motivo} "
-                f"({orden.codigo}): marcado 'duplicado' para devolución manual"
+            detalle=motivos.detalle_con_motivo(
+                motivo,
+                f"Pago online {mp_id} aprobado en Mercado Pago pero {explicacion} "
+                f"({orden.codigo}): marcado 'duplicado' para devolución manual",
             )[:500],
         )
     )
 
 
-def _motivo_para_no_acreditar(db: Session, pago: Pago, orden: Orden, cobrado: Decimal) -> str | None:
-    """Por qué un cobro aprobado en MP no puede pagar la orden (None si puede)."""
+def _motivo_para_no_acreditar(
+    db: Session, pago: Pago, orden: Orden, cobrado: Decimal
+) -> tuple[str, str] | None:
+    """Por qué un cobro aprobado en MP no puede pagar la orden: (código de
+    pagos/motivos.py, explicación para la auditoría); None si puede."""
     if orden.costo_final is None:
         # F4b: el cobro se anuló después de generado este pago online (los
         # pendientes quedan rechazados al anular, pero MP puede haber cobrado
         # igual). Solo costo_final decide: un pago online se puede crear con
         # costo_final aunque cobro_estado no diga 'aprobado'.
-        return "el cobro de la orden fue anulado"
+        return motivos.COBRO_ANULADO, "el cobro de la orden fue anulado"
     otro_aprobado = db.scalar(
         select(Pago.id).where(
             Pago.orden_id == orden.id, Pago.id != pago.id, Pago.estado == "aprobado"
         )
     )
     if otro_aprobado is not None:
-        return "la orden ya estaba paga"
+        return motivos.ORDEN_PAGADA, "la orden ya estaba paga"
     if cobrado != orden.costo_final:
         # El cliente pagó un link viejo (el cobro se reemitió por otro monto):
         # MP cobró igual, así que la plata queda a devolver o revisar.
         return (
-            f"cobró ${cobrado} y el cobro vigente de la orden es ${orden.costo_final}"
+            motivos.MONTO_DISTINTO,
+            f"cobró ${cobrado} y el cobro vigente de la orden es ${orden.costo_final}",
         )
     return None
 
@@ -340,7 +345,10 @@ def _actualizar_desde_mp(
     if estado == "aprobado" and pago.estado in ("pendiente", "rechazado"):
         motivo = _motivo_para_no_acreditar(db, pago, pago.orden, cobrado)
         if motivo is not None:
-            _marcar_duplicado(db, pago, pago.orden, mp_id, origen, motivo=motivo)
+            codigo, explicacion = motivo
+            _marcar_duplicado(
+                db, pago, pago.orden, mp_id, origen, motivo=codigo, explicacion=explicacion
+            )
             return
     _aplicar_estado(pago, estado, mp_id)
 

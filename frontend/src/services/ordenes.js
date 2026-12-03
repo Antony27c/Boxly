@@ -126,18 +126,24 @@ export function pagosDuplicados(orden) {
 
 export const ETIQUETA_PAGO_A_DEVOLVER = 'Pago a devolver'
 
-/* Por qué no se acreditó, deducido de la orden (la API no manda el motivo;
-   queda en la auditoría): sin orden no se arriesga ninguno. */
-function motivoPagoADevolver(pago, orden) {
-  if (!orden) return 'que no se pudo acreditar'
-  const costo = montoDelServidor(orden.costo_final)
-  const monto = montoDelServidor(pago?.monto)
-  if (orden.pagada) return 'cuando ya estaba pagada'
-  if (costo == null) return 'después de anular el cobro'
-  if (monto != null && monto !== costo) {
-    return `por un monto distinto del cobro vigente ($ ${formatearMontoAR(costo)})`
+/* Por qué no se acreditó: el motivo lo manda el servidor en el pago
+   (`motivo_devolucion`, sale de la auditoría del cobro). Sin motivo no se
+   arriesga ninguno. */
+export function motivoPagoADevolver(pago, orden) {
+  switch (pago?.motivo_devolucion) {
+    case 'orden_pagada':
+      return 'cuando ya estaba pagada'
+    case 'cobro_anulado':
+      return 'después de anular el cobro'
+    case 'monto_distinto': {
+      const costo = montoDelServidor(orden?.costo_final)
+      return costo == null
+        ? 'por un monto distinto del cobro vigente'
+        : `por un monto distinto del cobro vigente ($ ${formatearMontoAR(costo)})`
+    }
+    default:
+      return 'que no se pudo acreditar'
   }
-  return 'que no se pudo acreditar'
 }
 
 // Texto del aviso de devolución: monto, fecha del cobro, por qué no se
@@ -282,6 +288,17 @@ export function imagenDesdeApi(imagen) {
   }
 }
 
+// Query del listado; los valores vacíos no viajan.
+function consultaListado({ alcance, vehiculoId, limit, offset } = {}) {
+  const params = new URLSearchParams()
+  if (alcance) params.set('alcance', alcance)
+  if (vehiculoId != null && vehiculoId !== '') params.set('vehiculo_id', vehiculoId)
+  if (limit != null) params.set('limit', limit)
+  if (offset) params.set('offset', offset)
+  const texto = params.toString()
+  return texto ? `?${texto}` : ''
+}
+
 export const ordenesService = {
   imagenes: (ordenId, token) =>
     api.get(`${RECURSO}/${ordenId}/imagenes`, token).then((lista) => lista.map(imagenDesdeApi)),
@@ -303,8 +320,18 @@ export const ordenesService = {
 
   eliminar: (id, token) => api.del(`${RECURSO}/${id}`, token),
 
-  listar: (token) =>
-    api.get(RECURSO, token).then((ordenes) => ordenes.map(desdeApi)),
+  /* Listado del taller, más nuevas primero. Sin filtros trae todas; las
+     pantallas piden solo lo que usan: `alcance: 'vigentes'` (abiertas y
+     cerradas con el cobro sin cerrar: tablero, Hoy y Dashboard),
+     `alcance: 'cerradas'` o `vehiculoId` (el historial de un auto). */
+  listar: (token, filtros = {}) =>
+    api.get(`${RECURSO}${consultaListado(filtros)}`, token).then((ordenes) => ordenes.map(desdeApi)),
+
+  /* Las cerradas más recientes, paginadas: { items, total } (X-Total-Count). */
+  listarCerradas: ({ limit, offset = 0 } = {}, token) =>
+    api
+      .getConTotal(`${RECURSO}${consultaListado({ alcance: 'cerradas', limit, offset })}`, token)
+      .then(({ items, total }) => ({ items: items.map(desdeApi), total })),
 
   obtener: (id, token) => api.get(`${RECURSO}/${id}`, token).then(desdeApi),
 

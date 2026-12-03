@@ -449,6 +449,13 @@ def registrar_pago_manual(
         referencia=datos.referencia,
         registrado_por_id=usuario.id,
     )
+    if pago is None:
+        # registrar_pago ya hizo rollback (IntegrityError): no hay pago que
+        # devolver, y sin esto el refresh sobre None era un 500.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se pudo registrar el pago; revisá si ya estaba cargado y probá de nuevo",
+        )
     db.commit()
     db.refresh(pago)
     return pago

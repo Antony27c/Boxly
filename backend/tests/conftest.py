@@ -82,11 +82,18 @@ def _sqlite_journal_en_memoria(conexion_dbapi, _registro) -> None:
 
 
 def pytest_collection_modifyitems(config, items) -> None:
-    """Los tests marcados ``solo_postgres`` (FOR UPDATE, secuencias) se
-    saltean en SQLite, donde no prueban nada."""
+    """``solo_postgres`` (FOR UPDATE con threads, secuencias) se saltea en
+    SQLite, donde no prueba nada. ``solo_sqlite`` es la variante de una carrera
+    simulada en un solo hilo: en Postgres la segunda sesión esperaría el lock
+    de la primera para siempre (ahí la cubre su par ``solo_postgres``)."""
     if _URL_POSTGRES:
-        return
-    saltear = pytest.mark.skip(reason="solo corre contra Postgres (TEST_DATABASE_URL)")
+        marca, saltear = "solo_sqlite", pytest.mark.skip(
+            reason="carrera simulada en un solo hilo: en Postgres la cubre su variante con threads"
+        )
+    else:
+        marca, saltear = "solo_postgres", pytest.mark.skip(
+            reason="solo corre contra Postgres (TEST_DATABASE_URL)"
+        )
     for item in items:
-        if "solo_postgres" in item.keywords:
+        if marca in item.keywords:
             item.add_marker(saltear)

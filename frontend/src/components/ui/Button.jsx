@@ -1,14 +1,11 @@
 import Icono from '@/components/ui/Icono'
+import { BASE_BOTON, COLORES_BOTON } from './ButtonClases'
 
 const estilos = {
-  primario:
-    'bg-amber text-sobre-amber hover:bg-amber-soft disabled:bg-amber/40 disabled:text-sobre-amber/60',
-  secundario:
-    'bg-graphite-600 text-ink hover:bg-graphite-500 disabled:opacity-50',
-  fantasma:
-    'bg-transparent text-muted hover:text-ink hover:bg-graphite-700 disabled:opacity-50',
-  peligro:
-    'bg-danger text-white hover:bg-danger/85 disabled:opacity-50',
+  primario: `${COLORES_BOTON.primario} disabled:bg-amber/40 disabled:text-sobre-amber/60`,
+  secundario: `${COLORES_BOTON.secundario} disabled:opacity-50`,
+  fantasma: `${COLORES_BOTON.fantasma} disabled:opacity-50`,
+  peligro: `${COLORES_BOTON.peligro} disabled:opacity-50`,
 }
 
 export default function Button({
@@ -23,7 +20,7 @@ export default function Button({
   return (
     <button
       disabled={disabled || cargando}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold tracking-wide transition motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none ${estilos[variante]} ${className}`}
+      className={`${BASE_BOTON} transition motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:transform-none ${estilos[variante]} ${className}`}
       {...props}
     >
       {cargando ? <Spinner /> : icono ? <Icono nombre={icono} className="h-4 w-4" /> : null}

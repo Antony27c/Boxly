@@ -51,10 +51,12 @@ def create_app() -> FastAPI:
         expose_headers=["X-Total-Count", "Content-Disposition"],
     )
 
-    # Registra cada POST/PUT/PATCH/DELETE de /api/v1 en la tabla auditoria.
-    app.add_middleware(AuditoriaMiddleware)
     # En modo soporte (header X-Taller-Soporte) enmascara DNI, teléfonos y emails.
     app.add_middleware(EnmascaradoSoporteMiddleware)
+    # Registra cada POST/PUT/PATCH/DELETE de /api/v1 en la tabla auditoria. Va
+    # por fuera del enmascarado para auditar el estado que recibe el cliente
+    # (la descarga que el modo soporte cambia por un 403 queda como 403).
+    app.add_middleware(AuditoriaMiddleware)
     # Límite de tamaño del body (413): se registra último para ser el más externo
     # y cortar el request antes de que el resto de los middlewares lo procesen.
     app.add_middleware(LimiteTamanoBody)

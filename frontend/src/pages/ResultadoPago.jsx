@@ -43,6 +43,14 @@ const ESTADOS = {
   },
 }
 
+// Por qué no se aplicó (pago.motivo_devolucion, lo manda el servidor).
+const TEXTO_DEVOLUCION = {
+  orden_pagada: 'La orden ya estaba pagada. El taller te devuelve el dinero.',
+  cobro_anulado: 'El taller había anulado ese cobro. Te devuelve el dinero.',
+  monto_distinto:
+    'Pagaste un link de pago viejo: el taller había cambiado el monto del cobro. Te devuelve el dinero y podés pagar el cobro vigente desde tu portal.',
+}
+
 const SIN_LINK_DE_PAGO = 'Mercado Pago no devolvió el link de pago. Probá de nuevo en unos minutos.'
 
 export default function ResultadoPago() {
@@ -107,7 +115,9 @@ export default function ResultadoPago() {
 
   if (cargando && !pago) return <Loader texto="Confirmando el pago…" />
 
-  const info = ESTADOS[pago?.estado] ?? ESTADOS.pendiente
+  const base = ESTADOS[pago?.estado] ?? ESTADOS.pendiente
+  const textoDevolucion = pago?.estado === 'duplicado' && TEXTO_DEVOLUCION[pago.motivo_devolucion]
+  const info = textoDevolucion ? { ...base, texto: textoDevolucion } : base
   const simulado = pago && !pago.preference_id
 
   return (

@@ -51,17 +51,14 @@ def list_turnos(
 def horario_ocupado(
     db: Session,
     fecha_hora: datetime,
-    mecanico_id: int | None = None,
     excluir_id: int | None = None,
 ) -> bool:
-    # Con mecánico asignado solo cuenta su agenda; sin mecánico, cualquier
-    # turno no cancelado ocupa el horario del taller.
+    """Un auto por horario: cualquier turno no cancelado del taller ocupa el
+    horario, tenga o no mecánico (el filtro de la sesión acota al taller)."""
     stmt = select(Turno.id).where(
         Turno.fecha_hora == fecha_hora,
         Turno.estado != "cancelado",
     )
-    if mecanico_id is not None:
-        stmt = stmt.where(Turno.mecanico_id == mecanico_id)
     if excluir_id is not None:
         stmt = stmt.where(Turno.id != excluir_id)
     return db.scalar(stmt) is not None

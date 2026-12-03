@@ -16,4 +16,5 @@ extend-immutable-calls = [
 testpaths = ["tests"]
 markers = [
     "solo_postgres: el test solo tiene sentido contra Postgres (TEST_DATABASE_URL)",
+    "solo_sqlite: carrera simulada en un solo hilo; en Postgres la cubre una variante con threads",
 ]

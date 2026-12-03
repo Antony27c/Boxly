@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
+import AutocompleteCliente from '@/components/clientes/AutocompleteCliente'
 import Alert from '@/components/ui/Alert'
 import Autocomplete from '@/components/ui/Autocomplete'
 import Button from '@/components/ui/Button'
@@ -19,7 +20,9 @@ const VACIO = {
   observaciones: '',
 }
 
-export default function FormularioVehiculo({ vehiculo, clientes = [], onGuardar, onCancelar }) {
+/* `clienteTexto`: nombre del dueño ya elegido ("Apellido, Nombre"); si no
+   viene, el selector lo pide al servidor por `vehiculo.cliente_id`. */
+export default function FormularioVehiculo({ vehiculo, clienteTexto = '', onGuardar, onCancelar }) {
   const { token } = useAuth()
   const [datos, setDatos] = useState(() =>
     Object.fromEntries(
@@ -29,21 +32,6 @@ export default function FormularioVehiculo({ vehiculo, clientes = [], onGuardar,
   const [errores, setErrores] = useState({})
   const [errorApi, setErrorApi] = useState('')
   const [guardando, setGuardando] = useState(false)
-
-  const [textoCliente, setTextoCliente] = useState(() => {
-    const cliente = clientes.find((item) => item.id === Number(datos.cliente_id))
-    return cliente ? `${cliente.apellido}, ${cliente.nombre}` : ''
-  })
-
-  const opcionesCliente = useMemo(
-    () =>
-      clientes.map((cliente) => ({
-        valor: String(cliente.id),
-        texto: `${cliente.apellido}, ${cliente.nombre}`,
-        detalle: `DNI ${cliente.dni}`,
-      })),
-    [clientes],
-  )
 
   const buscarMarcas = useCallback((texto) => catalogoService.marcas(texto, token), [token])
   const buscarModelos = useCallback(
@@ -88,19 +76,12 @@ export default function FormularioVehiculo({ vehiculo, clientes = [], onGuardar,
     <form onSubmit={enviar} noValidate className="space-y-4">
       {errorApi && <Alert>{errorApi}</Alert>}
 
-      <Autocomplete
-        label="Cliente"
-        value={textoCliente}
-        onChange={(texto) => {
-          setTextoCliente(texto)
-          if (datos.cliente_id) cambiar('cliente_id', '')
-        }}
-        onElegir={(opcion) => cambiar('cliente_id', opcion.valor)}
-        opciones={opcionesCliente}
+      <AutocompleteCliente
+        clienteId={datos.cliente_id}
+        textoInicial={clienteTexto || vehiculo?.cliente_nombre || ''}
+        onElegir={(cliente) => cambiar('cliente_id', cliente ? String(cliente.id) : '')}
         error={errores.cliente_id}
         disabled={guardando}
-        placeholder="Buscá por apellido o DNI"
-        sinResultados="No hay clientes con ese nombre o DNI."
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

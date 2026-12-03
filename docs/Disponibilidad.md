@@ -74,8 +74,8 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 - **Backend:** `app/api/v1/turnos/router.py` (CRUD + `PUT /{id}/estado`),
   `app/api/v1/turnos/service.py`: grilla fija `HORAS_TURNO` (8, 10, 12, 14,
-  16), anti-solape por mecánico o por slot del taller, índice único parcial
-  `uq_turnos_mecanico_fecha_hora`, estados con transiciones válidas,
+  16), un auto por horario en cada taller (con o sin mecánico), índice único
+  parcial `uq_turnos_taller_fecha_hora`, estados con transiciones válidas,
   normalización horaria a `America/Argentina/Buenos_Aires`. Solo el
   mostrador agenda (admin/recepción).
 - **Matiz:** `HorarioMecanico` (franjas del mecánico) existe como catálogo

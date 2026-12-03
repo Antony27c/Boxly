@@ -56,9 +56,12 @@ cifrar() {
 mkdir -p "$DESTINO"
 
 echo "[backup] PostgreSQL -> $DESTINO/db.sql.gz$EXT"
+# gzip va de este lado del pipe: dentro del contenedor (sh sin pipefail) un
+# pg_dump fallido terminaba igual con estado 0 y un backup vacío. Así el
+# `set -o pipefail` de arriba corta el script y no queda un backup roto.
 docker compose exec -T db sh -c \
-  'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip' \
-  | cifrar > "$DESTINO/db.sql.gz$EXT"
+  'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  | gzip | cifrar > "$DESTINO/db.sql.gz$EXT"
 
 echo "[backup] uploads -> $DESTINO/uploads.tar.gz$EXT"
 docker compose run --rm --no-deps -T api sh -c \

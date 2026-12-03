@@ -13,6 +13,7 @@ import { useToast } from '@/context/ToastContext'
 import useRecurso from '@/hooks/useRecurso'
 import { clientesService } from '@/services/clientes'
 import { ROLES_MOSTRADOR, tieneAcceso } from '@/routes/navegacion'
+import { LIMITE_CERRADAS, cargarTablero } from '@/components/ordenes/cargaTablero'
 import { ESTADOS_ORDEN, ordenesService } from '@/services/ordenes'
 import { vehiculosService } from '@/services/vehiculos'
 
@@ -42,7 +43,7 @@ export default function Ordenes() {
   const [eliminando, setEliminando] = useState(false)
   const [errorFotos, setErrorFotos] = useState('')
 
-  const cargarOrdenes = useCallback((t) => ordenesService.listar(t), [])
+  const cargarOrdenes = useCallback((t) => cargarTablero(t, filtroVehiculo), [filtroVehiculo])
   const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
   const cargarClientes = useCallback((t) => clientesService.listar(t), [])
   const cargarMecanicos = useCallback(
@@ -50,7 +51,11 @@ export default function Ordenes() {
     [esMostrador],
   )
 
-  const { datos: ordenes, cargando, error, recargar } = useRecurso(cargarOrdenes)
+  const { datos: tablero, cargando, error, recargar } = useRecurso(cargarOrdenes)
+  const ordenes = tablero?.lista ?? null
+  // Quedan cerradas más viejas fuera de "Ver cerradas": se avisa en esa vista.
+  const cerradasOcultas = Math.max((tablero?.cerradasTotal ?? 0) - LIMITE_CERRADAS, 0)
+  const enCerradas = estadoUrl === 'cerradas' || estadoUrl === 'Entregado' || estadoUrl === 'Cancelado'
   const { datos: vehiculos, error: errorVehiculos, recargar: recargarVehiculos } = useRecurso(cargarVehiculos)
   const { datos: clientes, error: errorClientes, recargar: recargarClientes } = useRecurso(cargarClientes)
   const { datos: mecanicos, error: errorMecanicos } = useRecurso(cargarMecanicos)
@@ -236,6 +241,12 @@ export default function Ordenes() {
         </div>
       ) : (
         <div className={`mt-2 transition-opacity ${cargando ? 'opacity-60' : ''}`}>
+          {enCerradas && cerradasOcultas > 0 && (
+            <p className="mb-2 text-sm text-muted">
+              Se muestran las {LIMITE_CERRADAS} órdenes cerradas más recientes. Las anteriores
+              están en la ficha de cada vehículo.
+            </p>
+          )}
           <TableroOrdenes
             busquedaInicial={parametros.get('q') ?? ''}
             ordenes={ordenesVisibles}

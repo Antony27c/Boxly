@@ -5,14 +5,13 @@ toman la orden con FOR UPDATE y la releen (``populate_existing``). Sin eso,
 con READ COMMITTED dos requests leían la orden abierta y las dos devolvían
 el stock. SQLite no tiene FOR UPDATE: acá la carrera se reproduce dejando la
 orden vieja en la sesión (como el pre-check del router) mientras otra sesión
-commitea; el test contra Postgres real (al final) se corre si está
-``BOXLY_TEST_POSTGRES_URL``.
+commitea. Los tests ``solo_postgres`` del final prueban el lock de verdad con
+threads (la suite corre contra Postgres con TEST_DATABASE_URL, como en la CI).
 
 B — Cobro: POST /cobro, POST /cobro/aprobar y PATCH costo_final pasan por
 ``OrdenService._fijar_cobro``: líneas cotizadas, no reemitir un cobro
 aprobado sin anularlo, sin pagos pendientes y monto > 0.
 """
-import os
 import threading
 import time
 from decimal import Decimal
@@ -20,8 +19,6 @@ from decimal import Decimal
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.v1.ordenes import repository as orden_repo_mod
 from app.api.v1.ordenes.service import orden_service
@@ -39,12 +36,8 @@ CANCELAR = OrdenUpdate(estado="cancelado", comentario_cambio="El cliente no vuel
 
 
 def _cargar(fabrica, n: str = "") -> dict:
-    """Admin, una orden en diagnóstico con 2 de 5 aceites y una orden lista.
-
-    `n` distingue los datos de cada corrida en una base Postgres que no se
-    vacía entre tests.
-    """
-    with fabrica() as db:
+    """Admin, una orden en diagnóstico con 2 de 5 aceites y una orden lista."""
+    with SessionLocal() as db:
         admin = Usuario(
             nombre="Admin", apellido="Taller", email=f"admin{n}@x.com",
             password_hash=hash_password("x"), rol=RolUsuario.administrador,
@@ -100,12 +93,12 @@ def api():
 
 
 def _stock(datos, fabrica=SessionLocal) -> int:
-    with fabrica() as db:
+    with SessionLocal() as db:
         return db.get(Repuesto, datos["repuesto"]).stock
 
 
 def _devoluciones(datos, fabrica=SessionLocal) -> int:
-    with fabrica() as db:
+    with SessionLocal() as db:
         return sum(
             h.comentario == "Stock devuelto por cancelación"
             for h in orden_repo_mod.orden_repository.obtener_historial(db, datos["trabajo"])
@@ -146,6 +139,7 @@ def test_cancelar_dos_veces_por_la_api(api, datos):
     assert _devoluciones(datos) == 1
 
 
+@pytest.mark.solo_sqlite
 def test_quitar_la_misma_linea_dos_veces_no_devuelve_el_stock_dos_veces(datos, monkeypatch):
     """Las dos requests encontraron la línea; la que llega tarde borra 0 filas
     y responde 404 sin devolver stock."""
@@ -335,75 +329,52 @@ def test_aprobar_una_propuesta_vieja_la_conserva_y_anular_la_limpia(api, datos):
 
 # --- Postgres real: el lock serializa de verdad --------------------------------
 
-URL_PG = os.environ.get("BOXLY_TEST_POSTGRES_URL")
-
-
-def _postgres():
-    """Motor contra una base Postgres ya migrada (``alembic upgrade head``)."""
-    motor = create_engine(URL_PG)
-    return motor, sessionmaker(bind=motor, autoflush=False, class_=Session)
-
-
-def _sufijo() -> str:
-    return f"{time.time_ns() % 1_000_000:06d}"
-
-
-@pytest.mark.skipif(not URL_PG, reason="sin BOXLY_TEST_POSTGRES_URL")
-def test_postgres_dos_cancelar_a_la_vez_devuelven_el_stock_una_vez():
+@pytest.mark.solo_postgres
+def test_postgres_dos_cancelar_a_la_vez_devuelven_el_stock_una_vez(datos):
     """Con la orden bloqueada por una transacción, un segundo "Cancelar"
     queda esperando el lock; cuando entra ve la orden cancelada (queda solo
     el comentario) y el stock sube una sola vez."""
-    motor, fabrica = _postgres()
-    try:
-        datos = _cargar(fabrica, _sufijo())
-        resultado = {}
+    resultado = {}
 
-        def segunda():
-            with fabrica() as db:
-                try:
-                    orden_service.editar_orden(db, datos["trabajo"], CANCELAR, datos["admin"])
-                    resultado["status"] = 200
-                except HTTPException as exc:
-                    resultado["status"] = exc.status_code
+    def segunda():
+        with SessionLocal() as db:
+            try:
+                orden_service.editar_orden(db, datos["trabajo"], CANCELAR, datos["admin"])
+                resultado["status"] = 200
+            except HTTPException as exc:
+                resultado["status"] = exc.status_code
 
-        with fabrica() as primera:
-            orden_repo_mod.orden_repository.obtener_bloqueada(primera, datos["trabajo"])
-            hilo = threading.Thread(target=segunda)
-            hilo.start()
-            time.sleep(1)
-            assert hilo.is_alive(), "la segunda request no esperó el lock de la orden"
-            orden_service.editar_orden(primera, datos["trabajo"], CANCELAR, datos["admin"])
+    with SessionLocal() as primera:
+        orden_repo_mod.orden_repository.obtener_bloqueada(primera, datos["trabajo"])
+        hilo = threading.Thread(target=segunda)
+        hilo.start()
+        time.sleep(1)
+        assert hilo.is_alive(), "la segunda request no esperó el lock de la orden"
+        orden_service.editar_orden(primera, datos["trabajo"], CANCELAR, datos["admin"])
+    hilo.join(10)
+    assert resultado == {"status": 200}
+    assert _stock(datos) == 5
+    assert _devoluciones(datos) == 1
+
+
+@pytest.mark.solo_postgres
+def test_postgres_quitar_la_misma_linea_a_la_vez_devuelve_el_stock_una_vez(datos):
+    barrera = threading.Barrier(4)
+    resultados = []
+
+    def quitar():
+        with SessionLocal() as db:
+            barrera.wait()
+            try:
+                orden_service.quitar_detalle(db, datos["trabajo"], datos["linea"], datos["admin"])
+                resultados.append(200)
+            except HTTPException as exc:
+                resultados.append(exc.status_code)
+
+    hilos = [threading.Thread(target=quitar) for _ in range(4)]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
         hilo.join(10)
-        assert resultado == {"status": 200}
-        assert _stock(datos, fabrica) == 5
-        assert _devoluciones(datos, fabrica) == 1
-    finally:
-        motor.dispose()
-
-
-@pytest.mark.skipif(not URL_PG, reason="sin BOXLY_TEST_POSTGRES_URL")
-def test_postgres_quitar_la_misma_linea_a_la_vez_devuelve_el_stock_una_vez():
-    motor, fabrica = _postgres()
-    try:
-        datos = _cargar(fabrica, _sufijo())
-        barrera = threading.Barrier(4)
-        resultados = []
-
-        def quitar():
-            with fabrica() as db:
-                barrera.wait()
-                try:
-                    orden_service.quitar_detalle(db, datos["trabajo"], datos["linea"], datos["admin"])
-                    resultados.append(200)
-                except HTTPException as exc:
-                    resultados.append(exc.status_code)
-
-        hilos = [threading.Thread(target=quitar) for _ in range(4)]
-        for hilo in hilos:
-            hilo.start()
-        for hilo in hilos:
-            hilo.join(10)
-        assert sorted(resultados) == [200, 404, 404, 404]
-        assert _stock(datos, fabrica) == 5
-    finally:
-        motor.dispose()
+    assert sorted(resultados) == [200, 404, 404, 404]
+    assert _stock(datos) == 5

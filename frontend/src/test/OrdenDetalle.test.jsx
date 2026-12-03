@@ -205,6 +205,7 @@ describe('OrdenDetalle', () => {
           payment_id: '1319283712',
           creado_en: '2026-11-23T21:30:00',
           fecha_pago: '2026-11-23T21:30:00',
+          motivo_devolucion: 'orden_pagada',
         },
       ],
     })

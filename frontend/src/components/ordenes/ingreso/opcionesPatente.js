@@ -1,7 +1,6 @@
 import {
   PATENTE,
   detalleVehiculo,
-  nombrePersona,
   normalizarNombre,
   normalizarPatente,
 } from './formato'
@@ -9,12 +8,13 @@ import {
 export const PATENTE_NUEVA = '__patente_nueva__'
 
 /**
- * Sugerencias de la patente, armadas en el cliente con los autos y clientes
- * ya cargados (máximo 6). Coinciden por patente (sin espacios ni guiones),
- * marca, modelo o apellido/nombre del cliente (sin tildes). Si nada coincide
- * y la chapa tiene formato válido, se ofrece cargarla como patente nueva.
+ * Sugerencias de la patente (máximo 6) con los autos que devolvió la búsqueda
+ * del servidor para ese texto. Se ordenan por patente (sin espacios ni
+ * guiones), marca, modelo o apellido/nombre del cliente (sin tildes; el
+ * nombre viene en `cliente_nombre`). Si nada coincide y la chapa tiene
+ * formato válido, se ofrece cargarla como patente nueva.
  */
-export function armarOpcionesPatente({ patente, catalogosListos, vehiculosBase, mapaClientes }) {
+export function armarOpcionesPatente({ patente, catalogosListos, vehiculosBase }) {
   const limpia = normalizarPatente(patente)
   if (!catalogosListos || limpia.length < 2) return []
   const texto = normalizarNombre(limpia)
@@ -22,9 +22,9 @@ export function armarOpcionesPatente({ patente, catalogosListos, vehiculosBase, 
   for (const vehiculoBase of vehiculosBase ?? []) {
     if (!vehiculoBase?.patente) continue
     const placa = normalizarPatente(vehiculoBase.patente)
-    const cliente = mapaClientes.get(Number(vehiculoBase.cliente_id))
+    const cliente = vehiculoBase.cliente_nombre ?? ''
     const nombre = normalizarNombre(
-      `${vehiculoBase.marca ?? ''} ${vehiculoBase.modelo ?? ''} ${vehiculoBase.anio ?? ''} ${nombrePersona(cliente)}`,
+      `${vehiculoBase.marca ?? ''} ${vehiculoBase.modelo ?? ''} ${vehiculoBase.anio ?? ''} ${cliente}`,
     )
     const porPlaca = placa.includes(limpia)
     const porNombre = nombre.includes(texto)
@@ -38,7 +38,7 @@ export function armarOpcionesPatente({ patente, catalogosListos, vehiculosBase, 
   const opciones = hallados.slice(0, 6).map(({ vehiculoBase, placa, cliente }) => ({
     valor: vehiculoBase.id,
     texto: placa,
-    detalle: [detalleVehiculo(vehiculoBase), nombrePersona(cliente)].filter(Boolean).join(' · '),
+    detalle: [detalleVehiculo(vehiculoBase), cliente].filter(Boolean).join(' · '),
     vehiculo: vehiculoBase,
   }))
   if (opciones.length === 0 && PATENTE.test(limpia)) {

@@ -155,10 +155,12 @@ def archivo_firmado(vence: str, firma: str, ruta: str) -> tuple[Path, str, int]:
     distingue para no dar pistas sobre qué archivos existen.
     """
     no_encontrado = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Imagen no encontrada")
-    if not (vence.isascii() and vence.isdigit()):
+    # Tope de dígitos: int() de un número enorme falla (límite de Python) y
+    # terminaba en un 500 en vez del 404.
+    if not (vence.isascii() and vence.isdigit() and len(vence) <= 12):
         raise no_encontrado
     restante = int(vence) - int(time.time())
-    if restante <= 0 or not hmac.compare_digest(firma, _firma(int(vence), ruta)):
+    if restante <= 0 or not hmac.compare_digest(firma.encode(), _firma(int(vence), ruta).encode()):
         raise no_encontrado
     base = UPLOADS_DIR.resolve()
     archivo = (base / ruta).resolve()

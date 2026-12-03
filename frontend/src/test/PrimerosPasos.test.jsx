@@ -10,7 +10,7 @@ const auth = vi.hoisted(() => ({
 const usuarios = vi.hoisted(() => ({ listar: vi.fn() }))
 const mecanicos = vi.hoisted(() => ({ listar: vi.fn(), horarios: vi.fn() }))
 const repuestos = vi.hoisted(() => ({ listarPaginado: vi.fn() }))
-const vehiculos = vi.hoisted(() => ({ listar: vi.fn() }))
+const vehiculos = vi.hoisted(() => ({ listarPaginado: vi.fn() }))
 const ordenes = vi.hoisted(() => ({ listar: vi.fn() }))
 
 vi.mock('@/context/AuthContext', () => ({
@@ -52,7 +52,7 @@ describe('PrimerosPasos', () => {
     mecanicos.listar.mockResolvedValue([])
     mecanicos.horarios.mockResolvedValue([])
     repuestos.listarPaginado.mockResolvedValue({ items: [], total: 0 })
-    vehiculos.listar.mockResolvedValue([])
+    vehiculos.listarPaginado.mockResolvedValue({ items: [], total: 0 })
     ordenes.listar.mockResolvedValue([])
   })
 
@@ -86,13 +86,15 @@ describe('PrimerosPasos', () => {
     mecanicos.listar.mockResolvedValue([{ id: 5, nombre: 'Mario', apellido: 'Pérez' }])
     mecanicos.horarios.mockResolvedValue([{ id: 11, hora_desde: '08:00', hora_hasta: '12:00' }])
     repuestos.listarPaginado.mockResolvedValue({ items: [{}], total: 1 })
-    vehiculos.listar.mockResolvedValue([{ id: 1 }])
+    vehiculos.listarPaginado.mockResolvedValue({ items: [{ id: 1 }], total: 1 })
     ordenes.listar.mockResolvedValue([{ id: 1 }])
 
     const { container } = montar()
 
     await waitFor(() => expect(usuarios.listar).toHaveBeenCalled())
     await waitFor(() => expect(container).toBeEmptyDOMElement())
+    // Para saber si hay vehículos alcanza con una página de uno.
+    expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ limit: 1 }, 'tok')
   })
 
   it('"Ya lo configuré" oculta la checklist y lo recuerda', async () => {

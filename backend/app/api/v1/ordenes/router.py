@@ -1,6 +1,6 @@
-from typing import Annotated, List, Optional
+from typing import Annotated, List, Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, UploadFile, status
 
 from app.core.dependencies import CurrentUser, DbSession, PersonalUser, filtro_mecanico, require_roles
 from app.models.usuario import RolUsuario, Usuario
@@ -16,6 +16,7 @@ from app.schemas.orden import (
     OrdenUpdate,
     PagoLocalRequest,
 )
+from app.schemas.paginacion import PaginaParams
 from app.schemas.usuario import MessageResponse
 
 from .service import orden_service
@@ -28,9 +29,27 @@ AdminUser = Annotated[Usuario, Depends(require_roles(RolUsuario.administrador))]
 
 
 @router.get("", response_model=List[OrdenResponse])
-def listar_ordenes(db: DbSession, usuario:PersonalUser, estado: Optional[str] = None,):
-    
-    return orden_service.obtener_lista_ordenes(db, estado, filtro_mecanico(usuario))
+def listar_ordenes(
+    db: DbSession,
+    usuario: PersonalUser,
+    response: Response,
+    pagina: PaginaParams,
+    estado: Optional[str] = None,
+    alcance: Optional[Literal["vigentes", "cerradas"]] = None,
+    vehiculo_id: Optional[int] = None,
+):
+    """Órdenes del taller, más nuevas primero, con el total en ``X-Total-Count``.
+
+    ``alcance=vigentes`` (abiertas y cerradas con el cobro abierto) es lo que
+    usan el tablero, Hoy y el Dashboard; ``alcance=cerradas`` con ``limit`` y
+    ``offset`` pagina el historial. Sin filtros devuelve todas, como antes.
+    """
+    ordenes, total = orden_service.obtener_lista_ordenes(
+        db, estado, filtro_mecanico(usuario),
+        alcance=alcance, vehiculo_id=vehiculo_id, pagina=pagina,
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return ordenes
 
 @router.post("", response_model=OrdenResponse, status_code=status.HTTP_201_CREATED)
 def crear_orden(datos: OrdenCreate, db: DbSession, usuario:RecepcionUser):

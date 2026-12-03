@@ -154,6 +154,12 @@ describe('ResultadoPago', () => {
     expect(screen.queryByText('Pago pendiente')).not.toBeInTheDocument()
   })
 
+  it('un pago a devolver explica el motivo que manda el servidor', async () => {
+    pagos.confirmar.mockResolvedValue({ ...PAGO, estado: 'duplicado', motivo_devolucion: 'monto_distinto' })
+    montar()
+    expect(await screen.findByText(/Pagaste un link de pago viejo/)).toBeInTheDocument()
+  })
+
   it('el monto usa el formato de pesos de la app', async () => {
     pagos.confirmar.mockResolvedValue({ ...PAGO, monto: 15000 })
     montar()

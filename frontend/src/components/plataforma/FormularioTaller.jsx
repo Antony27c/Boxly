@@ -7,8 +7,8 @@ import Textarea from '@/components/ui/Textarea'
 import useRecurso from '@/hooks/useRecurso'
 import { suscripcionesPlataformaService } from '@/services/suscripcionesPlataforma'
 import { pesos } from '@/utils/formato'
+import { EMAIL } from '@/utils/validation'
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const VACIO = {
   nombre: '',
   admin_nombre: '',

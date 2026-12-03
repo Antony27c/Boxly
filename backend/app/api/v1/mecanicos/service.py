@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.fechas import limites_dias_utc
 from app.core.suscripcion import hoy
 from app.models.horario_mecanico import HorarioMecanico
 from app.models.orden import Orden
@@ -17,6 +18,22 @@ from app.schemas.horario_mecanico import (
 )
 
 from .repository import mecanicos_repository
+
+
+def validar_mecanico_activo(db: Session, mecanico_id: int) -> Usuario:
+    """El mecánico al que se asigna una orden, un turno o un horario.
+
+    Una sola validación y un solo mensaje para todo: no existe (o es de otro
+    taller), no es mecánico o está inactivo dan el mismo 400, sin distinguir
+    qué ids existen.
+    """
+    mecanico = db.get(Usuario, mecanico_id)
+    if mecanico is None or mecanico.rol != RolUsuario.mecanico or not mecanico.activo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El usuario asignado no es un mecánico activo.",
+        )
+    return mecanico
 
 ESTADOS_CERRADOS = ("entregado", "cancelado")
 
@@ -55,12 +72,7 @@ class MecanicosService:
         self, db: Session, mecanico_id: int, datos: HorarioMecanicoCreate
     ) -> HorarioMecanicoResponse:
 
-        mecanico = db.get(Usuario, mecanico_id)
-
-        if not mecanico or mecanico.rol != RolUsuario.mecanico or not mecanico.activo:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="El usuario no es un mecánico activo",
-            )
+        validar_mecanico_activo(db, mecanico_id)
 
         if datos.hora_desde >= datos.hora_hasta:
             raise HTTPException(
@@ -148,8 +160,12 @@ class MecanicosService:
                 status_code=status.HTTP_400_BAD_REQUEST, detail="desde no puede ser posterior a hasta",
             )
 
+        # Los turnos guardan la hora del taller: límites locales. Las órdenes
+        # guardan fecha_ingreso/fecha_entrega en UTC: límites del día argentino
+        # pasados a UTC (una entrega a las 22:00 cae en su día, no en el siguiente).
         inicio = datetime.combine(desde, datetime.min.time())
         fin = datetime.combine(hasta + timedelta(days=1), datetime.min.time())
+        inicio_utc, fin_utc = limites_dias_utc(desde, hasta)
 
         horarios = mecanicos_repository.listar_horarios(db, mecanico_id)
 
@@ -168,11 +184,11 @@ class MecanicosService:
             .where(
                 Orden.mecanico_id == mecanico_id,
                 or_(
-                    and_(Orden.estado.not_in(ESTADOS_CERRADOS), Orden.fecha_ingreso < fin),
+                    and_(Orden.estado.not_in(ESTADOS_CERRADOS), Orden.fecha_ingreso < fin_utc),
                     and_(
                         Orden.estado == "entregado",
-                        Orden.fecha_entrega >= inicio,
-                        Orden.fecha_entrega < fin,
+                        Orden.fecha_entrega >= inicio_utc,
+                        Orden.fecha_entrega < fin_utc,
                     ),
                 ),
             )

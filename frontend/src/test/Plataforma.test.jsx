@@ -157,6 +157,26 @@ describe('Plataforma', () => {
     )
   })
 
+  it('pasar de página enseguida de abrir no se deshace a los 300 ms (el debounce no reinicia al montar)', async () => {
+    plataforma.listarTalleres.mockResolvedValue({
+      items: Array.from({ length: 20 }, (_, i) => ({ ...TALLER_1, id: i + 1, nombre: `Taller ${i + 1}` })),
+      total: 45,
+    })
+    montar()
+    fireEvent.click(await screen.findByRole('button', { name: /siguiente/i }))
+    await waitFor(() =>
+      expect(plataforma.listarTalleres).toHaveBeenLastCalledWith(
+        expect.objectContaining({ offset: 20 }),
+        'tok',
+      ),
+    )
+    await new Promise((resolver) => setTimeout(resolver, 600))
+    expect(plataforma.listarTalleres).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: 20 }),
+      'tok',
+    )
+  })
+
   it('el alta avisa que la temporal se mandó por correo y no la muestra', async () => {
     montar()
     await screen.findByText('Taller El Rayo')

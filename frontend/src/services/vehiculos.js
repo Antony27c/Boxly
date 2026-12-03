@@ -15,6 +15,18 @@ function normalizar(vehiculo) {
 export const vehiculosService = {
   listar: (token) => api.get(RECURSO, token),
 
+  /* Página del servidor con filtros (`q`: patente, marca o modelo;
+     `cliente_id`). Devuelve { items, total } (X-Total-Count). */
+  listarPaginado: ({ limit, offset, q, cliente_id } = {}, token) => {
+    const params = new URLSearchParams()
+    if (limit != null) params.set('limit', limit)
+    if (offset != null) params.set('offset', offset)
+    if (q) params.set('q', q)
+    if (cliente_id) params.set('cliente_id', cliente_id)
+    const consulta = params.toString()
+    return api.getConTotal(`${RECURSO}${consulta ? `?${consulta}` : ''}`, token)
+  },
+
   obtener: (id, token) => api.get(`${RECURSO}/${id}`, token),
 
   // Búsqueda del servidor (patente, marca, modelo), hasta `limite` resultados.

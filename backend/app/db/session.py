@@ -3,8 +3,6 @@
 La URL de conexión sale de la configuración central (POSTGRES_* / DATABASE_URL).
 """
 
-from collections.abc import Generator
-
 from sqlalchemy import create_engine, event, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -13,7 +11,10 @@ from app.db.base import Base
 
 settings = get_settings()
 
-_connect_args: dict = {}
+# Postgres: la sesión siempre en UTC. ``now()``, los ``timestamp`` sin zona y
+# los casteos a ``timestamptz`` no dependen de la zona del servidor (regla de
+# fechas en app.db.tipos).
+_connect_args: dict = {"options": "-c timezone=UTC"}
 _engine_kwargs: dict = {"pool_pre_ping": True}
 if settings.database_url.startswith("sqlite"):
     # Necesario para FastAPI + SQLite en el mismo hilo de request.
@@ -53,14 +54,6 @@ SessionLocal = sessionmaker(
     autoflush=False,
     class_=Session,
 )
-
-
-def get_session() -> Generator[Session, None, None]:
-    session = SessionLocal()
-    try:
-        yield session
-    finally:
-        session.close()
 
 
 # --- Aislamiento entre talleres -------------------------------------------------

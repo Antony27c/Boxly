@@ -51,3 +51,6 @@ class ClienteResponse(ClienteBase):
     id: int
     creado_en: datetime
     tiene_cuenta: bool = False
+    # Solo en el listado: vehículos del cliente (los que ve quien pide), para
+    # no bajar todos los vehículos del taller a contarlos.
+    cantidad_vehiculos: int = 0

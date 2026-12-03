@@ -80,7 +80,15 @@ actualizado_en`. Si la fila `id=1` no existe se crea con los valores por defecto
 ```
 
 `revision` es `null` si no se puede leer `alembic_version`. Las integraciones dicen
-solo si están configuradas, nunca el valor de un secreto.
+solo si están configuradas, nunca el valor de un secreto. `email` usa el mismo
+criterio que el envío (`app/core/email.py`): Resend con `RESEND_API_KEY`, Brevo con
+`BREVO_API_KEY` y remitente, o SMTP con usuario, contraseña y remitente.
+
+En modo soporte (`docs/Plataforma.md`, P2) las descargas (el respaldo de
+`/api/v1/admin/exportar` y el CSV de `/api/v1/admin/auditoria/exportar`) responden 403
+con `codigo: "soporte_sin_descargas"`, y en las respuestas JSON se enmascaran también
+`usuario_email` e `ip` de la auditoría, `destinatario` de las notificaciones y
+`admin_email` del alta de talleres.
 
 ## Frontend
 

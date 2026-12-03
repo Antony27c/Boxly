@@ -5,7 +5,7 @@ restablecimiento): hasta que elija la suya, la API solo le deja ver su perfil,
 cambiar la clave y salir. Las cuentas existentes quedan sin la marca.
 
 Revision ID: c4f8a1d2e6b9
-Revises: a7c2e5f9b130
+Revises: d2b7e4a9c615
 Create Date: 2026-12-03 18:00:00.000000
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c4f8a1d2e6b9"
-down_revision: Union[str, Sequence[str], None] = "a7c2e5f9b130"
+down_revision: Union[str, Sequence[str], None] = "d2b7e4a9c615"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

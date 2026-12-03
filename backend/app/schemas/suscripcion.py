@@ -118,7 +118,7 @@ class PlanUpdate(BaseModel):
     viene, conserva el valor actual."""
 
     nombre: Optional[str] = Field(default=None, min_length=1, max_length=60)
-    precio_mensual: Optional[Decimal] = Field(default=None, gt=0)
+    precio_mensual: Optional[Decimal] = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     max_personal: Optional[int] = Field(default=None, ge=0)
     cupo_facturas_arca: Optional[int] = Field(default=None, ge=0)
     descuento_anual_pct: Optional[int] = Field(default=None, ge=0, le=100)
@@ -141,7 +141,7 @@ class PagoManualCreate(BaseModel):
     """Pago manual registrado por el superadmin. ``fecha`` es la fecha del pago:
     el período arranca desde max(vencimiento + 1, fecha o hoy)."""
 
-    monto: Decimal = Field(gt=0)
+    monto: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     meses: int = Field(default=1, ge=1, le=12)
     referencia: Optional[str] = Field(default=None, max_length=200)
     fecha: Optional[date] = None

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import CupoPersonal, { AccionAltaUsuario, LinkPlanes } from '@/components/admin/CupoPersonal'
 import FormularioUsuario from '@/components/admin/FormularioUsuario'
 import TarjetaUsuario from '@/components/admin/TarjetaUsuario'
+import useUsuarios from '@/components/admin/useUsuarios'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Confirmacion from '@/components/ui/Confirmacion'
@@ -12,259 +12,28 @@ import Modal from '@/components/ui/Modal'
 import Paginacion from '@/components/ui/Paginacion'
 import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
-import { useAuth } from '@/context/AuthContext'
-import usePaginacion from '@/hooks/usePaginacion'
-import useRecurso from '@/hooks/useRecurso'
-import { personalExcedido } from '@/components/suscripcion/estados'
-import { esErrorDeLimite, suscripcionService } from '@/services/suscripcion'
-import { ROLES_TALLER, usuariosService } from '@/services/usuarios'
+import { ROLES_TALLER } from '@/services/usuarios'
 
+/* Usuarios del taller. El estado y las llamadas viven en `useUsuarios`; el tope
+   de personal del plan, en `CupoPersonal`. */
 export default function Usuarios() {
-  const { token, usuario: lector } = useAuth()
-  // El superadmin solo llega acá en modo soporte, que es de solo lectura:
-  // restablecer contraseña y cerrar sesiones se ofrecen en el detalle del
-  // taller de la plataforma (PlataformaTaller), no en esta pantalla.
-  const esSuperadmin = lector?.rol === 'superadmin'
-  const [parametros, setParametros] = useSearchParams()
-  const [busqueda, setBusqueda] = useState('')
-  const [rolFiltro, setRolFiltro] = useState('')
-  const [enEdicion, setEnEdicion] = useState(null)
-  const [formularioAbierto, setFormularioAbierto] = useState(false)
-  const [aEliminar, setAEliminar] = useState(null)
-  const [errorEliminar, setErrorEliminar] = useState('')
-  const [eliminando, setEliminando] = useState(false)
-  const [aviso, setAviso] = useState('')
-  const [errorAccion, setErrorAccion] = useState('')
-  const [avisoLimite, setAvisoLimite] = useState('')
+  const u = useUsuarios()
+  const { filtros, filtrados, cargando, error, cupo, formulario, eliminacion, paginacion } = u
+  const aEliminar = eliminacion.usuario
 
-  // Con búsqueda o filtro de rol se trabaja con la lista completa (los
-  // filtros son del lado del cliente); si no, se pagina en el servidor.
-  const modoCompleto = busqueda.trim() !== '' || rolFiltro !== ''
-  const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal } =
-    usePaginacion()
-
-  const cargarUsuarios = useCallback(
-    (t) => {
-      if (modoCompleto) return usuariosService.listar(t)
-      return usuariosService
-        .listarPaginado({ limit: limite, offset }, t)
-        .then(({ items, total: cantidad }) => {
-          setTotal(cantidad)
-          return items
-        })
-    },
-    [modoCompleto, limite, offset, setTotal],
-  )
-  const { datos: usuarios, cargando, error, recargar } = useRecurso(cargarUsuarios)
-
-  // Tope de personal del plan (docs/Suscripciones.md, S8): si la suscripción no
-  // responde (por ejemplo el superadmin, que no tiene taller) no se muestra nada
-  // y el servidor sigue siendo la última palabra con su 409.
-  const cargarLimite = useCallback((t) => suscripcionService.obtener(t), [])
-  const { datos: suscripcion, recargar: recargarLimite } = useRecurso(cargarLimite)
-
-  // Administradores activos del taller: con uno solo, su cuenta no se puede
-  // desactivar, eliminar ni pasar a otro rol (P1). Si no se puede saber, no se
-  // bloquea nada y el servidor sigue siendo la última palabra con su 409.
-  const cargarAdminsActivos = useCallback(
-    (t) => usuariosService.contarAdministradoresActivos(t),
-    [],
-  )
-  const { datos: adminsActivos, recargar: recargarAdminsActivos } =
-    useRecurso(cargarAdminsActivos)
-  const esUltimoAdmin = (usuario) =>
-    Boolean(usuario?.activo) &&
-    usuario.rol === 'administrador' &&
-    typeof adminsActivos === 'number' &&
-    adminsActivos <= 1
-
-  const filtrados = useMemo(() => {
-    const termino = busqueda.trim().toLowerCase()
-    return (usuarios ?? []).filter((usuario) => {
-      if (rolFiltro && usuario.rol !== rolFiltro) return false
-      if (!termino) return true
-      return [usuario.nombre, usuario.apellido, usuario.email]
-        .join(' ')
-        .toLowerCase()
-        .includes(termino)
-    })
-  }, [usuarios, busqueda, rolFiltro])
-
-  const activos = useMemo(
-    () => (usuarios ?? []).filter((usuario) => usuario.activo).length,
-    [usuarios],
-  )
-
-  // Con la lista completa se puede contar activos; paginado solo se sabe el
-  // total que informa el servidor.
-  const resumen = modoCompleto
-    ? `${activos} ${activos === 1 ? 'usuario activo' : 'usuarios activos'}.`
-    : `${total} ${total === 1 ? 'usuario' : 'usuarios'} en total.`
-
-  const tope =
-    suscripcion && suscripcion.personal_activo != null
-      ? {
-          activo: suscripcion.personal_activo,
-          maximo: suscripcion.max_personal ?? null,
-          plan: suscripcion.plan?.nombre,
-        }
-      : null
-  const limiteAlcanzado = tope?.maximo != null && tope.activo >= tope.maximo
-  // Por encima del cupo (por ejemplo, después de bajar de plan): aviso en alerta.
-  const sobran = tope ? personalExcedido(tope.activo, tope.maximo) : 0
-  const textoLimite = tope
-    ? tope.maximo == null
-      ? `Personal: ${tope.activo} · plan sin límite`
-      : `Personal: ${tope.activo} de ${tope.maximo}${
-          tope.plan ? ` en tu plan ${tope.plan}` : ''
-        }`
-    : ''
-
-  // ?nuevo=1 (por ejemplo desde la checklist de primeros pasos) abre el
-  // formulario de alta una vez; el efecto de abajo limpia el parámetro.
-  const quiereNuevo = parametros.get('nuevo') === '1'
-  if (quiereNuevo && !formularioAbierto) {
-    setEnEdicion(null)
-    setFormularioAbierto(true)
-  }
-  useEffect(() => {
-    if (!quiereNuevo) return
-    const proximos = new URLSearchParams(parametros)
-    proximos.delete('nuevo')
-    setParametros(proximos, { replace: true })
-  }, [quiereNuevo, parametros, setParametros])
-
-  function abrirNuevo() {
-    setEnEdicion(null)
-    setErrorAccion('')
-    setAvisoLimite('')
-    setFormularioAbierto(true)
-  }
-
-  async function guardar(datosUsuario) {
-    try {
-      if (enEdicion) {
-        await usuariosService.actualizar(enEdicion.id, datosUsuario, token)
-        setAviso('Usuario actualizado.')
-      } else {
-        await usuariosService.crear(datosUsuario, token)
-        setAviso('Usuario dado de alta.')
-      }
-    } catch (problema) {
-      // Tope de personal del plan: se muestra a nivel página con el link a los
-      // planes; el resto de los errores siguen yendo al formulario.
-      if (esErrorDeLimite(problema)) {
-        setAvisoLimite(problema.message)
-        setFormularioAbierto(false)
-        setEnEdicion(null)
-        await recargarLimite()
-        return
-      }
-      throw problema
-    }
-    setFormularioAbierto(false)
-    setEnEdicion(null)
-    await recargar()
-    await recargarLimite()
-    await recargarAdminsActivos()
-  }
-
-  async function alternarEstado(usuario) {
-    setErrorAccion('')
-    setAviso('')
-    setAvisoLimite('')
-    // Reactivar suma personal activo: con el plan lleno no se puede (el servidor
-    // también lo rechaza con 409 por si el contador local quedó viejo).
-    if (!usuario.activo && limiteAlcanzado) {
-      setAvisoLimite('Llegaste al límite de tu plan')
-      return
-    }
-    try {
-      await usuariosService.cambiarEstado(usuario.id, !usuario.activo, token)
-      setAviso(usuario.activo ? 'Usuario desactivado.' : 'Usuario activado.')
-      await recargar()
-      await recargarLimite()
-      await recargarAdminsActivos()
-    } catch (problema) {
-      if (esErrorDeLimite(problema)) {
-        setAvisoLimite(problema.message)
-        await recargarLimite()
-      } else {
-        setErrorAccion(problema.message)
-      }
-    }
-  }
-
-  async function confirmarEliminar() {
-    setEliminando(true)
-    setErrorEliminar('')
-    try {
-      await usuariosService.eliminar(aEliminar.id, token)
-      setAEliminar(null)
-      setAviso('Usuario eliminado.')
-      await recargar()
-      await recargarLimite()
-      await recargarAdminsActivos()
-    } catch (problema) {
-      setErrorEliminar(problema.message)
-    } finally {
-      setEliminando(false)
-    }
-  }
-
-  // Con el plan lleno el alta de personal queda bloqueada hasta pasar de plan;
-  // las cuentas de cliente no cuentan para el tope y esta pantalla no las crea.
-  const accionesAlta = limiteAlcanzado ? (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Button disabled>Nuevo usuario</Button>
-      <span className="text-sm text-amber-texto">
-        Llegaste al límite de tu plan ·{' '}
-        <Link to="/suscripcion" className="font-semibold underline">
-          Ver planes
-        </Link>
-      </span>
-    </div>
-  ) : (
-    <Button onClick={abrirNuevo}>Nuevo usuario</Button>
+  const accionesAlta = (
+    <AccionAltaUsuario limiteAlcanzado={cupo.limiteAlcanzado} onNuevo={formulario.abrirNuevo} />
   )
 
   return (
     <div className="animate-bay-in">
       <EncabezadoPagina
         titulo="Usuarios"
-        descripcion={`Usuarios del sistema y permisos de acceso. ${resumen}`}
+        descripcion={`Usuarios del sistema y permisos de acceso. ${u.resumen}`}
         acciones={accionesAlta}
       />
 
-      {tope && (
-        <p className="mt-3 text-sm">
-          <span
-            className={
-              sobran > 0
-                ? 'font-semibold text-danger'
-                : limiteAlcanzado
-                  ? 'font-semibold text-amber-texto'
-                  : 'text-muted'
-            }
-          >
-            {textoLimite}
-          </span>
-        </p>
-      )}
-
-      {sobran > 0 && (
-        <div className="mt-4">
-          <Alert tipo="warning">
-            Tenés {tope.activo} personas activas en el personal y tu plan
-            {tope.plan ? ` ${tope.plan}` : ''} permite hasta {tope.maximo}. Desactivá a quien ya
-            no trabaje en el taller o pasá a un plan más grande; mientras tanto no podés sumar
-            personal.{' '}
-            <Link to="/suscripcion" className="font-semibold underline">
-              Ver planes
-            </Link>
-          </Alert>
-        </div>
-      )}
+      <CupoPersonal {...cupo} />
 
       <div className="mt-6 grid gap-4 sm:max-w-2xl sm:grid-cols-2">
         <Field
@@ -272,54 +41,51 @@ export default function Usuarios() {
           data-lectura
           type="search"
           placeholder="Ej.: Sofía"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
+          value={filtros.busqueda}
+          onChange={(e) => filtros.setBusqueda(e.target.value)}
         />
         <Select
           label="Rol"
-          value={rolFiltro}
+          value={filtros.rolFiltro}
           data-lectura
-          onChange={(e) => setRolFiltro(e.target.value)}
+          onChange={(e) => filtros.setRolFiltro(e.target.value)}
           opciones={[{ valor: '', texto: 'Todos los roles' }, ...ROLES_TALLER]}
         />
       </div>
 
-      {aviso && (
+      {u.aviso && (
         <div className="mt-4">
-          <Alert tipo="ok">{aviso}</Alert>
+          <Alert tipo="ok">{u.aviso}</Alert>
         </div>
       )}
-      {errorAccion && (
+      {u.errorAccion && (
         <div className="mt-4">
-          <Alert>{errorAccion}</Alert>
+          <Alert>{u.errorAccion}</Alert>
         </div>
       )}
-      {avisoLimite && (
+      {u.avisoLimite && (
         <div className="mt-4">
           <Alert tipo="warning">
-            {avisoLimite}{' '}
-            <Link to="/suscripcion" className="font-semibold underline">
-              Ver planes
-            </Link>
+            {u.avisoLimite} <LinkPlanes />
           </Alert>
         </div>
       )}
 
-      {cargando && !usuarios ? (
+      {cargando && !u.usuarios ? (
         <Loader texto="Cargando usuarios…" />
       ) : error ? (
         <div className="mt-6 space-y-4">
           <Alert>{error}</Alert>
-          <Button variante="secundario" onClick={recargar}>
+          <Button variante="secundario" onClick={u.recargar}>
             Reintentar
           </Button>
         </div>
       ) : filtrados.length === 0 ? (
         <div className="mt-6">
           <Vacio
-            titulo={busqueda || rolFiltro ? 'Sin resultados' : 'Todavía no hay usuarios'}
+            titulo={filtros.hayFiltro ? 'Sin resultados' : 'Todavía no hay usuarios'}
             mensaje={
-              busqueda || rolFiltro
+              filtros.hayFiltro
                 ? 'Probá con otro nombre, correo o rol.'
                 : 'Desde acá creás los accesos del taller: recepción para el mostrador, mecánicos y administradores.'
             }
@@ -332,58 +98,47 @@ export default function Usuarios() {
             cargando ? 'opacity-60' : ''
           }`}
         >
-          {filtrados.map((usuario) => {
-            const esPropio = usuario.id === lector?.id
-            // El administrador gestiona todo el personal de su taller, también a
-            // otros administradores (P1, docs/Plataforma.md). Solo una cuenta
-            // superadmin queda sin acciones: es de Boxly, no del taller.
-            const soloSuperadmin = !esSuperadmin && usuario.rol === 'superadmin'
-            return (
-              <TarjetaUsuario
-                key={usuario.id}
-                usuario={usuario}
-                esPropio={esPropio}
-                soloSuperadmin={soloSuperadmin}
-                ultimoAdmin={esUltimoAdmin(usuario)}
-                onEditar={() => {
-                  setEnEdicion(usuario)
-                  setErrorAccion('')
-                  setFormularioAbierto(true)
-                }}
-                onAlternarEstado={() => alternarEstado(usuario)}
-                onEliminar={() => {
-                  setErrorEliminar('')
-                  setAEliminar(usuario)
-                }}
-              />
-            )
-          })}
+          {filtrados.map((usuario) => (
+            <TarjetaUsuario
+              key={usuario.id}
+              usuario={usuario}
+              esPropio={usuario.id === u.lector?.id}
+              // El administrador gestiona todo el personal de su taller, también a
+              // otros administradores (P1, docs/Plataforma.md). Solo una cuenta
+              // superadmin queda sin acciones: es de Boxly, no del taller.
+              soloSuperadmin={!u.esSuperadmin && usuario.rol === 'superadmin'}
+              ultimoAdmin={u.esUltimoAdmin(usuario)}
+              onEditar={() => formulario.abrirEdicion(usuario)}
+              onAlternarEstado={() => u.alternarEstado(usuario)}
+              onEliminar={() => eliminacion.pedir(usuario)}
+            />
+          ))}
         </ul>
       )}
 
-      {!modoCompleto && paginas > 1 && !error && filtrados.length > 0 && (
+      {!u.modoCompleto && paginacion.paginas > 1 && !error && filtrados.length > 0 && (
         <Paginacion
           className="mt-4"
-          pagina={pagina}
-          paginas={paginas}
-          desde={desde}
-          hasta={hasta}
-          total={total}
-          onPagina={setPagina}
+          pagina={paginacion.pagina}
+          paginas={paginacion.paginas}
+          desde={paginacion.desde}
+          hasta={paginacion.hasta}
+          total={paginacion.total}
+          onPagina={paginacion.setPagina}
         />
       )}
 
       <Modal
-        abierto={formularioAbierto}
-        titulo={enEdicion ? 'Editar usuario' : 'Nuevo usuario'}
+        abierto={formulario.abierto}
+        titulo={formulario.usuario ? 'Editar usuario' : 'Nuevo usuario'}
         descripcion="Los usuarios acceden al sistema con su correo y ven las secciones según su rol."
-        onCerrar={() => setFormularioAbierto(false)}
+        onCerrar={formulario.cerrar}
       >
         <FormularioUsuario
-          usuario={enEdicion}
-          ultimoAdmin={esUltimoAdmin(enEdicion)}
-          onGuardar={guardar}
-          onCancelar={() => setFormularioAbierto(false)}
+          usuario={formulario.usuario}
+          ultimoAdmin={u.esUltimoAdmin(formulario.usuario)}
+          onGuardar={formulario.guardar}
+          onCancelar={formulario.cerrar}
         />
       </Modal>
 
@@ -391,10 +146,10 @@ export default function Usuarios() {
         abierto={Boolean(aEliminar)}
         titulo="Eliminar usuario"
         mensaje={`¿Eliminar a ${aEliminar?.nombre ?? ''} ${aEliminar?.apellido ?? ''}? Pierde el acceso al sistema.`}
-        error={errorEliminar}
-        procesando={eliminando}
-        onConfirmar={confirmarEliminar}
-        onCerrar={() => setAEliminar(null)}
+        error={eliminacion.error}
+        procesando={eliminacion.procesando}
+        onConfirmar={eliminacion.confirmar}
+        onCerrar={eliminacion.cerrar}
       />
     </div>
   )

@@ -28,6 +28,9 @@ _CAMPOS = frozenset({
 # Respuestas sin cuerpo: no hay datos que filtrar.
 _ESTADOS_SIN_CUERPO = frozenset({204, 304})
 SOPORTE_SIN_DESCARGAS = "soporte_sin_descargas"
+# Marca en scope["state"] de la descarga cambiada por el 403: la auditoría
+# (más externa) la registra como lectura de soporte bloqueada.
+DESCARGA_BLOQUEADA = "soporte_descarga_bloqueada"
 _PREFIJOS_HEADERS_CORS = (b"access-control-", b"vary")
 _RECHAZO = json.dumps(
     {
@@ -147,6 +150,7 @@ class EnmascaradoSoporteMiddleware:
                 ] + [(b"content-type", b"application/json")],
             }
             payload = _RECHAZO
+            scope["state"][DESCARGA_BLOQUEADA] = True
 
         headers = [
             (nombre, valor)

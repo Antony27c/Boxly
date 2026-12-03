@@ -4,6 +4,10 @@ import { vehiculosService } from '@/services/vehiculos'
 import { MENSAJE_FORMATO_PATENTE, PATENTE, normalizarPatente } from './formato'
 import { PATENTE_NUEVA, armarOpcionesPatente } from './opcionesPatente'
 
+// Sugerencias de patente: cuántos autos se piden y cuánto se espera al tipear.
+const LIMITE_SUGERENCIAS = 20
+const ESPERA_SUGERENCIAS_MS = 250
+
 /**
  * Paso 1 del ingreso rápido: la patente, su búsqueda (sola con debounce o con
  * "Buscar"), las sugerencias y el vehículo elegido con su titular.
@@ -24,9 +28,8 @@ export default function usePatenteIngreso({ abierto, inicial, token, limpiarErro
   const [titular, setTitular] = useState(null)
   const [busqueda, setBusqueda] = useState('ociosa') // ociosa | buscando | encontrada | nueva | error
   const [errorBusqueda, setErrorBusqueda] = useState('')
-  const [vehiculosBase, setVehiculosBase] = useState([])
-  const [clientesBase, setClientesBase] = useState([])
-  const [catalogosListos, setCatalogosListos] = useState(false)
+  // Sugerencias: los autos que devolvió el servidor para `sugerenciasDe`.
+  const [sugeridos, setSugeridos] = useState({ texto: '', vehiculos: [] })
   // true solo mientras viaja la carga inicial del vehículo del turno:
   // bloquea la patente para que una búsqueda a mano no pise ese resultado.
   const [cargandoVehiculoTurno, setCargandoVehiculoTurno] = useState(false)
@@ -41,9 +44,7 @@ export default function usePatenteIngreso({ abierto, inicial, token, limpiarErro
       setTitular(null)
       setBusqueda('ociosa')
       setErrorBusqueda('')
-      setVehiculosBase([])
-      setClientesBase([])
-      setCatalogosListos(false)
+      setSugeridos({ texto: '', vehiculos: [] })
       setCargandoVehiculoTurno(Boolean(inicial?.vehiculoId))
     }
   }
@@ -52,25 +53,7 @@ export default function usePatenteIngreso({ abierto, inicial, token, limpiarErro
     if (!abierto) return
     placaNueva.current = ''
     patenteBuscada.current = ''
-    // Listas para las sugerencias de patente: se filtran en el cliente,
-    // sin pedir un endpoint nuevo. `catalogosListos` evita ofrecer
-    // "patente nueva" antes de saber qué autos ya existen.
-    let pendientes = 2
-    const listo = () => {
-      pendientes -= 1
-      if (pendientes === 0) setCatalogosListos(true)
-    }
-    Promise.resolve()
-      .then(() => vehiculosService.listar(token))
-      .then((lista) => setVehiculosBase(Array.isArray(lista) ? lista : []))
-      .catch(() => setVehiculosBase([]))
-      .finally(listo)
-    Promise.resolve()
-      .then(() => clientesService.listar(token))
-      .then((lista) => setClientesBase(Array.isArray(lista) ? lista : []))
-      .catch(() => setClientesBase([]))
-      .finally(listo)
-  }, [abierto, token])
+  }, [abierto])
 
   /** Carga el vehículo que trae el turno; si falla, el que llama muestra el error. */
   const cargarVehiculoTurno = useCallback(
@@ -135,13 +118,33 @@ export default function usePatenteIngreso({ abierto, inicial, token, limpiarErro
     [token, usarVehiculo],
   )
 
-  const mapaClientes = useMemo(
-    () => new Map((clientesBase ?? []).map((cliente) => [Number(cliente.id), cliente])),
-    [clientesBase],
-  )
+  // Las sugerencias las busca el servidor (?q=) con el texto tipeado, en vez
+  // de bajar todos los autos y clientes del taller. `catalogosListos` evita
+  // ofrecer "patente nueva" antes de saber qué autos coinciden.
+  const limpiaSugerencias = normalizarPatente(patente)
+  useEffect(() => {
+    if (!abierto || limpiaSugerencias.length < 2 || sugeridos.texto === limpiaSugerencias) return
+    let vigente = true
+    const temporizador = setTimeout(() => {
+      vehiculosService
+        .buscar(limpiaSugerencias, token, LIMITE_SUGERENCIAS)
+        .catch(() => [])
+        .then((lista) => {
+          if (vigente) {
+            setSugeridos({ texto: limpiaSugerencias, vehiculos: Array.isArray(lista) ? lista : [] })
+          }
+        })
+    }, ESPERA_SUGERENCIAS_MS)
+    return () => {
+      vigente = false
+      clearTimeout(temporizador)
+    }
+  }, [abierto, limpiaSugerencias, sugeridos.texto, token])
+  const catalogosListos = sugeridos.texto === limpiaSugerencias
+  const vehiculosBase = sugeridos.vehiculos
   const opciones = useMemo(
-    () => armarOpcionesPatente({ patente, catalogosListos, vehiculosBase, mapaClientes }),
-    [catalogosListos, patente, vehiculosBase, mapaClientes],
+    () => armarOpcionesPatente({ patente, catalogosListos, vehiculosBase }),
+    [catalogosListos, patente, vehiculosBase],
   )
 
   function elegirSugerencia(opcion) {

@@ -116,8 +116,13 @@ controles de rol como un administrador, **solo GET** (otro método: 403
 `"El taller no te dio acceso de soporte"`. En modo soporte, toda request (también los
 GET) queda en la auditoría con `soporte = true` y el `taller_id` del taller. Las
 respuestas JSON enmascaran `dni`, `telefono`, `email`, `direccion` y `cuit` en cualquier
-nivel (`"****5678"`: últimos 4 caracteres visibles; menos de 5 caracteres: `"****"`).
-`GET /auth/me` o equivalente no cambia.
+nivel, y también `destinatario` (email del cliente en las notificaciones de la orden),
+`usuario_email` e `ip` (filas de auditoría) y `admin_email` (alta de talleres)
+(`"****5678"`: últimos 4 caracteres visibles; menos de 5 caracteres: `"****"`).
+`GET /auth/me` o equivalente no cambia. Las respuestas que no son JSON (el ZIP del
+respaldo, el CSV de la auditoría o cualquier descarga nueva) no se pueden enmascarar:
+en modo soporte responden 403 `"En modo soporte no se pueden descargar archivos con
+datos del taller"` con `codigo: "soporte_sin_descargas"` (`app/core/enmascarado.py`).
 
 ## P3. Servicios por taller
 

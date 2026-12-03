@@ -2,12 +2,14 @@ from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.v1.clientes import repository as clientes_repository
+from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.turnos import repository
 from app.api.v1.vehiculos import repository as vehiculos_repository
-from app.models.usuario import RolUsuario, Usuario
+from app.models.usuario import Usuario
 from app.schemas.turno import (
     TurnoCreate,
     TurnoEstadoUpdate,
@@ -87,14 +89,8 @@ def _validar_relaciones(
 
 
 def _validar_mecanico(db: Session, mecanico_id: int | None) -> None:
-    if mecanico_id is None:
-        return
-    mecanico = db.get(Usuario, mecanico_id)
-    if mecanico is None or mecanico.rol != RolUsuario.mecanico or not mecanico.activo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El usuario asignado no es un mecánico activo.",
-        )
+    if mecanico_id is not None:
+        validar_mecanico_activo(db, mecanico_id)
 
 
 def _validar_transicion(estado_actual: str, estado_nuevo: str) -> None:
@@ -110,23 +106,38 @@ def _validar_transicion(estado_actual: str, estado_nuevo: str) -> None:
         )
 
 
+HORARIO_OCUPADO = "Ese horario ya está ocupado. Elegí otro."
+
+
 def _validar_disponibilidad(
     db: Session,
     fecha_hora: datetime,
-    mecanico_id: int | None = None,
     excluir_id: int | None = None,
 ) -> None:
-    # TODO: es check-then-act; dos requests simultáneos pueden crear el mismo
-    # slot. El índice único parcial (fecha_hora, mecanico_id) WHERE
-    # estado <> 'cancelado' que suma la migración posterior lo vuelve a
-    # prueba de carreras.
-    if repository.horario_ocupado(
-        db, fecha_hora, mecanico_id=mecanico_id, excluir_id=excluir_id
-    ):
+    # Un auto por horario en el taller, con o sin mecánico asignado (la
+    # agenda y la landing ofrecen un turno por horario). Chequeo previo para
+    # dar un mensaje claro; si dos requests simultáneos pasan los dos, el
+    # índice único parcial uq_turnos_taller_fecha_hora frena al segundo
+    # (ver _guardar).
+    if repository.horario_ocupado(db, fecha_hora, excluir_id=excluir_id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Ese horario ya está ocupado. Elegí otro.",
+            detail=HORARIO_OCUPADO,
         )
+
+
+def _guardar(db: Session, guardar, fecha_hora: datetime, excluir_id: int | None = None):
+    """Commitea con ``guardar()``; si el índice único rechaza el horario
+    (otro request lo tomó entre el chequeo y el commit) responde el mismo 409."""
+    try:
+        return guardar()
+    except IntegrityError:
+        db.rollback()
+        if repository.horario_ocupado(db, fecha_hora, excluir_id=excluir_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=HORARIO_OCUPADO
+            ) from None
+        raise
 
 
 def _limite_rango(valor: date | datetime | None, *, es_fin: bool) -> datetime | None:
@@ -182,12 +193,14 @@ def create_turno(
     _validar_relaciones(db, payload["cliente_id"], payload.get("vehiculo_id"))
     _validar_mecanico(db, payload.get("mecanico_id"))
     _validar_horario(payload["fecha_hora"])
-    _validar_disponibilidad(
-        db, payload["fecha_hora"], mecanico_id=payload.get("mecanico_id")
-    )
+    _validar_disponibilidad(db, payload["fecha_hora"])
 
-    turno = repository.create(
-        db, {**payload, "registrado_por_id": registrado_por.id, "estado": "pendiente"}
+    turno = _guardar(
+        db,
+        lambda: repository.create(
+            db, {**payload, "registrado_por_id": registrado_por.id, "estado": "pendiente"}
+        ),
+        payload["fecha_hora"],
     )
     return _to_response(turno)
 
@@ -202,7 +215,6 @@ def update_turno(db: Session, turno_id: int, data: TurnoUpdate) -> TurnoResponse
     vehiculo_id = payload.get("vehiculo_id", turno.vehiculo_id)
     fecha_hora = payload.get("fecha_hora", turno.fecha_hora)
     nuevo_estado = payload.get("estado", turno.estado)
-    mecanico_id = payload["mecanico_id"] if "mecanico_id" in payload else turno.mecanico_id
 
     _validar_relaciones(db, cliente_id, vehiculo_id)
     if payload.get("mecanico_id") is not None and payload["mecanico_id"] != turno.mecanico_id:
@@ -216,12 +228,14 @@ def update_turno(db: Session, turno_id: int, data: TurnoUpdate) -> TurnoResponse
     )
     if hora_cambiada:
         _validar_horario(fecha_hora)
-    if nuevo_estado != "cancelado" and ("fecha_hora" in payload or "mecanico_id" in payload):
-        _validar_disponibilidad(
-            db, fecha_hora, mecanico_id=mecanico_id, excluir_id=turno.id
-        )
+    # El mecánico no cambia el cupo: solo se revisa al mover el turno (un
+    # turno cancelado no se reabre, ver TRANSICIONES_TURNO).
+    if nuevo_estado != "cancelado" and "fecha_hora" in payload:
+        _validar_disponibilidad(db, fecha_hora, excluir_id=turno.id)
 
-    return _to_response(repository.update(db, turno, payload))
+    return _to_response(
+        _guardar(db, lambda: repository.update(db, turno, payload), fecha_hora, turno.id)
+    )
 
 
 def cambiar_estado(
