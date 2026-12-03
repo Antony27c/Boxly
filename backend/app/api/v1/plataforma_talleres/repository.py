@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import SIN_FILTRO_TALLER
+from app.db.tipos import a_utc
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.orden import Orden
@@ -149,18 +150,13 @@ def conteos_por_taller(db: Session) -> dict[int, dict]:
     for acceso in db.scalars(
         _sin_filtro(select(AccesoSoporte).where(AccesoSoporte.revocado_en.is_(None)))
     ):
-        vigente = _a_utc(acceso.desde) <= ahora < _a_utc(acceso.hasta)
+        vigente = a_utc(acceso.desde) <= ahora < a_utc(acceso.hasta)
         if vigente:
             actual = entrada(acceso.taller_id)["soporte_vigente_hasta"]
-            if actual is None or _a_utc(acceso.hasta) > _a_utc(actual):
+            if actual is None or a_utc(acceso.hasta) > a_utc(actual):
                 entrada(acceso.taller_id)["soporte_vigente_hasta"] = acceso.hasta
 
     return datos
-
-
-def _a_utc(dt: datetime) -> datetime:
-    """SQLite devuelve datetimes naive aunque la columna sea timezone=True."""
-    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
 
 
 def personal_de_taller(db: Session, taller_id: int) -> list[Usuario]:

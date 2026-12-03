@@ -2,10 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, model_validator
-
-from app.api.v1.pagos.motivos import motivo_devolucion
-from app.models.pago import Pago
+from pydantic import BaseModel, ConfigDict
 
 
 class PagoResponse(BaseModel):
@@ -21,18 +18,11 @@ class PagoResponse(BaseModel):
     payment_id: Optional[str] = None
     creado_en: datetime
     fecha_pago: Optional[datetime] = None
-    # Solo en un pago 'duplicado' (a devolver): por qué no se acreditó.
+    # Solo en un pago 'duplicado' (a devolver): por qué no se acreditó. Lo deja
+    # cargado pagos.motivos.cargar_motivos; sin cargar queda en None.
     motivo_devolucion: Optional[
         Literal["orden_pagada", "cobro_anulado", "monto_distinto"]
     ] = None
-
-    @model_validator(mode="wrap")
-    @classmethod
-    def _con_motivo(cls, data, handler):
-        respuesta = handler(data)
-        if isinstance(data, Pago) and respuesta.motivo_devolucion is None:
-            respuesta.motivo_devolucion = motivo_devolucion(data)
-        return respuesta
 
 
 class PreferenciaPagoResponse(BaseModel):

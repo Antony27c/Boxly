@@ -103,6 +103,9 @@ nivel, y también `destinatario` (email del cliente en las notificaciones de la 
 respaldo, el CSV de la auditoría o cualquier descarga nueva) no se pueden enmascarar:
 en modo soporte responden 403 `"En modo soporte no se pueden descargar archivos con
 datos del taller"` con `codigo: "soporte_sin_descargas"` (`app/core/enmascarado.py`).
+Las fotos de las órdenes siguen la misma regla: en modo soporte toda URL de archivo
+subido (`/uploads/...`, p. ej. `url` de `GET /ordenes/{id}/imagenes`) llega en `null`,
+porque la URL firmada no pasa por la auditoría ni lleva identidad.
 
 ## P3. Servicios por taller
 

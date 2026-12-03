@@ -26,6 +26,11 @@ def test_neutraliza_inicios_peligrosos(inicio):
     assert neutralizar_celda(inicio + "1+1") == "'" + inicio + "1+1"
 
 
+@pytest.mark.parametrize("valor", ["  =1+1", " +cmd", "   @SUM(A1)", " 	=1+1"])
+def test_neutraliza_formulas_con_espacios_delante(valor):
+    assert neutralizar_celda(valor) == "'" + valor
+
+
 @pytest.mark.parametrize("valor", ["Ana", "a=b", "", 5, -5, None, 1.5])
 def test_deja_igual_lo_inofensivo(valor):
     assert neutralizar_celda(valor) == valor

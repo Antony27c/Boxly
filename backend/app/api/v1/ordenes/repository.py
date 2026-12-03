@@ -3,6 +3,7 @@ from typing import List, Optional
 from sqlalchemy import BigInteger, and_, cast, delete, exists, func, not_, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.api.v1.pagos.motivos import cargar_motivos
 from app.models.detalle_orden import DetalleOrden
 from app.models.imagen_orden import ImagenOrden
 from app.models.notificacion import Notificacion
@@ -84,7 +85,10 @@ class OrdenRepository:
         )
         if pagina is not None:
             query = aplicar(query, pagina)
-        return list(db.scalars(query).all())
+        ordenes = list(db.scalars(query).all())
+        # Una query para los pagos de toda la página (motivo_devolucion).
+        cargar_motivos(db, (p for orden in ordenes for p in orden.pagos))
+        return ordenes
 
     def contar_ordenes(
         self,
@@ -99,7 +103,10 @@ class OrdenRepository:
         return contar(db, self._filtrar(estado, mecanico_id, alcance, vehiculo_id))
 
     def obtener_por_id(self, db: Session, orden_id: int) -> Optional[Orden]:
-        return db.get(Orden, orden_id, options=_LOADERS_ORDEN)
+        orden = db.get(Orden, orden_id, options=_LOADERS_ORDEN)
+        if orden is not None:
+            cargar_motivos(db, orden.pagos)
+        return orden
 
     def obtener_bloqueada(self, db: Session, orden_id: int) -> Optional[Orden]:
         """La orden con lock de fila (FOR UPDATE; SQLite lo ignora) y datos frescos.
@@ -192,6 +199,7 @@ class OrdenRepository:
         db.add(orden)
         db.commit()
         db.refresh(orden)
+        cargar_motivos(db, orden.pagos)
         return orden
     def eliminar(self, db:Session, orden: Orden) -> None:
         for historial in db.scalars(

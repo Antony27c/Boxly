@@ -264,3 +264,28 @@ def test_con_un_plan_chico_elegido_no_se_suma_personal_con_el_grande(api, datos)
     # Reactivar tampoco: el cupo es el del plan que se va a pagar.
     r = api.put(f"/api/v1/users/{datos['ids']['mec1']}", headers=h, json={"activo": True})
     assert r.status_code == 409
+
+
+# --- Pago manual con el plan próximo ----------------------------------------
+
+
+def _pago_manual(api, datos, monto):
+    r = api.post("/api/v1/plataforma/talleres/1/pagos", headers=datos["h"]["superadmin"],
+                 json={"monto": monto, "meses": 1})
+    assert r.status_code == 201, r.text
+
+
+def test_pago_manual_al_precio_viejo_extiende_pero_no_aplica_el_plan_proximo(api, datos):
+    vence = date.today() + timedelta(days=20)
+    assert _elegir(api, datos, "profesional").status_code == 200
+    _pago_manual(api, datos, PRECIOS["esencial"])
+    plan, proximo, vence_en, _ = _estado()
+    assert (plan, proximo) == ("esencial", "profesional")
+    assert vence_en > vence
+
+
+def test_pago_manual_al_precio_del_plan_proximo_lo_aplica(api, datos):
+    assert _elegir(api, datos, "profesional").status_code == 200
+    _pago_manual(api, datos, PRECIOS["profesional"])
+    plan, proximo, _, _ = _estado()
+    assert (plan, proximo) == ("profesional", None)

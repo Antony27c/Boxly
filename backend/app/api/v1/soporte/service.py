@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.soporte import repository
+from app.db.tipos import a_utc
 from app.models.taller import AccesoSoporte, Taller
 from app.models.usuario import Usuario
 from app.schemas.auditoria import AuditoriaResponse
@@ -27,19 +28,12 @@ def _ahora_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _a_utc(fecha: datetime) -> datetime:
-    """Naive (SQLite) se asume UTC; aware se convierte a UTC."""
-    if fecha.tzinfo is None:
-        return fecha.replace(tzinfo=timezone.utc)
-    return fecha.astimezone(timezone.utc)
-
-
 def es_vigente(acceso: AccesoSoporte, ahora: datetime | None = None) -> bool:
     """Vigente = no revocado y dentro de la ventana [desde, hasta)."""
     if acceso.revocado_en is not None:
         return False
-    ahora = _a_utc(ahora or _ahora_utc())
-    return _a_utc(acceso.desde) <= ahora < _a_utc(acceso.hasta)
+    ahora = a_utc(ahora or _ahora_utc())
+    return a_utc(acceso.desde) <= ahora < a_utc(acceso.hasta)
 
 
 def _otorgante(db: Session, acceso: AccesoSoporte) -> OtorganteSoporte | None:

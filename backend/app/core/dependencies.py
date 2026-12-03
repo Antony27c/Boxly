@@ -18,6 +18,7 @@ from app.core.errores import (
 from app.core.security import decode_access_token
 from app.core.suscripcion import AL_DIA, GRACIA, SUSPENDIDA, estado_suscripcion, ruta_libre
 from app.db.session import SIN_FILTRO_TALLER, SessionLocal, fijar_taller
+from app.db.tipos import a_utc
 from app.models.taller import AccesoSoporte, Taller
 from app.models.usuario import ROLES_PERSONAL, RolUsuario, Usuario
 
@@ -39,13 +40,6 @@ def get_db() -> Generator[Session, None, None]:
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def _a_utc(fecha: datetime) -> datetime:
-    """Naive (SQLite) se asume UTC; aware se convierte a UTC."""
-    if fecha.tzinfo is None:
-        return fecha.replace(tzinfo=timezone.utc)
-    return fecha.astimezone(timezone.utc)
-
-
 def _acceso_vigente(db: Session, taller_id: int) -> bool:
     """¿El taller tiene un AccesoSoporte vigente para el superadmin?
 
@@ -59,7 +53,7 @@ def _acceso_vigente(db: Session, taller_id: int) -> bool:
         AccesoSoporte.revocado_en.is_(None),
     ).execution_options(**{SIN_FILTRO_TALLER: True})
     for acceso in db.scalars(stmt).all():
-        if _a_utc(acceso.desde) <= ahora < _a_utc(acceso.hasta):
+        if a_utc(acceso.desde) <= ahora < a_utc(acceso.hasta):
             return True
     return False
 

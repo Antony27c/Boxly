@@ -13,6 +13,11 @@ modo soporte se reemplaza por un 403 JSON: soporte nunca descarga datos en
 claro, sin depender de que cada endpoint nuevo se acuerde de bloquearlo.
 ``GET /auth/me`` no se toca. Si un body JSON no se puede interpretar, tampoco
 se entrega (mismo 403).
+
+Las fotos de las órdenes siguen la misma regla que las descargas: en modo
+soporte toda URL de un archivo subido (``/uploads/...``, firmada o no) sale en
+``null``. La URL firmada no lleva identidad ni pasa por la auditoría (está
+fuera de /api/v1), así que entregarla sería dar el archivo en claro.
 """
 import json
 
@@ -25,6 +30,8 @@ _CAMPOS = frozenset({
     "dni", "telefono", "email", "direccion", "cuit",
     "destinatario", "usuario_email", "admin_email", "ip",
 })
+# URLs de archivos subidos (fotos de órdenes): en soporte salen en null.
+_PREFIJO_ARCHIVOS = "/uploads/"
 # Respuestas sin cuerpo: no hay datos que filtrar.
 _ESTADOS_SIN_CUERPO = frozenset({204, 304})
 SOPORTE_SIN_DESCARGAS = "soporte_sin_descargas"
@@ -67,7 +74,10 @@ def _enmascarar_texto(valor: str) -> str:
 
 
 def _enmascarar(nodo):
-    """Recorre dicts y listas; enmascara los campos sensibles en cualquier nivel."""
+    """Recorre dicts y listas; enmascara los campos sensibles en cualquier nivel
+    y deja en null las URLs de archivos subidos."""
+    if isinstance(nodo, str) and nodo.startswith(_PREFIJO_ARCHIVOS):
+        return None
     if isinstance(nodo, dict):
         resultado = {}
         for clave, valor in nodo.items():
