@@ -1,14 +1,14 @@
 # Modelo Entidad-Relación (DER) — Boxly
 
 **Proyecto:** Boxly – Sistema de Gestión de Taller Mecánico Automotriz  
-**Versión:** 2.0 · **Fecha:** 2026-11-17  
+**Versión:** 2.1 · **Fecha:** 2026-12-03  
 **Fuente de verdad:** `backend/app/models/*.py` (SQLAlchemy). Este documento se regeneró a partir del código: si difiere de los modelos, mandan los modelos.
 
 ---
 
 ## 1. Alcance del modelo
 
-El DER describe el dominio completo del taller y **ya está materializado en código**: las 14 entidades de este documento existen como modelos SQLAlchemy y tablas creadas por las migraciones de Alembic.
+El DER describe el dominio completo del taller y **ya está materializado en código**: las entidades de este documento existen como modelos SQLAlchemy y tablas creadas por las migraciones de Alembic.
 
 ### Roles de sistema (Usuario.rol)
 
@@ -58,6 +58,7 @@ erDiagram
         string email UK
         string password_hash
         int token_version
+        boolean debe_cambiar_password
         string rol
         boolean activo
         int cliente_id FK
@@ -211,7 +212,11 @@ erDiagram
 
 ## 3. Entidades y atributos
 
-Convenciones: `NN` = NOT NULL, `PK` = clave primaria, `FK` = clave foránea, `UK` = única. `usuarios`, `clientes` y `turnos.fecha_hora` usan `TIMESTAMPTZ`; el resto de los `DateTime` del modelo (`ordenes`, `historial_estado`, `pagos`, `imagenes_orden`, `notificaciones`) no guardan zona — el contrato de API las emite sin zona salvo turnos.
+Convenciones: `NN` = NOT NULL, `PK` = clave primaria, `FK` = clave foránea, `UK` = única.
+
+**Fechas (regla única, `app/db/tipos.py`):** todo *instante* (`creado_en`, `fecha_ingreso`, `fecha_pago`, etc.) es `TIMESTAMPTZ` y está en **UTC**; la conexión a Postgres fija `timezone=UTC`. En SQLite, que no guarda zona, queda la hora UTC sin zona y la API la devuelve igual con zona UTC. La única excepción es `turnos.fecha_hora`: es una cita en la grilla del taller y se guarda como **hora de pared argentina, `TIMESTAMP` sin zona**. Los días de los filtros y del calendario son días argentinos.
+
+**Multi-taller:** casi todas las tablas de datos llevan además `taller_id` (FK → `talleres.id`), que no se repite en cada tabla de abajo; las entidades de la plataforma (`talleres`, `planes`, suscripciones, accesos de soporte, auditoría) se describen en [`Plataforma.md`](Plataforma.md) y [`Suscripciones.md`](Suscripciones.md). Acá, al final, van solo las columnas de `talleres` que cambiaron en esta versión.
 
 ### 3.1 Usuario (`usuarios`)
 
@@ -224,8 +229,9 @@ Personal interno del taller y clientes con acceso al portal.
 | apellido | VARCHAR(80) | NN | |
 | email | VARCHAR(120) | NN | UNIQUE, índice |
 | password_hash | VARCHAR(255) | NN | bcrypt; nunca texto plano |
-| token_version | INTEGER | NN | DEFAULT 0. Se copia en el claim `tv` del JWT: al cambiar la contraseña sube y los tokens viejos quedan inválidos |
-| rol | VARCHAR (enum `rol_usuario`) | NN | `administrador` \| `recepcion` \| `mecanico` \| `cliente`. DEFAULT `recepcion` |
+| token_version | INTEGER | NN | DEFAULT 0. Se copia en el claim `tv` del JWT: al cambiar la contraseña, cerrar sesión (`POST /auth/logout`) o desactivar al usuario sube y los tokens viejos quedan inválidos |
+| debe_cambiar_password | BOOLEAN | NN | DEFAULT FALSE. TRUE con una clave temporal (alta de taller, restablecimiento del superadmin o la que un administrador le pone a otra persona): la API solo deja ver el perfil, cambiar la clave y salir (403 `cambio_password_obligatorio`) hasta que la persona elija la suya. Las cuentas anteriores quedaron en FALSE |
+| rol | VARCHAR (enum `rol_usuario`) | NN | `superadmin` \| `administrador` \| `recepcion` \| `mecanico` \| `cliente`. DEFAULT `recepcion`. El superadmin es el operador de la plataforma y no tiene taller |
 | activo | BOOLEAN | NN | DEFAULT TRUE. FALSE = deshabilitado (soft delete) |
 | cliente_id | INTEGER | NULL | FK → clientes.id, UNIQUE: a lo sumo un usuario por cliente. Obligatorio si `rol = cliente`, nulo para el personal |
 | creado_en | TIMESTAMPTZ | NN | DEFAULT now() |
@@ -283,10 +289,10 @@ Estados: `pendiente` → `ingresado` → `en_diagnostico` → `esperando_repuest
 | monto_propuesto | NUMERIC(12,2) | NULL | Monto que propuso el mecánico |
 | cobro_propuesto_por_id | INTEGER | NULL | FK → usuarios.id |
 | cobro_aprobado_por_id | INTEGER | NULL | FK → usuarios.id |
-| cobro_aprobado_en | DATETIME | NULL | Cuándo se aprobó el cobro |
-| fecha_ingreso | DATETIME | NN | DEFAULT now() |
-| fecha_estimada_entrega | DATETIME | NULL | |
-| fecha_entrega | DATETIME | NULL | Se completa al pasar a `entregado` |
+| cobro_aprobado_en | TIMESTAMPTZ | NULL | Cuándo se aprobó el cobro |
+| fecha_ingreso | TIMESTAMPTZ | NN | DEFAULT now() |
+| fecha_estimada_entrega | TIMESTAMPTZ | NULL | |
+| fecha_entrega | TIMESTAMPTZ | NULL | Se completa al pasar a `entregado` |
 
 ### 3.5 Historial de estado (`historial_estado`)
 
@@ -300,7 +306,7 @@ Auditoría de cada cambio de estado de una orden (y del comentario asociado).
 | estado_anterior | VARCHAR(30) | NULL | NULL en el alta de la orden |
 | estado_nuevo | VARCHAR(30) | NN | |
 | comentario | TEXT | NULL | Obligatorio al cambiar de estado (API) |
-| fecha | DATETIME | NN | DEFAULT now() |
+| fecha | TIMESTAMPTZ | NN | DEFAULT now() |
 
 ### 3.6 Detalle de orden (`detalles_orden`)
 
@@ -332,7 +338,7 @@ Inventario de piezas. `stock_bajo` se calcula (`stock <= stock_minimo`) y no es 
 
 ### 3.8 Turno (`turnos`)
 
-Cita agendada para traer el vehículo. La API solo acepta horarios en punto de la grilla cada 2 horas: **08:00, 10:00, 12:00, 14:00 y 16:00** (422 si no), y rechaza superposición de horario.
+Cita agendada para traer el vehículo. La API solo acepta horarios en punto de la grilla cada 2 horas: **08:00, 10:00, 12:00, 14:00 y 16:00** (422 si no), y rechaza el horario ocupado: **un solo turno vigente por horario en cada taller**, con o sin mecánico (409 al repetirlo; un turno cancelado libera el horario).
 
 | Columna | Tipo | Nulabilidad | Restricciones |
 |---------|------|-------------|---------------|
@@ -341,7 +347,7 @@ Cita agendada para traer el vehículo. La API solo acepta horarios en punto de l
 | vehiculo_id | INTEGER | NULL | FK → vehiculos.id |
 | registrado_por_id | INTEGER | NN | FK → usuarios.id (quién lo cargó) |
 | mecanico_id | INTEGER | NULL | FK → usuarios.id (mecánico que atiende) |
-| fecha_hora | TIMESTAMPTZ | NN | |
+| fecha_hora | TIMESTAMP (sin zona) | NN | Hora de pared del taller (Argentina), no un instante UTC |
 | estado | VARCHAR(20) | NN | DEFAULT `pendiente`. CHECK `ck_turnos_estado_valido`: `pendiente` \| `confirmado` \| `en_taller` \| `completado` \| `cancelado` \| `asistio`. Índice único parcial `uq_turnos_taller_fecha_hora` en (`taller_id`, `fecha_hora`) WHERE `estado <> 'cancelado'`: un auto por horario en cada taller, con o sin mecánico |
 | motivo | VARCHAR(200) | NULL | |
 | notas | TEXT | NULL | |
@@ -369,7 +375,7 @@ Foto adjunta a una orden, asociada a la etapa en que se sacó. El archivo vive e
 | etapa | VARCHAR(30) | NULL | Código de estado al momento de subirla |
 | url | VARCHAR(500) | NN | Ruta relativa `/uploads/...` (nombre UUID) |
 | usuario_id | INTEGER | NULL | FK → usuarios.id (quién la subió) |
-| fecha | DATETIME | NN | DEFAULT now() |
+| fecha | TIMESTAMPTZ | NN | DEFAULT now() |
 
 ### 3.11 Marca (`marcas`)
 
@@ -394,18 +400,20 @@ Catálogo de modelos por marca.
 
 ### 3.13 Pago (`pagos`)
 
-Pago online de una orden (Mercado Pago). `estado`: `pendiente` \| `aprobado` \| `rechazado` \| `reembolsado` (CHECK `ck_pagos_estado_valido`). Índice único parcial `uq_pagos_payment_id` sobre `payment_id` cuando no es NULL. Una orden está `pagada` cuando tiene al menos un pago `aprobado` (propiedad calculada).
+Pago de una orden: online (Mercado Pago) o registrado en el local. `estado`: `pendiente` \| `aprobado` \| `rechazado` \| `reembolsado` \| `duplicado` (CHECK `ck_pagos_estado_valido`); `duplicado` es el pago online que Mercado Pago cobró pero la orden ya no podía acreditar (a devolver: la API lo expone con `motivo_devolucion` = `orden_pagada`, `cobro_anulado` o `monto_distinto`, que sale del detalle de auditoría y de la orden, no de una columna). Índice único parcial `uq_pagos_orden_pendiente`: un solo pago pendiente por orden. Índice único parcial `uq_pagos_payment_id` sobre `payment_id` cuando no es NULL. Una orden está `pagada` cuando tiene al menos un pago `aprobado` (propiedad calculada).
 
 | Columna | Tipo | Nulabilidad | Restricciones |
 |---------|------|-------------|---------------|
 | id | INTEGER | NN | PK |
 | orden_id | INTEGER | NN | FK → ordenes.id, índice |
 | monto | NUMERIC(12,2) | NN | Copia de `costo_final` al crear el pago |
-| estado | VARCHAR(20) | NN | DEFAULT `pendiente`. CHECK `ck_pagos_estado_valido`: `pendiente` \| `aprobado` \| `rechazado` \| `reembolsado` |
+| estado | VARCHAR(20) | NN | DEFAULT `pendiente`. CHECK `ck_pagos_estado_valido`: `pendiente` \| `aprobado` \| `rechazado` \| `reembolsado` \| `duplicado` |
+| medio | VARCHAR(20) | NN | DEFAULT `mercadopago`. CHECK `ck_pagos_medio_valido`: `mercadopago` \| `efectivo` \| `tarjeta` \| `transferencia` \| `otro` (los últimos cuatro, pagos registrados en el local) |
+| referencia | VARCHAR(100) | NULL | Comprobante del pago en el local (n.º de operación o de transferencia) |
 | preference_id | VARCHAR(100) | NULL | ID de la preferencia de MP |
 | payment_id | VARCHAR(50) | NULL | ID del pago en MP (cuando se conoce) |
-| creado_en | DATETIME | NN | DEFAULT now() |
-| fecha_pago | DATETIME | NULL | Se completa al aprobarse |
+| creado_en | TIMESTAMPTZ | NN | DEFAULT now() |
+| fecha_pago | TIMESTAMPTZ | NULL | Se completa al aprobarse |
 
 ### 3.14 Notificación (`notificaciones`)
 
@@ -422,7 +430,29 @@ Comprobante de cada aviso por email que se intentó mandar al cliente (cambio de
 | resultado | VARCHAR(20) | NN | `enviado` \| `fallido` \| `omitido` |
 | error | TEXT | NULL | Detalle del fallo de SMTP |
 | enviado_por_id | INTEGER | NULL | FK → usuarios.id (NULL = automático) |
-| creado_en | DATETIME | NN | DEFAULT now() |
+| creado_en | TIMESTAMPTZ | NN | DEFAULT now() |
+
+### 3.15 Taller (`talleres`): columnas nuevas
+
+Solo lo que cambió en esta versión (el resto, en [`Plataforma.md`](Plataforma.md) y [`Suscripciones.md`](Suscripciones.md)).
+
+| Columna | Tipo | Nulabilidad | Restricciones |
+|---------|------|-------------|---------------|
+| plan_proximo_codigo | VARCHAR(20) | NULL | FK → `planes.codigo` (`fk_talleres_plan_proximo_codigo_planes`). El plan que eligió el taller para el próximo período: rige con el próximo pago aprobado, que lo pasa a `plan_codigo` y lo deja en NULL. NULL = sin cambio pendiente |
+
+### 3.16 Aviso interno (`notificaciones_internas`)
+
+Aviso dentro de la app para recepción y el administrador (hoy solo `tipo = stock_bajo`: el repuesto cruzó su mínimo). No es el comprobante de un email (eso es `notificaciones`, 3.14).
+
+| Columna | Tipo | Nulabilidad | Restricciones |
+|---------|------|-------------|---------------|
+| id | INTEGER | NN | PK |
+| tipo | VARCHAR(30) | NN | DEFAULT `stock_bajo` |
+| repuesto_id | INTEGER | NULL | FK → repuestos.id, índice, **`ON DELETE SET NULL`**: borrar un repuesto deja sus avisos como historial (el mensaje trae nombre y código) |
+| mensaje | TEXT | NN | |
+| creado_en | TIMESTAMPTZ | NN | DEFAULT now() |
+| leida_en | TIMESTAMPTZ | NULL | NULL = sin leer |
+| leida_por_id | INTEGER | NULL | FK → usuarios.id, `ON DELETE SET NULL` |
 
 ---
 
@@ -453,8 +483,8 @@ Comprobante de cada aviso por email que se intentó mandar al cliente (cambio de
 - Contraseñas: solo se persiste `password_hash` (bcrypt); nunca texto plano.
 - Soft-delete: `usuarios.activo` y `repuestos.activo`; el resto usa borrado lógico según el módulo.
 - El mecánico está filtrado en la API (`filtro_mecanico`): solo ve órdenes, vehículos, clientes y turnos vinculados a sus trabajos. El cliente del portal está filtrado por `usuarios.cliente_id`; un recurso ajeno responde 404.
-- Índices: `usuarios.email`, `usuarios.cliente_id` (único), `clientes.dni`, `vehiculos.cliente_id`/`patente`, `ordenes.codigo`/`cliente_id`/`vehiculo_id`/`mecanico_id`/`estado`/`fecha_ingreso`, `historial_estado.orden_id`, `detalles_orden.orden_id`, `repuestos.codigo`, `turnos.cliente_id`/`mecanico_id`/`fecha_hora` (+ único parcial `uq_turnos_taller_fecha_hora`), `horarios_mecanico.mecanico_id`, `imagenes_orden.orden_id`, `modelos.marca_id`, `pagos.orden_id` (+ único parcial `uq_pagos_payment_id`), `notificaciones.orden_id`.
-- CHECKs: `ordenes.estado` (7 estados del flujo), `turnos.estado` (6 estados), `pagos.estado` (4 estados), `repuestos.stock >= 0`.
+- Índices: `usuarios.email`, `usuarios.cliente_id` (único), `clientes.dni`, `vehiculos.cliente_id`/`patente`, `ordenes.codigo`/`cliente_id`/`vehiculo_id`/`mecanico_id`/`estado`/`fecha_ingreso`, `historial_estado.orden_id`, `detalles_orden.orden_id`, `repuestos.codigo`, `turnos.cliente_id`/`mecanico_id`/`fecha_hora` (+ único parcial `uq_turnos_taller_fecha_hora`), `horarios_mecanico.mecanico_id`, `imagenes_orden.orden_id`, `modelos.marca_id`, `pagos.orden_id` (+ únicos parciales `uq_pagos_payment_id` y `uq_pagos_orden_pendiente`), `notificaciones.orden_id`.
+- CHECKs: `ordenes.estado` (7 estados del flujo), `turnos.estado` (6 estados), `pagos.estado` (5 estados), `pagos.medio` (5 medios), `repuestos.stock >= 0`.
 
 ---
 
@@ -463,6 +493,10 @@ Comprobante de cada aviso por email que se intentó mandar al cliente (cambio de
 ### v1.0 — 09/2026 (Sprint 1, tarea BD-01)
 
 DER de diseño escrito antes de implementar: solo existía `Usuario`; el resto de las entidades estaba planificado por sprint. Queda como registro histórico del diseño original.
+
+### v2.1 — 2026-12-03 (auditoría)
+
+Fechas en UTC (`TIMESTAMPTZ`) y `turnos.fecha_hora` como hora de pared sin zona; índice único de turnos por (taller, horario); `usuarios.debe_cambiar_password`; `talleres.plan_proximo_codigo`; `notificaciones_internas.repuesto_id` con `ON DELETE SET NULL`; estado `duplicado` y `medio`/`referencia` en `pagos`. Migraciones: ver [`DEPLOY.md`](DEPLOY.md#migraciones-de-la-auditoría-de-diciembre-de-2026).
 
 ### v2.0 — 2026-11-17 (Fase 7, documentación)
 
