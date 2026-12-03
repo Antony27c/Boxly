@@ -6,7 +6,6 @@ Nunca se devuelven secretos: las integraciones informan solo si están
 configuradas y el respaldo excluye las columnas sensibles.
 """
 
-import csv
 import enum
 import io
 import zipfile
@@ -18,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.ordenes.service import TRANSICIONES_VALIDAS
 from app.core.config import UPLOADS_DIR, get_settings
+from app.core.csv_seguro import generar_csv
 from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import SIN_FILTRO_TALLER, engine
@@ -238,12 +238,10 @@ class SistemaService:
             # Sin columna propia (detalles e historial): se acotan por la orden,
             # que sí queda filtrada por el taller de la sesión.
             stmt = stmt.where(modelo.orden_id.in_(select(Orden.id)))
-        buffer = io.StringIO()
-        escritor = csv.writer(buffer)
-        escritor.writerow([c.name for c in columnas])
-        for fila in db.scalars(stmt):
-            escritor.writerow([_celda(getattr(fila, c.name)) for c in columnas])
-        return buffer.getvalue()
+        return generar_csv(
+            [c.name for c in columnas],
+            ([_celda(getattr(fila, c.name)) for c in columnas] for fila in db.scalars(stmt)),
+        )
 
     def generar_respaldo(self, db: Session) -> bytes:
         """ZIP en memoria con un CSV por tabla, solo del taller de la sesión."""
