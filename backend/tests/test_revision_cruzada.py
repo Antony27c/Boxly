@@ -54,3 +54,8 @@ def test_filtro_de_auditoria_por_dia_argentino(api, superadmin):
     ids = [f["id"] for f in r.json()]
     assert del_3_a_la_noche in ids
     assert del_2_a_la_noche not in ids
+
+
+def test_url_firmada_con_vencimiento_enorme_da_404(api):
+    r = api.get("/uploads/s/" + "9" * 5000 + "/abc/ordenes/1/x.jpg")
+    assert r.status_code == 404
