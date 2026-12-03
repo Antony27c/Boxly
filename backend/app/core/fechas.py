@@ -1,12 +1,14 @@
 """Días argentinos contra fechas guardadas en UTC.
 
-``Orden.fecha_ingreso``, ``Orden.fecha_entrega`` y ``Pago.fecha_pago`` se
-guardan en UTC sin zona. Para filtrarlas por "días del taller" hay que pasar
-los límites del día argentino a UTC: una orden entregada a las 22:00 en
-Argentina es la 01:00 UTC del día siguiente y tiene que caer en su día.
+``Orden.fecha_ingreso``, ``Orden.fecha_entrega``, ``Pago.fecha_pago`` y el
+resto de los instantes son ``FechaHoraUTC`` (regla en app.db.tipos). Para
+filtrarlos por "días del taller" hay que pasar los límites del día argentino a
+UTC: una orden entregada a las 22:00 en Argentina es la 01:00 UTC del día
+siguiente y tiene que caer en su día. Los límites salen naive en UTC, que es
+como ``FechaHoraUTC`` interpreta un valor sin zona.
 
-(Los turnos son distintos: ``Turno.fecha_hora`` guarda la hora del taller, y
-se filtra con límites locales.)
+(Los turnos son distintos: ``Turno.fecha_hora`` es ``FechaHoraTaller``, la hora
+de pared del taller, y se filtra con límites locales.)
 """
 
 from datetime import date, datetime, time, timedelta, timezone

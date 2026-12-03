@@ -3,8 +3,6 @@
 La URL de conexión sale de la configuración central (POSTGRES_* / DATABASE_URL).
 """
 
-from collections.abc import Generator
-
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -56,14 +54,6 @@ SessionLocal = sessionmaker(
     autoflush=False,
     class_=Session,
 )
-
-
-def get_session() -> Generator[Session, None, None]:
-    session = SessionLocal()
-    try:
-        yield session
-    finally:
-        session.close()
 
 
 # --- Aislamiento entre talleres -------------------------------------------------
