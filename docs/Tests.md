@@ -3,11 +3,11 @@
 ## Correr la suite
 
 Desde `backend/`, con las dependencias de desarrollo instaladas
-(`pip install -r requirements-dev.txt`, que incluye `pytest-xdist`):
+(`pip install --require-hashes -r requirements-dev.lock`, que incluye `pytest-xdist`):
 
 ```bash
-python -m pytest -q -n auto     # en paralelo: ~1 min
-python -m pytest -q             # en serie: ~3 min
+python -m pytest -q -n auto     # en paralelo
+python -m pytest -q             # en serie
 ```
 
 `-n auto` lanza un worker por núcleo. No está en `addopts` a propósito: para
@@ -15,6 +15,53 @@ correr un archivo o un test suelto (`python -m pytest tests/test_x.py -k nombre`
 el arranque de los workers cuesta más de lo que se gana.
 
 Para ver qué tarda: `python -m pytest -q -n auto --durations=20`.
+
+## Los dos motores: SQLite y PostgreSQL
+
+La misma suite corre sobre los dos motores y la CI (`.github/workflows/ci.yml`)
+los corre a los dos en cada push.
+
+- **SQLite (por defecto):** sin configurar nada. Cada worker usa un archivo
+  temporal propio y las claves foráneas están activas, como en Postgres.
+- **PostgreSQL:** con `TEST_DATABASE_URL` apuntando a un servidor al que se pueda
+  conectar y crear bases. La base de esa URL solo se usa para conectarse: el
+  `conftest.py` crea de cero `<base>_test_<worker>` (una por worker de xdist, por
+  ejemplo `boxly_test_gw0`), la borra al arrancar y no toca las tablas de la
+  base original. Cada conexión de prueba usa `lock_timeout=15s`: una carrera
+  mal armada falla en vez de colgar la suite.
+
+```bash
+# Postgres descartable en Docker (nombre y puerto propios para no pisar otro)
+docker run -d --name boxly-pg-test -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:16
+export TEST_DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:55432/postgres
+python -m pytest -q -n auto
+docker rm -f boxly-pg-test
+```
+
+En PowerShell, `$env:TEST_DATABASE_URL = "postgresql+psycopg2://..."`.
+
+### Markers: lo que depende del motor
+
+Declarados en `backend/pyproject.toml` y aplicados en `tests/conftest.py`:
+
+- `@pytest.mark.solo_postgres`: el test solo tiene sentido contra Postgres
+  (`SELECT ... FOR UPDATE` con threads reales, secuencias). En SQLite se saltea.
+- `@pytest.mark.solo_sqlite`: la misma carrera simulada en un solo hilo (dos
+  sesiones en un hilo, donde la segunda "espera" un lock de la primera). En
+  Postgres esa variante se colgaría para siempre, así que se saltea y la cubre su
+  par `solo_postgres` con threads.
+
+Al escribir un test de concurrencia, el par es obligatorio: la variante con
+threads para Postgres y la de un solo hilo para SQLite.
+
+### Windows: antivirus que intercepta localhost
+
+En Windows, un antivirus o firewall que inspecciona el tráfico a `localhost`
+puede colgar pytest con `-n auto` (los workers no terminan de arrancar) y las
+conexiones a Postgres (la suite espera una conexión que nunca llega). Si pasa,
+excluir la carpeta del proyecto y `python.exe` del análisis en tiempo real, o,
+mejor, correr la suite dentro de un contenedor Linux (`docker run` con el código
+montado, o WSL2), donde no hay inspección de localhost.
 
 ## Por qué es rápida (tests/conftest.py)
 
@@ -35,9 +82,9 @@ todo el tiempo se iba en las fixtures, no en los tests:
    ~0,09 s. Transacciones, rollback y bloqueos entre conexiones se comportan
    igual; solo se pierde la recuperación ante un corte de luz, que en una base
    descartable no importa.
-3. **pytest-xdist.** Cada worker es un proceso con su propia base SQLite
-   (`tempfile.mkdtemp()` por proceso, con el id del worker en el nombre del
-   directorio) y su propio rate limiter en memoria de slowapi, así que no
+3. **pytest-xdist.** Cada worker es un proceso con su propia base (un archivo
+   SQLite en `tempfile.mkdtemp()` o, con `TEST_DATABASE_URL`, su propia base de
+   Postgres) y su propio rate limiter en memoria de slowapi, así que no
    comparten estado. Los archivos que escriben a disco usan `tmp_path`, que
    xdist ya separa por worker.
 
