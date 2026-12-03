@@ -107,7 +107,8 @@ export default function PrimerosPasos({ onOcultar, className = '' }) {
           ? repuestosService.listarPaginado({ limit: 1 }, token).catch(() => null)
           : Promise.resolve(null),
         vehiculosService.listar(token).catch(() => null),
-        ordenesService.listar(token).catch(() => null),
+        // Alcanza con saber si hay alguna: se pide una sola.
+        ordenesService.listar(token, { limit: 1 }).catch(() => null),
         mecanicosService.listar(token).catch(() => null),
       ])
 

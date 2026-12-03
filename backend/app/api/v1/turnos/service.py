@@ -5,9 +5,10 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.clientes import repository as clientes_repository
+from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.turnos import repository
 from app.api.v1.vehiculos import repository as vehiculos_repository
-from app.models.usuario import RolUsuario, Usuario
+from app.models.usuario import Usuario
 from app.schemas.turno import (
     TurnoCreate,
     TurnoEstadoUpdate,
@@ -87,14 +88,8 @@ def _validar_relaciones(
 
 
 def _validar_mecanico(db: Session, mecanico_id: int | None) -> None:
-    if mecanico_id is None:
-        return
-    mecanico = db.get(Usuario, mecanico_id)
-    if mecanico is None or mecanico.rol != RolUsuario.mecanico or not mecanico.activo:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El usuario asignado no es un mecánico activo.",
-        )
+    if mecanico_id is not None:
+        validar_mecanico_activo(db, mecanico_id)
 
 
 def _validar_transicion(estado_actual: str, estado_nuevo: str) -> None:

@@ -102,7 +102,7 @@ describe('useDashboard', () => {
 
     expect(metricas.mecanicos).toHaveBeenCalledWith(RANGO, 'tok')
     expect(metricas.mejorMecanico).toHaveBeenCalledWith(null, 'tok')
-    expect(ordenes.listar).toHaveBeenCalledWith('tok')
+    expect(ordenes.listar).toHaveBeenCalledWith('tok', { alcance: 'vigentes' })
     expect(repuestos.stockBajo).toHaveBeenCalledWith('tok')
 
     const { derivados } = result.current

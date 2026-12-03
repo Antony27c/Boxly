@@ -1,11 +1,12 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.suscripcion import ZONA_ARGENTINA, hoy
+from app.core.fechas import limites_dias_utc
+from app.core.suscripcion import hoy
 from app.models.pago import MEDIOS_PAGO
 from app.schemas.metricas import (
     BalanceMensualResponse,
@@ -30,13 +31,6 @@ def _pesos(valor) -> Decimal:
     return Decimal(str(valor)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def _inicio_del_dia(dia: date) -> datetime:
-    """00:00 de ``dia`` en Argentina como UTC naive, igual que se guardan
-    ``Orden.fecha_entrega`` y ``Pago.fecha_pago`` (DateTime sin zona, en UTC)."""
-    inicio = datetime.combine(dia, time.min, tzinfo=ZONA_ARGENTINA)
-    return inicio.astimezone(timezone.utc).replace(tzinfo=None)
-
-
 def _limites(desde: date, hasta: date) -> tuple[datetime, datetime]:
     """Intervalo ``[inicio, fin)`` en UTC que cubre los días argentinos
     ``desde`` a ``hasta``, ambos inclusive."""
@@ -45,7 +39,7 @@ def _limites(desde: date, hasta: date) -> tuple[datetime, datetime]:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La fecha 'desde' no puede ser posterior a 'hasta'",
         )
-    return _inicio_del_dia(desde), _inicio_del_dia(hasta + timedelta(days=1))
+    return limites_dias_utc(desde, hasta)
 
 
 def _meses(desde: date, hasta: date) -> List[str]:

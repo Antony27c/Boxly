@@ -7,6 +7,7 @@ from fastapi import BackgroundTasks, HTTPException, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.pagos.service import cobra_online, marcar_aprobado, puede_pagar
 from app.api.v1.repuestos.service import registrar_movimiento_stock
 from app.core import imagenes
@@ -32,6 +33,7 @@ from app.schemas.orden import (
     OrdenUpdate,
     PagoLocalRequest,
 )
+from app.schemas.paginacion import ParametrosPagina
 
 from .repository import orden_repository
 
@@ -266,15 +268,25 @@ class OrdenService:
         ]
     
     def obtener_lista_ordenes(
-        self, db: Session, estado: Optional[str] = None, mecanico_id: Optional[int] = None
-    ) -> List[Orden]:
-
-        ordenes = orden_repository.obtener_ordenes(db, estado, mecanico_id)
+        self,
+        db: Session,
+        estado: Optional[str] = None,
+        mecanico_id: Optional[int] = None,
+        *,
+        alcance: Optional[str] = None,
+        vehiculo_id: Optional[int] = None,
+        pagina: Optional[ParametrosPagina] = None,
+    ) -> tuple[List[Orden], int]:
+        """La página pedida y el total con los mismos filtros."""
+        filtros = {"alcance": alcance, "vehiculo_id": vehiculo_id}
+        ordenes = orden_repository.obtener_ordenes(db, estado, mecanico_id, pagina=pagina, **filtros)
         # `sin_dinero` (precios, montos, cobro y pagos) solo se oculta cuando el
         # llamador es el mecánico (mecanico_id propio).
         for orden in ordenes:
             orden.sin_dinero = mecanico_id is not None
-        return ordenes
+        if pagina is None or (pagina.limit is None and not pagina.offset):
+            return ordenes, len(ordenes)
+        return ordenes, orden_repository.contar_ordenes(db, estado, mecanico_id, **filtros)
 
     def obtener_detalle_orden(self, db: Session, orden_id: int, mecanico_id: Optional[int] = None) -> Orden:
         orden = orden_repository.obtener_por_id(db, orden_id)
@@ -313,24 +325,12 @@ class OrdenService:
                 detail="El monto final a cobrar lo fija administración o recepción",
             )
 
-    def _validar_mecanico(self, db:Session, mecanico_id: int)-> None:
-        mecanico = db.get(Usuario, mecanico_id)
-        if mecanico is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="El mecanico asignado no existe",
-            )
-        if mecanico.rol != RolUsuario.mecanico or not mecanico.activo:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="El usuario asignado no es un mecanico activo",
-            )
-
     def crear_orden(self, db:Session, datos:OrdenCreate, creado_por_id:int)-> Orden:
         vehiculo = db.get(Vehiculo, datos.vehiculo_id)
         if vehiculo is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail= "vehiculo no encontrado")
         if datos.mecanico_id is not None:
-            self._validar_mecanico(db, datos.mecanico_id)
+            validar_mecanico_activo(db, datos.mecanico_id)
 
         cliente_id = vehiculo.cliente_id
         vehiculo_id = vehiculo.id
@@ -404,7 +404,7 @@ class OrdenService:
             orden, datos.costo_final, usuario_id
         )
         if datos.mecanico_id is not None:
-            self._validar_mecanico(db,datos.mecanico_id)
+            validar_mecanico_activo(db, datos.mecanico_id)
        
         if datos.estado and datos.estado != orden.estado:
             if datos.estado not in ESTADOS_ORDEN:

@@ -70,7 +70,10 @@ export default function useDashboard(rango) {
   )
 
   const cargarMejor = useCallback((token) => metricasService.mejorMecanico(null, token), [])
-  const cargarOrdenes = useCallback((token) => ordenesService.listar(token), [])
+  const cargarOrdenes = useCallback(
+    (token) => ordenesService.listar(token, { alcance: 'vigentes' }),
+    [],
+  )
   const cargarStockBajo = useCallback((token) => repuestosService.stockBajo(token), [])
 
   // Semana en curso: de lunes a domingo. No depende del rango elegido.
