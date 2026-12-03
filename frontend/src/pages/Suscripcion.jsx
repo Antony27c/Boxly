@@ -1,6 +1,10 @@
 import { useCallback, useState } from 'react'
 import ElegirPlan, { ListaFunciones } from '@/components/suscripcion/ElegirPlan'
-import { AVISO_COBRO_NO_HABILITADO, funcionesDelTaller } from '@/components/suscripcion/planes'
+import {
+  AVISO_COBRO_NO_HABILITADO,
+  AVISO_SIN_LINK_DE_PAGO,
+  funcionesDelTaller,
+} from '@/components/suscripcion/planes'
 import Alert from '@/components/ui/Alert'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -85,8 +89,16 @@ export default function Suscripcion() {
     setActivando(true)
     setErrorCobro('')
     setAvisoCobro('')
+    // Yendo a Mercado Pago el botón queda deshabilitado: un segundo clic
+    // mientras navega pedía otra preapproval.
+    let yendoAPagar = false
     try {
       const { init_point } = await suscripcionService.activarCobro(token)
+      if (!init_point) {
+        setErrorCobro(AVISO_SIN_LINK_DE_PAGO)
+        return
+      }
+      yendoAPagar = true
       window.location.assign(init_point)
     } catch (problema) {
       if (problema.status === 503) {
@@ -95,7 +107,7 @@ export default function Suscripcion() {
         setErrorCobro(problema.message)
       }
     } finally {
-      setActivando(false)
+      if (!yendoAPagar) setActivando(false)
     }
   }
 
@@ -154,6 +166,11 @@ export default function Suscripcion() {
             <dd className="font-medium text-ink">
               {suscripcion.plan?.nombre} · {pesos(suscripcion.plan?.precio_mensual)}/mes
             </dd>
+            {suscripcion.plan_proximo && (
+              <dd className="text-muted">
+                Desde tu próximo pago: {suscripcion.plan_proximo.nombre}
+              </dd>
+            )}
           </div>
           <div>
             <dt className="text-muted">Personal</dt>
@@ -213,7 +230,7 @@ export default function Suscripcion() {
         <p className="mt-1 text-sm text-muted">
           {esDemo(suscripcion)
             ? 'Elegí cómo seguir cuando termine la demo.'
-            : 'El precio nuevo rige desde el próximo período; el actual no se prorratea.'}
+            : 'El plan que elijas rige desde tu próximo pago: hasta entonces seguís con el actual.'}
         </p>
         <ElegirPlan suscripcion={suscripcion} onCambio={recargar} />
       </section>

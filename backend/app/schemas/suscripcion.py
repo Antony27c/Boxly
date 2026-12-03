@@ -50,9 +50,16 @@ class SuscripcionResponse(SinDineroMixin, BaseModel):
     """El mecánico recibe estado, plan, fechas y funciones (para los avisos de
     solo lectura), sin el precio del plan ni el próximo monto."""
 
-    _CAMPOS_DINERO = {"plan.precio_mensual": None, "proximo_monto": None}
+    _CAMPOS_DINERO = {
+        "plan.precio_mensual": None,
+        "plan_proximo.precio_mensual": None,
+        "proximo_monto": None,
+    }
 
     plan: PlanResponse
+    # Plan que eligió el taller y rige con el próximo pago aprobado (null = sin
+    # cambio pendiente). proximo_monto ya es su precio.
+    plan_proximo: Optional[PlanResponse] = None
     # NULL = sin vencimiento (queda al día).
     vence_en: Optional[date] = None
     estado: str

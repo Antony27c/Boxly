@@ -33,11 +33,11 @@ def listar_planes(db: DbSession, usuario: PersonalUser) -> list[PlanResponse]:
     return service.planes(db, usuario)
 
 
-@router.put("/plan", response_model=SuscripcionResponse, summary="Cambiar de plan")
+@router.put("/plan", response_model=SuscripcionResponse, summary="Elegir el plan del próximo período")
 def cambiar_plan(
     datos: CambioPlanRequest, db: DbSession, usuario: AdminTallerUser
 ) -> SuscripcionResponse:
-    return service.cambiar_plan(db, service.taller_de_sesion(db), datos.plan)
+    return service.elegir_plan(db, service.taller_de_sesion(db), datos.plan)
 
 
 @router.get("/pagos", response_model=list[PagoSuscripcionResponse], summary="Pagos de la suscripción")

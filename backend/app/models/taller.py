@@ -63,6 +63,13 @@ class Taller(Base):
         String(20), ForeignKey("planes.codigo", name="fk_talleres_plan_codigo_planes"),
         nullable=False, default="esencial", server_default="esencial",
     )
+    # Plan que eligió el taller para el próximo período: rige con el próximo
+    # pago aprobado (suscripcion/service.py). NULL = sin cambio pendiente.
+    plan_proximo_codigo: Mapped[Optional[str]] = mapped_column(
+        String(20),
+        ForeignKey("planes.codigo", name="fk_talleres_plan_proximo_codigo_planes"),
+        nullable=True,
+    )
     # Cómo accedió el taller: pago (suscripción normal), demo (Pro por 14 días,
     # la otorga el superadmin) o piloto (plan y vencimiento a elección, con
     # motivo). El estado según el tipo lo define C2/C6 (docs/Oferta.md).

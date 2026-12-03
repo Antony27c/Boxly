@@ -234,8 +234,8 @@ def test_cobro_aprobado_extiende_y_desbloquea(api, datos, monkeypatch):
         "id": 9001,
         "preapproval_id": "pre-1",
         "status": "processed",
-        "transaction_amount": 15000.0,
-        "payment": {"id": 555001, "status": "approved", "transaction_amount": 15000.0},
+        "transaction_amount": 35000.0,
+        "payment": {"id": 555001, "status": "approved", "transaction_amount": 35000.0},
     }
     _prepara_cobro_api(monkeypatch, info)
     # Antes del pago el taller está en solo_lectura: no puede escribir.
@@ -252,7 +252,7 @@ def test_cobro_aprobado_extiende_y_desbloquea(api, datos, monkeypatch):
         assert pago.estado == "aprobado"
         assert pago.medio == "mercadopago"
         assert pago.mp_payment_id == "555001"
-        assert pago.monto == Decimal("15000.00")
+        assert pago.monto == Decimal("35000.00")
         assert taller.suscripcion_vence_en == pago.periodo_hasta
         assert taller.suscripcion_vence_en > date.today()
     # Después del pago el taller vuelve a poder escribir.
@@ -264,7 +264,7 @@ def test_cobro_aprobado_extiende_y_desbloquea(api, datos, monkeypatch):
 def test_cobro_repetido_es_idempotente(api, datos, monkeypatch):
     info = {
         "id": 9001, "preapproval_id": "pre-1", "status": "processed",
-        "payment": {"id": 555001, "status": "approved", "transaction_amount": 15000.0},
+        "payment": {"id": 555001, "status": "approved", "transaction_amount": 35000.0},
     }
     _prepara_cobro_api(monkeypatch, info)
     _webhook(api, "authorized_payment", "777")
@@ -282,7 +282,7 @@ def test_cobro_repetido_es_idempotente(api, datos, monkeypatch):
 def test_cobro_rechazado_no_extiende(api, datos, monkeypatch):
     info = {
         "id": 9002, "preapproval_id": "pre-1", "status": "processed",
-        "payment": {"id": 555002, "status": "rejected", "transaction_amount": 15000.0},
+        "payment": {"id": 555002, "status": "rejected", "transaction_amount": 35000.0},
     }
     _prepara_cobro_api(monkeypatch, info)
     _webhook(api, "authorized_payment", "778")
@@ -299,7 +299,7 @@ def test_webhook_de_un_taller_no_toca_otro(api, datos, monkeypatch):
     _settings(monkeypatch, boxly_mp_access_token="tok-boxly")
     info = {
         "id": 9003, "preapproval_id": "pre-2", "status": "processed",
-        "payment": {"id": 555003, "status": "approved", "transaction_amount": 30000.0},
+        "payment": {"id": 555003, "status": "approved", "transaction_amount": 79000.0},
     }
     monkeypatch.setattr(cliente_mp, "obtener_pago_autorizado", lambda *a, **k: info)
     with SessionLocal() as db:
@@ -319,7 +319,7 @@ def test_webhook_de_un_taller_no_toca_otro(api, datos, monkeypatch):
         pagos = _pagos(db)
         assert len(pagos) == 1
         assert pagos[0].taller_id == datos["ids"]["taller2"]
-        assert pagos[0].monto == Decimal("30000.00")
+        assert pagos[0].monto == Decimal("79000.00")
 
 
 def test_webhook_preapproval_actualiza_cobro_automatico(api, datos, monkeypatch):
@@ -435,7 +435,7 @@ def _info_cobro(status_mp, pago_id="555001", data_id=9001):
         "preapproval_id": "pre-1",
         "status": "processed",
         "payment": {"id": pago_id, "status": status_mp,
-                    "transaction_amount": 15000.0},
+                    "transaction_amount": 35000.0},
     }
 
 
@@ -515,7 +515,7 @@ def test_cobro_scheduled_y_processed_comparten_fila(api, datos, monkeypatch):
     procesado = {
         "id": 9101, "preapproval_id": "pre-1", "status": "processed",
         "payment": {"id": 566001, "status": "approved",
-                    "transaction_amount": 15000.0},
+                    "transaction_amount": 35000.0},
     }
     respuestas = iter([programado, procesado])
     monkeypatch.setattr(cliente_mp, "obtener_pago_autorizado",
@@ -552,10 +552,10 @@ def test_reintento_rechazado_aprobado_son_dos_cobros(api, datos, monkeypatch):
     respuestas = iter([
         {"id": 9102, "preapproval_id": "pre-1", "status": "processed",
          "payment": {"id": 566010, "status": "rejected",
-                     "transaction_amount": 15000.0}},
+                     "transaction_amount": 35000.0}},
         {"id": 9102, "preapproval_id": "pre-1", "status": "processed",
          "payment": {"id": 566011, "status": "approved",
-                     "transaction_amount": 15000.0}},
+                     "transaction_amount": 35000.0}},
     ])
     monkeypatch.setattr(cliente_mp, "obtener_pago_autorizado",
                         lambda *a, **k: next(respuestas))

@@ -364,14 +364,14 @@ describe('Suscripcion', () => {
     expect(screen.getByText('Suspendida')).toBeInTheDocument()
   })
 
-  it('cambiar de plan pide confirmación y explica que el precio rige desde el próximo período', async () => {
+  it('cambiar de plan pide confirmación y explica que rige desde el próximo pago', async () => {
     montar()
 
     const botones = await screen.findAllByRole('button', { name: 'Pasar a este plan' })
     fireEvent.click(botones[0]) // Pro
 
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByText(/precio nuevo rige desde el próximo período/)).toBeInTheDocument()
+    expect(within(dialogo).getByText(/Rige desde tu próximo pago/)).toBeInTheDocument()
 
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cambiar plan' }))
     await waitFor(() => expect(servicio.cambiarPlan).toHaveBeenCalledWith('pro', 'tok'))

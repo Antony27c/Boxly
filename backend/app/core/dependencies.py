@@ -160,6 +160,20 @@ def _es_ruta_auth(ruta: str) -> bool:
     return ruta == "/api/v1/auth" or ruta.startswith("/api/v1/auth/")
 
 
+def _es_baja_de_personal(metodo: str, ruta: str) -> bool:
+    """Listar usuarios o dar de baja uno (``DELETE /users/{id}``, soft delete).
+
+    Es la salida de un taller con más personal que el plan que quiere pagar
+    (p. ej. una demo de Pro vencida con 4 personas que pasa a Esencial): sin
+    esto, en solo lectura o suspendido no podía desactivar a nadie y la única
+    salida era pagar el plan grande. Solo baja: crear o reactivar sigue
+    bloqueado."""
+    if ruta == "/api/v1/users":
+        return metodo == "GET"
+    resto = ruta.removeprefix("/api/v1/users/")
+    return metodo == "DELETE" and resto != ruta and resto.isdigit()
+
+
 def _decision_suscripcion(
     estado: str, *, libre: bool, es_admin: bool, es_lectura: bool
 ) -> str | None:
@@ -189,18 +203,21 @@ def _verificar_suscripcion(request: Request, user: Usuario, taller: Taller) -> N
     y docs/Oferta.md).
 
     solo_lectura: nadie del taller escribe. suspendida: solo el administrador, y
-    solo para pagar. Las rutas de suscripción, login y términos quedan libres.
+    solo para pagar. Las rutas de suscripción, login y términos quedan libres;
+    para el administrador también la baja de personal (``_es_baja_de_personal``).
     """
     # Login, /auth/me y logout andan siempre: si no, el frontend desloguea al
     # personal del taller suspendido en cada recarga.
     if _es_ruta_auth(request.url.path):
         return
+    es_admin = user.rol == RolUsuario.administrador
     codigo = _decision_suscripcion(
         estado_suscripcion(
             taller.suscripcion_vence_en, tipo_acceso=taller.tipo_acceso
         ),
-        libre=ruta_libre(request.url.path),
-        es_admin=user.rol == RolUsuario.administrador,
+        libre=ruta_libre(request.url.path)
+        or (es_admin and _es_baja_de_personal(request.method, request.url.path)),
+        es_admin=es_admin,
         es_lectura=request.method in _METODOS_LECTURA,
     )
     if codigo is None:
