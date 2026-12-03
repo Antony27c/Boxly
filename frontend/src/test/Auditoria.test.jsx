@@ -8,10 +8,11 @@ const servicio = vi.hoisted(() => ({
   exportar: vi.fn(),
 }))
 const apiGet = vi.hoisted(() => vi.fn())
+const apiGetConTotal = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal()
-  return { ...real, api: { ...real.api, get: apiGet } }
+  return { ...real, api: { ...real.api, get: apiGet, getConTotal: apiGetConTotal } }
 })
 vi.mock('@/services/auditoria', () => ({ auditoriaService: servicio }))
 vi.mock('@/context/AuthContext', () => ({
@@ -211,17 +212,24 @@ describe('Auditoria en plataforma', () => {
     vi.clearAllMocks()
     servicio.listar.mockResolvedValue({ items: REGISTROS, total: REGISTROS.length })
     servicio.exportar.mockResolvedValue(undefined)
-    apiGet.mockResolvedValue([
-      { id: 1, nombre: 'Taller Norte', estado: 'activo' },
-      { id: 2, nombre: 'Taller Sur', estado: 'activo' },
-    ])
+    apiGetConTotal.mockImplementation(async (ruta) =>
+      ruta.includes('q=Oeste')
+        ? { items: [{ id: 150, nombre: 'Taller Oeste', estado: 'activo' }], total: 1 }
+        : {
+            items: [
+              { id: 1, nombre: 'Taller Norte', estado: 'activo' },
+              { id: 2, nombre: 'Taller Sur', estado: 'activo' },
+            ],
+            total: 150,
+          },
+    )
   })
 
-  it('pide la lista de talleres a /plataforma/talleres y filtra por taller_id', async () => {
+  it('pide los talleres por plataformaService y filtra por taller_id', async () => {
     montar('plataforma')
 
     await waitFor(() =>
-      expect(apiGet).toHaveBeenCalledWith('/api/v1/plataforma/talleres?limit=100', 'tok'),
+      expect(apiGetConTotal).toHaveBeenCalledWith('/api/v1/plataforma/talleres?limit=50', 'tok'),
     )
     expect(await screen.findByRole('option', { name: 'Taller Norte' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Todos los talleres' })).toBeInTheDocument()
@@ -242,6 +250,31 @@ describe('Auditoria en plataforma', () => {
         'tok',
       ),
     )
+  })
+
+  it('busca talleres en el servidor: los que no entran en la primera página se pueden elegir', async () => {
+    montar('plataforma')
+    await screen.findByRole('option', { name: 'Taller Norte' })
+    expect(screen.queryByRole('option', { name: 'Taller Oeste' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Buscar taller'), { target: { value: 'Oeste' } })
+    await waitFor(() =>
+      expect(apiGetConTotal).toHaveBeenCalledWith('/api/v1/plataforma/talleres?limit=50&q=Oeste', 'tok'),
+    )
+    fireEvent.change(await screen.findByLabelText('Taller'), { target: { value: '150' } })
+    await screen.findByRole('option', { name: 'Taller Oeste' })
+    await waitFor(() =>
+      expect(servicio.listar).toHaveBeenLastCalledWith(
+        'plataforma',
+        { taller_id: '150', limit: 20, offset: 0 },
+        'tok',
+      ),
+    )
+
+    // Otra búsqueda: el taller elegido sigue en el selector.
+    fireEvent.change(screen.getByLabelText('Buscar taller'), { target: { value: '' } })
+    await screen.findByRole('option', { name: 'Taller Norte' })
+    expect(screen.getByRole('option', { name: 'Taller Oeste' })).toBeInTheDocument()
   })
 
   it('exporta en plataforma con el taller_id elegido', async () => {

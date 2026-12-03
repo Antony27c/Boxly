@@ -76,14 +76,19 @@ export default function OrdenDetalle() {
   const esMecanico = tieneAcceso(ROLES_MECANICO, usuario?.rol)
 
   const [aCambiar, setACambiar] = useState(null)
-  const [conCobro, setConCobro] = useState(null)
+  // El modal de cobro trabaja siempre sobre la orden recargada (no sobre una
+  // copia tomada al abrirlo) y no se cierra mientras emite o aprueba.
+  const [conCobro, setConCobro] = useState(false)
+  const [cobroOcupado, setCobroOcupado] = useState(false)
   const [conAsignar, setConAsignar] = useState(false)
+  const [accionIniciada, setAccionIniciada] = useState(false)
   // Cambia con cada mutación para que las secciones (que cargan sus datos
   // por su cuenta) se vuelvan a montar y muestren lo último guardado.
   const [version, setVersion] = useState(0)
 
   const cargar = useCallback((t) => ordenesService.obtener(id, t), [id])
-  const { datos: orden, cargando, error, recargar } = useRecurso(cargar)
+  // Con la clave, al pasar a otra orden no queda la anterior en pantalla.
+  const { datos: orden, cargando, error, recargar } = useRecurso(cargar, { clave: id })
 
   const cargarSeguimiento = useCallback(
     (t) =>
@@ -93,17 +98,30 @@ export default function OrdenDetalle() {
       ]).then(([historial, imagenes]) => ({ historial, imagenes })),
     [id],
   )
-  const { datos: seguimiento, recargar: recargarSeguimiento } = useRecurso(cargarSeguimiento)
+  const { datos: seguimiento, recargar: recargarSeguimiento } = useRecurso(cargarSeguimiento, {
+    clave: id,
+  })
+
+  // Otra orden: nada de la anterior (modales abiertos, acción ya iniciada)
+  // sigue vivo. Se ajusta durante el render, antes de pintar.
+  const [idVisto, setIdVisto] = useState(id)
+  if (idVisto !== id) {
+    setIdVisto(id)
+    setACambiar(null)
+    setConCobro(false)
+    setCobroOcupado(false)
+    setConAsignar(false)
+    setAccionIniciada(false)
+  }
 
   // ?accion=1 (desde Hoy / Mi trabajo): abrir directo el paso que toca, sin
   // obligar a tocar dos veces el mismo botón. Se ajusta durante el render.
   const quiereAccion = parametros.get('accion') === '1'
-  const [accionIniciada, setAccionIniciada] = useState(false)
   if (quiereAccion && orden && !accionIniciada) {
     setAccionIniciada(true)
     const inicial = accionVisible(orden, usuario?.rol)
     if (inicial?.tipo === 'etapa') setACambiar({ destino: inicial.destino ?? null })
-    else if (inicial?.tipo === 'cobro' && !inicial.deshabilitada) setConCobro(orden)
+    else if (inicial?.tipo === 'cobro' && !inicial.deshabilitada) setConCobro(true)
     else if (inicial?.tipo === 'asignar') setConAsignar(true)
   }
   useEffect(() => {
@@ -159,7 +177,7 @@ export default function OrdenDetalle() {
   function ejecutarAccion(item) {
     if (!item) return
     if (item.tipo === 'etapa') setACambiar({ destino: item.destino ?? null })
-    else if (item.tipo === 'cobro') setConCobro(orden)
+    else if (item.tipo === 'cobro') setConCobro(true)
     else if (item.tipo === 'asignar') setConAsignar(true)
     else if (item.tipo === 'abrir' || item.tipo === 'trabajo') cambiarPestana('trabajo')
   }
@@ -282,7 +300,7 @@ export default function OrdenDetalle() {
         <div className="mt-4 space-y-3">
           {duplicados.map((pago, indice) => (
             <Alert key={pago.id ?? pago.payment_id ?? indice} tipo="warning">
-              {textoPagoDuplicado(pago)}
+              {textoPagoDuplicado(pago, orden)}
             </Alert>
           ))}
         </div>
@@ -369,7 +387,7 @@ export default function OrdenDetalle() {
             </p>
           ) : (
             <>
-              <BannerCobro orden={orden} esMostrador={esMostrador} onAbrir={() => setConCobro(orden)} />
+              <BannerCobro orden={orden} esMostrador={esMostrador} onAbrir={() => setConCobro(true)} />
               {esMostrador && estadoCobro(orden) === 'aprobado' && (
                 <div className="mt-3 flex justify-end">
                   <AnularCobro
@@ -426,7 +444,7 @@ export default function OrdenDetalle() {
       </Modal>
 
       <Modal
-        abierto={Boolean(conCobro)}
+        abierto={conCobro}
         titulo={`Cobro de la orden ${orden.codigo ?? `#${orden.id}`}`}
         descripcion={
           esMostrador
@@ -434,15 +452,18 @@ export default function OrdenDetalle() {
             : 'El cobro lo manejan administración y recepción.'
         }
         ancho="max-w-md"
-        onCerrar={() => setConCobro(null)}
+        onCerrar={cobroOcupado ? () => {} : () => setConCobro(false)}
       >
         {conCobro && (
           <CobroOrden
-            orden={conCobro}
+            orden={orden}
             esMostrador={esMostrador}
-            onCancelar={() => setConCobro(null)}
+            onOcupado={setCobroOcupado}
+            onDesactualizado={recargarTodo}
+            onCancelar={() => setConCobro(false)}
             onListo={async (mensaje) => {
-              setConCobro(null)
+              setCobroOcupado(false)
+              setConCobro(false)
               avisar(mensaje)
               recargarTodo()
             }}

@@ -182,6 +182,9 @@ describe('sistemaService', () => {
     expect(URL.createObjectURL).toHaveBeenCalled()
     expect(click).toHaveBeenCalled()
     expect(click.mock.contexts[0].download).toBe('boxly-respaldo-20261123-1430.zip')
+    // Se revoca en el próximo tick, no en el mismo que el click.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    await new Promise((resolver) => setTimeout(resolver, 0))
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:respaldo')
     click.mockRestore()
   })

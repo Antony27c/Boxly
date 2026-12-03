@@ -6,7 +6,6 @@ from app.api.v1.plataforma_talleres import service
 from app.core.dependencies import DbSession, SuperAdminUser
 from app.schemas.paginacion import PaginaParams
 from app.schemas.plataforma import (
-    PasswordTemporalResponse,
     SesionesResponse,
     TallerAltaResponse,
     TallerCreate,
@@ -14,6 +13,7 @@ from app.schemas.plataforma import (
     TallerRenombrar,
     TallerResumen,
 )
+from app.schemas.usuario import MessageResponse
 
 # Talleres y personal de la plataforma (contrato en docs/Plataforma.md, P1).
 # Solo superadmin: la sesión queda en contexto plataforma (taller_id=None).
@@ -107,14 +107,14 @@ def reactivar_taller(
 
 @router.post(
     "/usuarios/{user_id}/restablecer-password",
-    response_model=PasswordTemporalResponse,
-    summary="Restablecer la contraseña del personal de un taller",
+    response_model=MessageResponse,
+    summary="Restablecer la contraseña del personal de un taller (la temporal va por correo)",
 )
 def restablecer_password(
     user_id: int,
     db: DbSession,
     _: SuperAdminUser,
-) -> PasswordTemporalResponse:
+) -> MessageResponse:
     return service.restablecer_password(db, user_id)
 
 

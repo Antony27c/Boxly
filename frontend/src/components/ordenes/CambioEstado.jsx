@@ -139,7 +139,7 @@ export default function CambioEstado({ orden, puedeCobrar = false, destinoInicia
     }
 
     // El cambio de etapa ya quedó guardado: si alguna foto falla, reintentar todo duplicaría
-    // las fotos que sí subieron (y el mock rechaza el cambio repetido). Se avisa cuáles faltan
+    // las fotos que sí subieron (y el servidor rechaza el cambio repetido). Se avisa cuáles faltan
     // y se cierra igual.
     const fallidas = []
     for (const foto of fotos) {

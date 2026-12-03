@@ -205,6 +205,7 @@ describe('OrdenDetalle', () => {
           payment_id: '1319283712',
           creado_en: '2026-11-23T21:30:00',
           fecha_pago: '2026-11-23T21:30:00',
+          motivo_devolucion: 'orden_pagada',
         },
       ],
     })
@@ -212,7 +213,7 @@ describe('OrdenDetalle', () => {
 
     const aviso = await screen.findByRole('alert')
     expect(aviso).toHaveTextContent(
-      'Esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago. Referencia del pago: 1319283712.',
+      'Pago a devolver: esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago. Referencia del pago: 1319283712.',
     )
   })
 

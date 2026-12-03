@@ -40,6 +40,9 @@ def _condiciones_filtro(q: str | None, mecanico_id: int | None) -> list:
             Cliente.nombre.ilike(patron)
             | Cliente.apellido.ilike(patron)
             | Cliente.dni.ilike(patron)
+            # Mismos campos que buscaba la pantalla de clientes en el navegador.
+            | Cliente.telefono.ilike(patron)
+            | Cliente.email.ilike(patron)
         )
     return condiciones
 
@@ -68,6 +71,24 @@ def list_clientes(
     if offset:
         stmt = stmt.offset(offset)
     return list(db.scalars(stmt).all()), total
+
+
+def contar_vehiculos(
+    db: Session, cliente_ids: list[int], *, mecanico_id: int | None = None
+) -> dict[int, int]:
+    """Cantidad de vehículos por cliente (una sola query para la página)."""
+    if not cliente_ids:
+        return {}
+    stmt = (
+        select(Vehiculo.cliente_id, func.count(Vehiculo.id))
+        .where(Vehiculo.cliente_id.in_(cliente_ids))
+        .group_by(Vehiculo.cliente_id)
+    )
+    if mecanico_id is not None:
+        stmt = stmt.where(
+            Vehiculo.id.in_(select(Orden.vehiculo_id).where(Orden.mecanico_id == mecanico_id))
+        )
+    return dict(db.execute(stmt).all())
 
 
 def create(db: Session, data: dict) -> Cliente:

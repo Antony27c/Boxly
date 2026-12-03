@@ -1,10 +1,11 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.tipos import FechaHoraUTC
 
 if TYPE_CHECKING:
     from app.models.orden import Orden
@@ -21,7 +22,7 @@ class ImagenOrden(Base):
     etapa: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
     url: Mapped[str] = mapped_column(String(500), nullable=False)
     usuario_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
-    fecha: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
+    fecha: Mapped[datetime] = mapped_column(FechaHoraUTC(), server_default=func.now(), nullable=False)
 
     orden: Mapped["Orden"] = relationship(back_populates="imagenes")
     usuario: Mapped[Optional["Usuario"]] = relationship()

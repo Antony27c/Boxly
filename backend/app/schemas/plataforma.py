@@ -87,15 +87,10 @@ class TallerDetalle(TallerResumen):
 
 
 class TallerAltaResponse(BaseModel):
+    """La contraseña temporal del primer administrador va solo por correo."""
+
     taller: TallerResumen
     admin_email: str
-    password_temporal: str
-
-
-class PasswordTemporalResponse(BaseModel):
-    """La contraseña temporal se muestra una sola vez: hay que guardarla."""
-
-    password_temporal: str
 
 
 class SesionesResponse(BaseModel):

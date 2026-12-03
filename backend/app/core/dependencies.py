@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errores import (
+    CAMBIO_PASSWORD_OBLIGATORIO,
     SOPORTE_SIN_ACCESO,
     SOPORTE_SOLO_LECTURA,
     SUSCRIPCION_SOLO_LECTURA,
@@ -18,6 +19,7 @@ from app.core.errores import (
 from app.core.security import decode_access_token
 from app.core.suscripcion import AL_DIA, GRACIA, SUSPENDIDA, estado_suscripcion, ruta_libre
 from app.db.session import SIN_FILTRO_TALLER, SessionLocal, fijar_taller
+from app.db.tipos import a_utc
 from app.models.taller import AccesoSoporte, Taller
 from app.models.usuario import ROLES_PERSONAL, RolUsuario, Usuario
 
@@ -39,13 +41,6 @@ def get_db() -> Generator[Session, None, None]:
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def _a_utc(fecha: datetime) -> datetime:
-    """Naive (SQLite) se asume UTC; aware se convierte a UTC."""
-    if fecha.tzinfo is None:
-        return fecha.replace(tzinfo=timezone.utc)
-    return fecha.astimezone(timezone.utc)
-
-
 def _acceso_vigente(db: Session, taller_id: int) -> bool:
     """¿El taller tiene un AccesoSoporte vigente para el superadmin?
 
@@ -59,7 +54,7 @@ def _acceso_vigente(db: Session, taller_id: int) -> bool:
         AccesoSoporte.revocado_en.is_(None),
     ).execution_options(**{SIN_FILTRO_TALLER: True})
     for acceso in db.scalars(stmt).all():
-        if _a_utc(acceso.desde) <= ahora < _a_utc(acceso.hasta):
+        if a_utc(acceso.desde) <= ahora < a_utc(acceso.hasta):
             return True
     return False
 
@@ -120,6 +115,7 @@ def get_current_user(
     user = db.get(Usuario, uid)
     if user is None or not user.activo or user.token_version != token_version:
         raise credentials_exception
+    _exigir_cambio_de_password(request, user)
     if user.taller_id is not None:
         taller = db.get(Taller, user.taller_id)
         if taller is None or not taller.activo:
@@ -144,6 +140,28 @@ def get_current_user(
 
 _METODOS_LECTURA = {"GET", "HEAD", "OPTIONS"}
 
+# Lo único que puede hacer quien tiene que cambiar la contraseña temporal.
+_RUTAS_CON_PASSWORD_TEMPORAL = {
+    ("GET", "/api/v1/auth/me"),
+    ("POST", "/api/v1/auth/cambiar-password"),
+    ("POST", "/api/v1/auth/logout"),
+}
+
+
+def _exigir_cambio_de_password(request: Request, user: Usuario) -> None:
+    """Con ``debe_cambiar_password`` (entró con una clave temporal) la API solo
+    deja ver el perfil, cambiar la clave y salir: la temporal no sirve para
+    trabajar, aunque alguien más la haya visto."""
+    if not user.debe_cambiar_password:
+        return
+    if (request.method, request.url.path) in _RUTAS_CON_PASSWORD_TEMPORAL:
+        return
+    raise ErrorConCodigo(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Tenés que cambiar la contraseña temporal antes de seguir.",
+        codigo=CAMBIO_PASSWORD_OBLIGATORIO,
+    )
+
 
 # Detalle de cada 403 del bloqueo por suscripción: no cambia (el frontend lo
 # sigue mostrando igual); el código estable viaja aparte en ``codigo`` (Q4).
@@ -158,6 +176,20 @@ _DETALLE_BLOQUEO = {
 def _es_ruta_auth(ruta: str) -> bool:
     """``/api/v1/auth`` exacto o colgando de él (login, me, logout)."""
     return ruta == "/api/v1/auth" or ruta.startswith("/api/v1/auth/")
+
+
+def _es_baja_de_personal(metodo: str, ruta: str) -> bool:
+    """Listar usuarios o dar de baja uno (``DELETE /users/{id}``, soft delete).
+
+    Es la salida de un taller con más personal que el plan que quiere pagar
+    (p. ej. una demo de Pro vencida con 4 personas que pasa a Esencial): sin
+    esto, en solo lectura o suspendido no podía desactivar a nadie y la única
+    salida era pagar el plan grande. Solo baja: crear o reactivar sigue
+    bloqueado."""
+    if ruta == "/api/v1/users":
+        return metodo == "GET"
+    resto = ruta.removeprefix("/api/v1/users/")
+    return metodo == "DELETE" and resto != ruta and resto.isdigit()
 
 
 def _decision_suscripcion(
@@ -189,18 +221,21 @@ def _verificar_suscripcion(request: Request, user: Usuario, taller: Taller) -> N
     y docs/Oferta.md).
 
     solo_lectura: nadie del taller escribe. suspendida: solo el administrador, y
-    solo para pagar. Las rutas de suscripción, login y términos quedan libres.
+    solo para pagar. Las rutas de suscripción, login y términos quedan libres;
+    para el administrador también la baja de personal (``_es_baja_de_personal``).
     """
     # Login, /auth/me y logout andan siempre: si no, el frontend desloguea al
     # personal del taller suspendido en cada recarga.
     if _es_ruta_auth(request.url.path):
         return
+    es_admin = user.rol == RolUsuario.administrador
     codigo = _decision_suscripcion(
         estado_suscripcion(
             taller.suscripcion_vence_en, tipo_acceso=taller.tipo_acceso
         ),
-        libre=ruta_libre(request.url.path),
-        es_admin=user.rol == RolUsuario.administrador,
+        libre=ruta_libre(request.url.path)
+        or (es_admin and _es_baja_de_personal(request.method, request.url.path)),
+        es_admin=es_admin,
         es_lectura=request.method in _METODOS_LECTURA,
     )
     if codigo is None:

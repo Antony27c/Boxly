@@ -1,6 +1,7 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from app.models.cliente import Cliente
 from app.models.orden import Orden
 from app.models.turno import Turno
 from app.models.vehiculo import Vehiculo
@@ -31,6 +32,12 @@ def _stmt_filtrado(
             Vehiculo.patente.ilike(patron)
             | Vehiculo.marca.ilike(patron)
             | Vehiculo.modelo.ilike(patron)
+            # También por el dueño: el ingreso sugiere autos por apellido.
+            | Vehiculo.cliente_id.in_(
+                select(Cliente.id).where(
+                    Cliente.apellido.ilike(patron) | Cliente.nombre.ilike(patron)
+                )
+            )
         )
     if mecanico_id is not None:
         stmt = stmt.where(
@@ -47,8 +54,10 @@ def list_vehiculos(
     q: str | None = None,
     pagina: ParametrosPagina | None = None,
 ) -> list[Vehiculo]:
-    stmt = _stmt_filtrado(cliente_id=cliente_id, mecanico_id=mecanico_id, q=q).order_by(
-        Vehiculo.patente, Vehiculo.id
+    stmt = (
+        _stmt_filtrado(cliente_id=cliente_id, mecanico_id=mecanico_id, q=q)
+        .options(selectinload(Vehiculo.cliente))
+        .order_by(Vehiculo.patente, Vehiculo.id)
     )
     if pagina is not None:
         stmt = aplicar(stmt, pagina)

@@ -1,11 +1,20 @@
 # Boxly en un VPS:  docker compose up -d --build
 # Requiere un archivo .env en esta carpeta (ver .env.prod.example).
 
+# Logs de Docker con rotación: sin esto, json-file crece hasta llenar el disco.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
-    image: postgres:16-alpine
+    # Versión menor fija: se actualiza a mano (ver docs/DEPLOY.md).
+    image: postgres:16.16-alpine
     restart: unless-stopped
     env_file: .env
+    logging: *logging
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,10 +28,16 @@ services:
     build: ./backend
     restart: unless-stopped
     env_file: .env
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
     environment:
+      # La URL de la base se arma con las mismas variables que usa el
+      # contenedor de Postgres: la clave vive en un solo lugar (POSTGRES_PASSWORD,
+      # solo letras y números para no tener que codificarla en la URL).
+      # Un DATABASE_URL explícito en .env sigue teniendo prioridad.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://${POSTGRES_USER:-boxly}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-boxly}}
       # IP real del visitante (auditoría y límites por IP): gunicorn/uvicorn solo
       # aceptan X-Forwarded-For de Caddy, que tiene IP fija en la red interna.
       # gunicorn exige IPs sueltas (no acepta redes CIDR). Ver docs/Despliegue.md.
@@ -44,16 +59,27 @@ services:
       context: ./frontend
       args:
         # Vacío = la API se llama al mismo origen (lo enruta Caddy).
-        # Solo cambiarlo si el frontend se sirviera desde otro dominio.
+        # Solo cambiarlo si el frontend se sirviera desde otro dominio
+        # (y entonces sumar ese origen al connect-src de la CSP en el Caddyfile).
         VITE_API_URL: ${VITE_API_URL:-}
     restart: unless-stopped
+    logging: *logging
     expose:
       - "80"
+    healthcheck:
+      # wget viene en la imagen alpine (busybox).
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   caddy:
-    image: caddy:2-alpine
+    # Versión menor fija: se actualiza a mano (ver docs/DEPLOY.md).
+    image: caddy:2.11-alpine
     restart: unless-stopped
     env_file: .env
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"
@@ -62,8 +88,17 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - api
-      - web
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      # La API de administración de Caddy escucha solo en localhost:2019.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks:
       default:
         # IP fija: es el único proxy en el que confía la API (FORWARDED_ALLOW_IPS).

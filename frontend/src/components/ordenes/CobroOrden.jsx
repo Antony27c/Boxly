@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Field from '@/components/ui/Field'
@@ -10,7 +10,9 @@ import { formatearFechaHora } from '@/lib/fechas'
 import { formatearMontoAR, MENSAJE_MONTO_INVALIDO, parsearMontoAR } from '@/lib/montos'
 import {
   estadoCobro,
+  esCobroYaEmitido,
   MEDIOS_PAGO_LOCAL,
+  mensajeErrorCobro,
   montoDelServidor,
   ordenesService,
   pagosDuplicados,
@@ -114,8 +116,10 @@ function RegistrarPagoLocal({ orden, abierto, onCerrar, onListo }) {
 
 /* Cobro de una orden: solo administración y recepción. El mecánico no ve
    montos ni propone cobros (MC1): si igual llega acá, no se le muestra nada
-   de dinero. */
-export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) {
+   de dinero. `onOcupado(true|false)` avisa mientras emite o aprueba, para que
+   el modal no se cierre a mitad de camino; `onDesactualizado` pide recargar la
+   orden cuando el servidor dice que el cobro ya cambió. */
+export default function CobroOrden({ orden, esMostrador, onListo, onCancelar, onOcupado, onDesactualizado }) {
   const { token } = useAuth()
   const { taller } = useTaller()
   const situacion = estadoCobro(orden)
@@ -131,6 +135,11 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [pagoLocal, setPagoLocal] = useState(false)
+
+  useEffect(() => {
+    onOcupado?.(guardando)
+  }, [guardando, onOcupado])
+  useEffect(() => () => onOcupado?.(false), [onOcupado])
 
   const soloLectura = situacion === 'pagada'
   // Con líneas a cotizar el backend rechaza el cobro (409, S3): se avisa
@@ -174,12 +183,10 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
       ? `Garantía: ${taller.dias_garantia} ${Number(taller.dias_garantia) === 1 ? 'día' : 'días'}`
       : null
 
-  const accion =
-    situacion === 'pendiente'
-      ? 'Aprobar y enviar al cliente'
-      : situacion === 'aprobado'
-        ? 'Guardar nuevo monto'
-        : 'Enviar cobro al cliente'
+  // Un cobro emitido no se reemite con otro monto (el cliente puede tener el
+  // link de pago): primero se anula.
+  const emitido = situacion === 'aprobado'
+  const accion = situacion === 'pendiente' ? 'Aprobar y enviar al cliente' : 'Enviar cobro al cliente'
 
   async function enviar(evento) {
     evento.preventDefault()
@@ -203,8 +210,9 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
         onListo('Cobro enviado. El cliente ya puede pagarlo desde su portal.')
       }
     } catch (problema) {
-      setError(problema.message)
+      setError(mensajeErrorCobro(problema))
       setGuardando(false)
+      if (esCobroYaEmitido(problema)) onDesactualizado?.()
     }
   }
 
@@ -265,7 +273,7 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
 
         {duplicados.map((pago, indice) => (
           <Alert key={pago.id ?? pago.payment_id ?? indice} tipo="warning">
-            {textoPagoDuplicado(pago)}
+            {textoPagoDuplicado(pago, orden)}
           </Alert>
         ))}
 
@@ -288,6 +296,11 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
           </div>
         ) : (
           <>
+            {emitido ? (
+              <p className="text-sm text-muted">
+                Para cambiar el monto, anulá el cobro y emitilo de nuevo: el cliente puede tener el link de pago.
+              </p>
+            ) : (
             <Field
               label="Monto a cobrar"
               inputMode="decimal"
@@ -300,6 +313,7 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
               placeholder="Ej.: 185.000 o 185.000,50"
               ayuda="Al confirmar, el cliente lo ve en su portal y puede pagarlo online."
             />
+            )}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button type="button" variante="fantasma" onClick={onCancelar} disabled={guardando}>
                 Cancelar
@@ -310,9 +324,11 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar }) 
                   Registrar pago en el local
                 </Button>
               )}
-              <Button type="submit" cargando={guardando}>
-                {accion}
-              </Button>
+              {!emitido && (
+                <Button type="submit" cargando={guardando}>
+                  {accion}
+                </Button>
+              )}
             </div>
           </>
         )}

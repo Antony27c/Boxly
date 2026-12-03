@@ -1,24 +1,31 @@
+# Fuente editable de las dependencias. Después de cambiarla, regenerar los locks
+# (ver README, "Dependencias").
 # --- FastAPI / API ---
-fastapi==0.141.1
-fastapi-mail==1.4.0
+fastapi==0.165.0
+fastapi-mail==1.6.8
 httpx==0.28.1
-uvicorn[standard]==0.52.4
-pydantic==2.13.4
-pydantic-settings==2.15.0
-email-validator==2.3.0
-python-multipart==0.0.32
-python-dotenv==1.2.3
+uvicorn[standard]==0.54.0
+# Servidor de producción (Dockerfile): gunicorn con workers de uvicorn.
+gunicorn==23.0.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+email-validator==2.4.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
 
 # --- Base de datos ---
-SQLAlchemy==2.0.43
-psycopg2-binary==2.9.10
+SQLAlchemy==2.0.58
+psycopg2-binary==2.9.13
 
 # --- Migraciones y seed ---
-alembic==1.20.0
+alembic==1.20.1
 Faker==40.39.0
-Pillow==12.3.0
+Pillow==13.0.0
 
 # --- Autenticacion (Sprint 1 - Antonio) ---
 PyJWT==2.15.1
-bcrypt==4.0.1
+# 5.x lanza error con claves de más de 72 bytes: app.core.security ya las recorta.
+bcrypt==5.0.0
+# Opcional en runtime: solo se usa con REDIS_URL (contadores del rate limit compartidos).
+redis==7.4.1
 slowapi==0.1.10

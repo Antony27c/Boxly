@@ -5,6 +5,13 @@ verificada en el código del backend (`backend/app`) y del frontend
 (`frontend/src` del worktree Boxly-chiquito), no en los textos comerciales.
 Es el insumo para corregir la landing (C4) y la ayuda (C5).
 
+> **Actualización 2026-12-03.** La auditoría original es de noviembre. Desde
+> entonces se construyeron el registro de pagos en el local (función 8), los avisos
+> de stock mínimo dentro de la app (7) y el WhatsApp manual (12), y cambiaron las
+> fotos (URL firmada, 4), el correo (11) y el modo soporte (19). Esas funciones, sus
+> secciones y las frases de la landing que dependían de ellas ya están al día; el
+> resto se mantiene como se verificó en su momento.
+
 **Estados:**
 
 - **existe**: implementada de punta a punta, backend + interfaz usable.
@@ -30,15 +37,15 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 | 1 | Clientes y vehículos | existe | `api/v1/clientes`, `api/v1/vehiculos`, portal con cuenta propia | `test_clientes_permisos`, `test_activacion`, `test_portal_permisos`, `test_aislamiento_talleres` |
 | 2 | Turnos | existe | `api/v1/turnos` con grilla fija y anti-solape | `test_turnos*`, `test_horarios_catalogo`, `test_aislamiento_talleres` |
 | 3 | Órdenes de trabajo | existe | `api/v1/ordenes` con estados, detalles, "a cotizar" y mecánico sin precios | `test_ordenes_*`, `test_precios_mecanico`, `test_stock_ordenes`, `test_flujo_completo` |
-| 4 | Fotos de las órdenes | existe | `POST/GET/DELETE /ordenes/{id}/imagenes`, Pillow sin EXIF/GPS | `test_imagenes` |
+| 4 | Fotos de las órdenes | existe | `POST/GET/DELETE /ordenes/{id}/imagenes`, Pillow sin EXIF/GPS, URL firmada con vencimiento | `test_imagenes` |
 | 5 | Historial del vehículo | parcial | `GET /vehiculos/{id}/ordenes`: solo órdenes, no services ni turnos | sin test dedicado (matriz + aislamiento) |
 | 6 | Inventario | existe | `api/v1/repuestos` con stock, ingresos y descuento atómico | `test_stock_ordenes`, `test_constraints`, `test_paginacion` |
-| 7 | Alerta de stock mínimo | parcial | `stock_minimo` + `GET /repuestos/stock-bajo` + panel visual en Hoy; sin avisos automáticos | matriz + aislamiento (sin test del umbral) |
-| 8 | Registro de cobros (efectivo/local) | parcial | cobro interno emitir/aprobar existe; no hay medio de pago ni constancia de pago presencial | `test_precios_mecanico`, `test_notificaciones`, `test_flujo_completo` |
+| 7 | Alerta de stock mínimo | existe | `stock_minimo` + `GET /repuestos/stock-bajo` + avisos dentro de la app (`/repuestos/avisos`, `notificaciones_internas`) en Hoy e Inventario; sin correo ni WhatsApp | `test_alerta_stock` |
+| 8 | Registro de cobros (efectivo/local) | existe | cobro emitir/aprobar/anular + `POST /ordenes/{id}/pago-local` con medio de pago y referencia | `test_pago_local`, `test_precios_mecanico`, `test_notificaciones`, `test_flujo_completo` |
 | 9 | Métricas básicas | existe | `api/v1/metricas/{finanzas,mecanicos,mejor-mecanico}` + dashboard | `test_metricas_sql`, `test_precios_mecanico` |
 | 10 | Portal del cliente | parcial | solo lectura (`mis-vehiculos`, `mis-ordenes`) + pago online del taller 1 | `test_portal_permisos`, `test_flujo_completo`, `test_activacion` |
 | 11 | Avisos por email | existe | `core/email.py` (SMTP), 4 eventos reales con comprobante | `test_email`, `test_notificaciones`, `test_activacion` |
-| 12 | WhatsApp manual | no existe | solo código de plan `whatsapp_manual`; sin `wa.me` ni compositor | solo `test_funciones_plan` (flag) |
+| 12 | WhatsApp manual | existe | botón WhatsApp en orden, turno y cliente (`frontend/src/lib/whatsapp.js`, link `wa.me`); sin backend ni integración | `BotonWhatsApp.test.jsx`, `TarjetaCliente.test.jsx`, `test_funciones_plan` (flag) |
 | 13 | WhatsApp automático | no existe | solo código de plan en Pro/Profesional; sin integración | solo `test_funciones_plan` (flag) |
 | 14 | Facturación electrónica ARCA | no existe | solo flag + CRUD de adicional `arca` para superadmin | `test_funciones_plan`, `test_acceso_adicionales` (adicional) |
 | 15 | Recordatorios de service | no existe | solo flag en Profesional; sin km ni scheduler | solo `test_funciones_plan` (flag) |
@@ -74,8 +81,8 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 - **Backend:** `app/api/v1/turnos/router.py` (CRUD + `PUT /{id}/estado`),
   `app/api/v1/turnos/service.py`: grilla fija `HORAS_TURNO` (8, 10, 12, 14,
-  16), anti-solape por mecánico o por slot del taller, índice único parcial
-  `uq_turnos_mecanico_fecha_hora`, estados con transiciones válidas,
+  16), un auto por horario en cada taller (con o sin mecánico), índice único
+  parcial `uq_turnos_taller_fecha_hora`, estados con transiciones válidas,
   normalización horaria a `America/Argentina/Buenos_Aires`. Solo el
   mostrador agenda (admin/recepción).
 - **Matiz:** `HorarioMecanico` (franjas del mecánico) existe como catálogo
@@ -116,8 +123,12 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
   `DELETE /ordenes/{id}/imagenes/{imagen_id}` (admin o quien la subió).
   Multipart `archivo` + `etapa` opcional (default = estado actual).
   `app/core/imagenes.py` (Pillow): verifica firma real JPG/PNG/WEBP, máx
-  5 MB (413), re-encodea sin EXIF/GPS, lado máx 4000 px. Se guardan en
-  `backend/uploads` y se sirven en `/uploads`. El portal las muestra.
+  5 MB (413), re-encodea sin EXIF/GPS, lado máx 4000 px y tope de 40 Mpx
+  chequeado con el header antes de decodificar. Se guardan en
+  `backend/uploads` y **no son estáticos públicos**: la API devuelve una URL
+  firmada (HMAC) con vencimiento, `/uploads/s/{vence}/{firma}/{ruta}`
+  (`IMAGENES_URL_TTL_SEGUNDOS`), solo a quien puede ver la orden. El portal las
+  muestra; en modo soporte la URL llega en `null`.
 - **Frontend:** pestaña Fotos de `OrdenDetalle.jsx` y subida al cambiar de
   etapa.
 - **Tests:** `test_imagenes.py` (5: EXIF/GPS eliminados, archivo falso 400,
@@ -156,41 +167,46 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 - **Landing vs realidad:** "Inventario de repuestos con su precio y su
   stock" — real.
 
-## 7. Alerta de stock mínimo — parcial
+## 7. Alerta de stock mínimo — existe
 
-- **Existe:** campo `stock_minimo`, flag `stock_bajo` calculado en cada
-  `RepuestoResponse`, `GET /api/v1/repuestos/stock-bajo` (activos con
-  `stock <= stock_minimo`), y panel visual "Stock bajo" en `pages/Hoy.jsx` /
+- **Backend:** campo `stock_minimo`, flag `stock_bajo` calculado en cada
+  `RepuestoResponse` y `GET /api/v1/repuestos/stock-bajo` (activos con
+  `stock <= stock_minimo`). Además, cuando un repuesto **cruza** el mínimo
+  (al usarlo en una orden o al corregir el stock) se crea un aviso en
+  `notificaciones_internas` (un solo aviso por cruce; con mínimo 0 no hay).
+  `GET /repuestos/avisos` los lista y `POST /repuestos/avisos/{id}/leer` los
+  marca; solo administrador y recepción. Borrar el repuesto deja el aviso como
+  historial (`ON DELETE SET NULL`).
+- **Frontend:** "Avisos de stock mínimo" arriba de Hoy (con "Entendido"), el
+  indicador de avisos sin leer en Inventario y el panel "Stock bajo" de
   `components/dashboard/AlertasDash.jsx`.
-- **Falta:** ninguna notificación automática (ni email ni push ni tarea
-  programada — la app no tiene scheduler); la "alerta" es un listado/panel
-  on-demand. Tampoco hay test funcional del umbral `stock <= stock_minimo`.
-- **Tests:** `test_matriz_roles.py` y `test_aislamiento_talleres.py` cubren
-  la ruta y el aislamiento; no hay test del filtrado por mínimo.
-- **Landing vs realidad:** "aviso de stock bajo en la pantalla de hoy" —
-  literalmente cierto como panel visual; si se espera una alerta activa
-  (mail/WhatsApp), no existe.
+- **Falta:** el aviso es solo dentro de la app: ni email ni WhatsApp ni tarea
+  programada (la app no tiene scheduler).
+- **Tests:** `test_alerta_stock.py`; `test_matriz_roles.py` y
+  `test_aislamiento_talleres.py` cubren la ruta y el aislamiento.
+- **Landing vs realidad:** "aviso de stock bajo en la pantalla de hoy" — real.
+  Si "alerta" se lee como mensaje proactivo (mail, WhatsApp), no existe.
 
-## 8. Registro de cobros (efectivo/local) — parcial
+## 8. Registro de cobros (efectivo/local) — existe
 
-- **Existe:** flujo interno de cobro de la orden: `POST
-  /ordenes/{id}/cobro` y `POST /ordenes/{id}/cobro/aprobar`
-  (admin/recepción fija `costo_final`, `cobro_estado="aprobado"`,
-  `cobro_aprobado_por/en`, email al cliente). Requisitos: orden
-  listo/entregado, sin líneas a cotizar, monto > 0, no pagada. También
-  `PATCH /ordenes/{id}` con `costo_final` aprueba el cobro.
-- **Falta:** no hay medio de pago (no existe campo método/efectivo en
-  ningún modelo); un cobro aprobado **no marca `orden.pagada`** (esa
-  propiedad solo mira `pagos` aprobados de Mercado Pago); y los campos
-  `monto_propuesto`/`cobro_propuesto_por_id` del modelo no los escribe
-  nadie (aprobar sin monto propuesto falla con "No hay un cobro propuesto").
-  Es decir: se puede aprobar el cargo, pero **no registrar que el cliente
-  pagó en efectivo o en el local**.
-- **Tests:** `test_precios_mecanico.py`, `test_notificaciones.py`,
-  `test_flujo_completo.py`.
-- **Landing vs realidad:** "emitís el cobro" y "el cliente paga en el
-  taller" (ComoFunciona) — ambiguo: la aprobación del cobro existe, pero no
-  queda registro de un pago presencial ni la orden se marca como pagada.
+- **Backend:** flujo de cobro de la orden: `POST /ordenes/{id}/cobro` (emitir),
+  `/cobro/aprobar` y `/cobro/anular` (admin/recepción fija `costo_final`,
+  `cobro_estado="aprobado"`, `cobro_aprobado_por/en`, email al cliente).
+  Requisitos: orden listo/entregado, sin líneas a cotizar, monto > 0, no
+  pagada. Con el cobro emitido no se puede reemitir ni cambiar las líneas hasta
+  anularlo (409 `cobro_emitido`). El pago presencial se registra con
+  `POST /ordenes/{id}/pago-local` (`medio`: efectivo, tarjeta, transferencia u
+  otro, más `referencia` opcional): crea un `Pago` aprobado y la orden queda
+  `pagada`.
+- **Pago online que no se puede acreditar:** si Mercado Pago cobra una orden
+  ya pagada, con el cobro anulado o con otro monto, el pago queda `duplicado`
+  (a devolver) con `motivo_devolucion`.
+- **Frontend:** pestaña Cobro de `OrdenDetalle.jsx` ("Registrar pago en el
+  local") y la etiqueta "Pago a devolver" en la orden y en Hoy.
+- **Tests:** `test_pago_local.py`, `test_precios_mecanico.py`,
+  `test_notificaciones.py`, `test_flujo_completo.py`.
+- **Landing vs realidad:** "emitís el cobro" y "el cliente paga en el taller"
+  — real: el pago presencial queda registrado y marca la orden como pagada.
 
 ## 9. Métricas básicas — existe
 
@@ -240,6 +256,9 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
   4. Invitación al portal → automática al crear cliente con email
      (background) y manual `POST /clientes/{id}/invitacion` (sincrónico;
      devuelve 502 si el SMTP falla).
+  5. Contraseña temporal → `enviar_password_temporal`: alta de un taller y
+     restablecimiento del superadmin (síncrono; si no sale, 502 y no se cambia
+     nada).
   Cada intento queda como comprobante en la tabla `notificaciones`
   (`resultado`: enviado/fallido/omitido). Sin SMTP configurado no rompe
   nada: registra "omitido".
@@ -250,17 +269,20 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 - **Landing vs realidad:** "le llega un correo cuando su orden cambia de
   etapa y cuando el taller emite el cobro" — exacto.
 
-## 12. WhatsApp manual — no existe
+## 12. WhatsApp manual — existe
 
-- **Solo hay:** el código de plan `whatsapp_manual`
-  (`app/core/funciones.py`, presente en los tres planes) y textos. **Cero**
-  `wa.me`, cero compositor de mensaje, cero botón o endpoint en backend y
-  frontend.
-- **Tests:** solo `test_funciones_plan.py` cubre el flag (`taller_tiene`).
-- **Landing vs realidad:** **promesa rota.** `Preguntas.jsx` lo anuncia como
-  parte de Esencial ("mensajes de WhatsApp armados para que los mandes desde
-  tu teléfono") y `ayuda/preguntas.js` repite "Boxly arma el mensaje y el
-  taller lo manda desde su teléfono". Ninguna de las dos está implementada.
+- **Frontend (sin backend):** `src/lib/whatsapp.js` normaliza el teléfono
+  argentino y arma un link `wa.me` con el texto ya escrito; el taller lo manda
+  desde su propio teléfono, sin integración ni costo. Botón **WhatsApp** en la
+  orden (mensaje según la etapa), en Turnos (confirmación o recordatorio) y en
+  la tarjeta del cliente. Lo ven recepción y administrador (`ROLES_MOSTRADOR`);
+  sin teléfono o sin código de área, el botón queda apagado con el motivo.
+- **Backend:** solo el código de plan `whatsapp_manual`
+  (`app/core/funciones.py`, presente en los tres planes).
+- **Tests:** `BotonWhatsApp.test.jsx`, `TarjetaCliente.test.jsx` y
+  `test_funciones_plan.py` (el flag).
+- **Landing vs realidad:** "mensajes de WhatsApp armados para que los mandes
+  desde tu teléfono" — real.
 
 ## 13. WhatsApp automático — no existe
 
@@ -414,16 +436,10 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 ## Frases de la landing que prometen algo que no existe o no aplica a todos los planes
 
-1. **`Preguntas.jsx` — "¿Qué diferencia hay entre los planes?":** "Esencial
-   trae la gestión diaria: … avisos por email y **mensajes de WhatsApp
-   armados para que los mandes desde tu teléfono**". El WhatsApp manual **no
-   existe** (sin `wa.me`, sin compositor, sin botón). Es la única función
-   presentada como existente que no está implementada. Además figura en la
-   tarjeta del plan Esencial sin chip "Próximamente" (`funcionesPlan.js`
-   excluye `whatsapp_manual` de `PROXIMAMENTE`).
-2. **`ayuda/preguntas.js` — "¿Qué trae cada plan?":** repite "WhatsApp
-   manual (Boxly arma el mensaje y el taller lo manda desde su teléfono)"
-   dentro de la app — mismo problema.
+1. **`Preguntas.jsx` y `ayuda/preguntas.js` — WhatsApp manual:** ya es
+   real (función 12): el botón WhatsApp arma el mensaje y el taller lo manda
+   desde su teléfono.
+2. *(Resuelto: el punto 1 cubre las dos pantallas.)*
 3. **`Planes.jsx` — pie de sección:** "Los avisos automáticos por WhatsApp y
    las facturas ARCA **tienen un cupo mensual según el plan**". El cupo
    mensual no existe: está pendiente de definir (`docs/Oferta.md` §2) y las
@@ -435,17 +451,11 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
    un solo taller.
 5. **`funcionesPlan.js` — `DETALLE_GESTION`:** "Inventario con **alerta** de
    stock mínimo" y `Funciones.jsx`: "aviso de stock bajo en la pantalla de
-   hoy". Existe el panel visual en Hoy, pero no hay alerta activa (mail,
-   WhatsApp ni notificación); si "alerta" se lee como aviso proactivo, la
-   promesa es mayor que la realidad.
-6. **`ComoFunciona.jsx` — paso Cobro:** "El cliente paga en el taller". No
-   hay registro de pago presencial: se puede aprobar el cobro pero no
-   constatar que se cobró en efectivo, y la orden nunca queda "pagada" por
-   esa vía (solo pagos de Mercado Pago aprobados la marcan).
-7. **`Planes.jsx` — "Gestión diaria del taller" → `DETALLE_GESTION`:**
-   "Registro de cobros" se cumple solo como aprobación del cargo; si se
-   interpreta como registrar cobros recibidos en el local (efectivo,
-   transferencia, tarjeta), esa parte no existe (ver función 8).
+   hoy". Hay avisos dentro de la app (Hoy e Inventario), pero no llegan por
+   mail ni WhatsApp; si "alerta" se lee como aviso proactivo fuera de Boxly,
+   la promesa es mayor que la realidad.
+6. *(Resuelto: el pago presencial se registra y la orden queda pagada, función 8.)*
+7. *(Resuelto: "Registro de cobros" incluye el pago recibido en el local, función 8.)*
 
 ### Lo que la landing actual ya dice bien (verificado)
 
@@ -458,4 +468,5 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
   503).
 - Soporte de solo lectura con datos enmascarados y revocable; respaldo CSV;
   aislamiento entre talleres; auditoría — todo real.
-- Emails solo en cambio de etapa y cobro — exacto.
+- Emails de la orden solo en cambio de etapa y cobro — exacto (además salen la
+  invitación al portal y la clave temporal).

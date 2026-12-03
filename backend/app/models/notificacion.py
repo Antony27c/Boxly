@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -32,7 +32,7 @@ class Notificacion(TallerMixin, Base):
     # None = aviso automático por el cambio de estado; con valor = reenvío manual.
     enviado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
     creado_en: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
+        FechaHoraUTC(), server_default=func.now(), nullable=False
     )
 
     orden: Mapped["Orden"] = relationship(back_populates="notificaciones")
@@ -67,13 +67,18 @@ class NotificacionInterna(TallerMixin, Base):
     # Qué evento la generó (hoy solo "stock_bajo"; deja lugar a otros).
     tipo: Mapped[str] = mapped_column(String(30), nullable=False, default=TIPO_STOCK_BAJO)
     repuesto_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("repuestos.id", name="fk_notificaciones_internas_repuesto_repuestos"),
+        # Borrar el repuesto deja el aviso como historial (el mensaje trae
+        # nombre y código); el service también lo desvincula a mano.
+        ForeignKey(
+            "repuestos.id", name="fk_notificaciones_internas_repuesto_repuestos",
+            ondelete="SET NULL",
+        ),
         nullable=True,
         index=True,
     )
     mensaje: Mapped[str] = mapped_column(Text, nullable=False)
     creado_en: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), nullable=False
+        FechaHoraUTC(), server_default=func.now(), nullable=False
     )
     # NULL = sin leer. La marca el administrador o recepción que la vio.
     leida_en: Mapped[Optional[datetime]] = mapped_column(FechaHoraUTC(), nullable=True)

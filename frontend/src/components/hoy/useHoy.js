@@ -17,7 +17,7 @@ export default function useHoy(usuario) {
   const rol = usuario?.rol
   const esAdmin = tieneAcceso(ROLES_ADMIN, rol)
 
-  const cargarOrdenes = useCallback((t) => ordenesService.listar(t), [])
+  const cargarOrdenes = useCallback((t) => ordenesService.listar(t, { alcance: 'vigentes' }), [])
   const cargarTurnos = useCallback((t) => turnosService.listar({ desde: hoy, hasta: hoy }, t), [hoy])
   const cargarClientes = useCallback((t) => clientesService.listar(t), [])
   const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
@@ -85,7 +85,7 @@ function prioridadMiTrabajo(orden) {
 
 /** Mecánico: sus órdenes abiertas, por prioridad y antigüedad. */
 export function useMiTrabajo(usuario) {
-  const cargarOrdenes = useCallback((t) => ordenesService.listar(t), [])
+  const cargarOrdenes = useCallback((t) => ordenesService.listar(t, { alcance: 'vigentes' }), [])
   const { datos: ordenes, cargando, error, recargar } = useRecurso(cargarOrdenes)
 
   const mias = useMemo(

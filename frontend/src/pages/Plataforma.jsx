@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FormularioTaller from '@/components/plataforma/FormularioTaller'
-import PasswordTemporal from '@/components/plataforma/PasswordTemporal'
 import TarjetaTaller from '@/components/plataforma/TarjetaTaller'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
@@ -13,6 +12,7 @@ import Paginacion from '@/components/ui/Paginacion'
 import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
 import { useAuth } from '@/context/AuthContext'
+import useBusquedaDebounced from '@/hooks/useBusquedaDebounced'
 import usePaginacion from '@/hooks/usePaginacion'
 import useRecurso from '@/hooks/useRecurso'
 import { plataformaService } from '@/services/plataforma'
@@ -74,35 +74,27 @@ export default function Plataforma() {
   const { token } = useAuth()
   const [parametros, setParametros] = useSearchParams()
   const [busqueda, setBusqueda] = useState('')
-  const [termino, setTermino] = useState('')
   const [estado, setEstado] = useState('')
   const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal, reiniciar } =
     usePaginacion()
+  const termino = useBusquedaDebounced(busqueda, { espera: ESPERA_BUSQUEDA_MS, alCambiar: reiniciar })
   // El alta está abierta si la abrió la persona o si la URL trae nuevo=1 (el
   // botón "Crear taller" de una solicitud de demo llega con los datos).
   const [altaManual, setAltaManual] = useState(false)
   const altaAbierta = parametros.get('nuevo') === '1' || altaManual
-  const [temporal, setTemporal] = useState(null)
+  const [creado, setCreado] = useState(null)
 
-  useEffect(() => {
-    const temporizador = setTimeout(() => {
-      setTermino(busqueda.trim())
-      reiniciar()
-    }, ESPERA_BUSQUEDA_MS)
-    return () => clearTimeout(temporizador)
-  }, [busqueda, reiniciar])
-
+  // El total viaja con la página y se fija recién cuando useRecurso acepta la
+  // respuesta: una respuesta lenta y vieja ya no pisa el total de la nueva.
   const cargarTalleres = useCallback(
-    (t) =>
-      plataformaService
-        .listarTalleres({ limit: limite, offset, q: termino, estado }, t)
-        .then(({ items, total: cantidad }) => {
-          setTotal(cantidad)
-          return items
-        }),
-    [limite, offset, termino, estado, setTotal],
+    (t) => plataformaService.listarTalleres({ limit: limite, offset, q: termino, estado }, t),
+    [limite, offset, termino, estado],
   )
-  const { datos: talleres, cargando, error, recargar } = useRecurso(cargarTalleres)
+  const { datos: paginaTalleres, cargando, error, recargar } = useRecurso(cargarTalleres)
+  const talleres = paginaTalleres?.items
+  useEffect(() => {
+    if (paginaTalleres?.total != null) setTotal(paginaTalleres.total)
+  }, [paginaTalleres, setTotal])
 
   // Saca de la URL los parámetros del alta desde solicitud (si están).
   function limpiarParametrosAlta() {
@@ -130,11 +122,11 @@ export default function Plataforma() {
     const respuesta = await plataformaService.crearTaller(datos, token)
     setAltaManual(false)
     limpiarParametrosAlta()
-    // La contraseña temporal se muestra una sola vez y no se puede volver a ver.
-    setTemporal({
+    // La contraseña temporal va por correo al administrador: Boxly no la
+    // muestra (docs/Plataforma.md). Al entrar, la tiene que cambiar.
+    setCreado({
       nombre: respuesta?.taller?.nombre ?? datos.nombre,
       email: respuesta?.admin_email ?? datos.admin.email,
-      password: respuesta?.password_temporal ?? '',
     })
     await recargar()
   }
@@ -149,6 +141,18 @@ export default function Plataforma() {
         icono="herramienta"
         acciones={<Button onClick={abrirAlta}>Nuevo taller</Button>}
       />
+
+      {creado && (
+        <div className="mt-6 sm:max-w-2xl">
+          <Alert tipo="ok">
+            <span className="font-semibold">{tituloTallerCreado(creado.nombre)}.</span> Le mandamos a{' '}
+            {creado.email} un correo con la contraseña temporal; la tiene que cambiar al entrar.{' '}
+            <button type="button" className="underline" onClick={() => setCreado(null)}>
+              Cerrar
+            </button>
+          </Alert>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-4 sm:max-w-2xl sm:grid-cols-2">
         <Field
@@ -230,16 +234,6 @@ export default function Plataforma() {
           onCancelar={cerrarAlta}
         />
       </Modal>
-
-      <PasswordTemporal
-        abierto={Boolean(temporal)}
-        titulo={temporal?.nombre ? tituloTallerCreado(temporal.nombre) : 'Taller creado'}
-        descripcion={
-          temporal?.email ? `Contraseña temporal del administrador ${temporal.email}.` : undefined
-        }
-        password={temporal?.password ?? ''}
-        onCerrar={() => setTemporal(null)}
-      />
     </div>
   )
 }

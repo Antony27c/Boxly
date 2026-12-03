@@ -61,25 +61,20 @@ def _estado(api, datos, turno_id, estado):
 # --- Superposición -------------------------------------------------------
 
 
-def test_turno_sin_mecanico_ocupa_el_slot_del_taller(api, datos):
+def test_turno_sin_mecanico_ocupa_el_horario_del_taller(api, datos):
     assert _post(api, datos, "2030-01-07T08:00:00").status_code == 201
-    # Sin mecánico, cualquier turno no cancelado en el slot lo ocupa.
+    # Un auto por horario: el segundo turno se rechaza, con o sin mecánico.
     assert _post(api, datos, "2030-01-07T08:00:00").status_code == 409
-    # Un turno con mecánico sí puede coexistir: solo mira su propia agenda.
-    assert _post(api, datos, "2030-01-07T08:00:00", datos["mec1"]).status_code == 201
-    # Y un turno sin mecánico nuevo sigue bloqueado por los que ya hay.
-    assert _post(api, datos, "2030-01-07T08:00:00").status_code == 409
-
-
-def test_mecanico_solo_choca_con_su_propia_agenda(api, datos):
-    assert _post(api, datos, "2030-01-07T08:00:00", datos["mec1"]).status_code == 201
-    # Otro mecánico puede tener turno en el mismo horario.
-    assert _post(api, datos, "2030-01-07T08:00:00", datos["mec2"]).status_code == 201
-    # El mismo mecánico no.
     assert _post(api, datos, "2030-01-07T08:00:00", datos["mec1"]).status_code == 409
+
+
+def test_turno_con_mecanico_tambien_ocupa_el_horario(api, datos):
+    assert _post(api, datos, "2030-01-07T08:00:00", datos["mec1"]).status_code == 201
+    # La regla es la misma para todos: ni otro mecánico ni un turno sin asignar.
     assert _post(api, datos, "2030-01-07T08:00:00", datos["mec2"]).status_code == 409
-    # Para ese mecánico el resto de la grilla sigue libre.
-    assert _post(api, datos, "2030-01-07T10:00:00", datos["mec1"]).status_code == 201
+    assert _post(api, datos, "2030-01-07T08:00:00").status_code == 409
+    # El resto de la grilla sigue libre.
+    assert _post(api, datos, "2030-01-07T10:00:00", datos["mec2"]).status_code == 201
 
 
 def test_editar_a_slot_ocupado_se_rechaza(api, datos):
@@ -100,36 +95,19 @@ def test_editar_a_slot_ocupado_se_rechaza(api, datos):
     assert t1 != t2
 
 
-def test_reasignar_mecanico_a_slot_ya_ocupado(api, datos):
-    _post(api, datos, "2030-01-07T08:00:00", datos["mec1"])
-    t2 = _post(api, datos, "2030-01-07T08:00:00", datos["mec2"]).json()["id"]
-    t3 = _post(api, datos, "2030-01-07T10:00:00", datos["mec2"]).json()["id"]
+def test_cambiar_o_quitar_el_mecanico_no_cambia_el_cupo(api, datos):
+    t1 = _post(api, datos, "2030-01-07T08:00:00", datos["mec1"]).json()["id"]
+    _post(api, datos, "2030-01-07T10:00:00", datos["mec2"])
 
-    # mec2 pasa a mec1, que ya tiene turno a esa hora -> 409.
+    # El turno sigue ocupando su propio horario: reasignar no choca con nada.
     r = api.put(
-        f"/api/v1/turnos/{t2}", headers=datos["h"],
-        json={"mecanico_id": datos["mec1"]},
-    )
-    assert r.status_code == 409
-
-    # A las 10 mec1 está libre -> 200.
-    r = api.put(
-        f"/api/v1/turnos/{t3}", headers=datos["h"],
-        json={"mecanico_id": datos["mec1"]},
+        f"/api/v1/turnos/{t1}", headers=datos["h"], json={"mecanico_id": datos["mec2"]}
     )
     assert r.status_code == 200
-    assert r.json()["mecanico_id"] == datos["mec1"]
-
-
-def test_quitar_mecanico_a_un_slot_compartido_se_rechaza(api, datos):
-    _post(api, datos, "2030-01-07T08:00:00", datos["mec1"])
-    t2 = _post(api, datos, "2030-01-07T08:00:00", datos["mec2"]).json()["id"]
-
-    # Sin mecánico el turno ocupa el slot del taller, que ya tiene uno.
-    r = api.put(
-        f"/api/v1/turnos/{t2}", headers=datos["h"], json={"mecanico_id": None}
-    )
-    assert r.status_code == 409
+    assert r.json()["mecanico_id"] == datos["mec2"]
+    r = api.put(f"/api/v1/turnos/{t1}", headers=datos["h"], json={"mecanico_id": None})
+    assert r.status_code == 200
+    assert r.json()["mecanico_id"] is None
 
 
 # --- Zona horaria ---------------------------------------------------------

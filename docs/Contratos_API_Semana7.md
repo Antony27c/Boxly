@@ -1,5 +1,14 @@
 # Contratos de API — Semana 7 — Boxly
 
+> **Documento histórico.** Describe los contratos de la semana 7 (noviembre de 2026) y
+> ya no se mantiene: muchas rutas, campos y reglas cambiaron desde entonces (multi-taller,
+> suscripciones, claves temporales, URLs firmadas de fotos, paginación y filtros de
+> órdenes, entre otras). **La fuente de verdad es el OpenAPI** que expone la API en `/docs`
+> (solo con `ENVIRONMENT=dev`), junto con los contratos vigentes de
+> [`Plataforma.md`](Plataforma.md), [`Suscripciones.md`](Suscripciones.md) y
+> [`SuperAdmin.md`](SuperAdmin.md). Los cambios de la última ronda están en el
+> [`CHANGELOG.md`](../CHANGELOG.md).
+
 **Proyecto:** Boxly – Sistema de Gestión de Taller Mecánico Automotriz  
 **Sprint:** Semana 7 · **Tarea:** Definir contratos de API de la semana  
 **Responsable:** Antonio Chocobar (Scrum Master)  
@@ -14,7 +23,7 @@
 Acá quedan fijados los endpoints nuevos de la semana: ruta, método, quién puede usarlos, qué reciben y qué devuelven, con JSON de ejemplo.
 
 - **Backend (Antonio, Gabriel):** implementa exactamente estas rutas y formas de respuesta. Si algo tiene que cambiar, se actualiza este documento y se avisa al equipo.
-- **Frontend (Julieta, Pablo):** carga estos datos en `frontend/src/mocks/db.js` y arma los services contra estos contratos, así el día 5 alcanza con `VITE_USAR_MOCK=false`.
+- **Frontend (Julieta, Pablo):** arma los services contra estos contratos y la API real (el modo mock del frontend ya no existe).
 
 Estado de cada área al momento de escribir esto:
 
@@ -704,7 +713,7 @@ Cada aviso que el backend intenta mandar al cliente queda registrado en la tabla
 
 - [ ] `alembic upgrade head` crea todas las tablas nuevas: `marcas`, `modelos`, `imagenes_orden`, `pagos`, `horarios_mecanico`, y `usuarios.cliente_id` y `turnos.mecanico_id`.
 - [ ] `scripts/seed_demo.py` carga clientes con usuario, pagos, horarios, imágenes y órdenes repartidas en el trimestre.
-- [ ] Frontend con `VITE_USAR_MOCK=false` y sin errores en consola.
+- [ ] Frontend contra la API real y sin errores en consola.
 - [ ] Un cliente no puede leer `/clientes`, `/ordenes` ni `/vehiculos` (403).
 - [ ] Un mecánico no ve órdenes ni vehículos de otro mecánico (404).
 - [ ] Cambio de estado sin comentario devuelve 422 y con comentario guarda solo el comentario.

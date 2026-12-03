@@ -63,7 +63,7 @@ def test_invitar_manda_el_enlace_de_activacion(api, datos, envio):
     r = _invitar(api, datos)
     assert r.status_code == 200
     args = envio.await_args.args
-    assert args[0] == "juan@x.com" and "/activar?token=" in args[2]
+    assert args[0] == "juan@x.com" and "/activar#token=" in args[2]
 
 
 def test_flujo_completo_confirma_datos_y_entra(api, datos, envio):

@@ -334,13 +334,54 @@ describe('Pago online duplicado', () => {
     payment_id: '1319283712',
     creado_en: '2026-11-23T21:30:00',
     fecha_pago: '2026-11-23T21:30:00',
+    motivo_devolucion: 'orden_pagada',
   }
 
   it('muestra el aviso de devolución con monto, fecha y referencia', () => {
     mostrar({ ...base, pagada: true, pagos: [duplicado] })
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago. Referencia del pago: 1319283712.',
+      'Pago a devolver: esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago. Referencia del pago: 1319283712.',
     )
+  })
+
+  it('un link viejo pagado por otro monto queda como pago a devolver con el motivo', () => {
+    mostrar({
+      ...base,
+      pagada: false,
+      costo_final: '200000.00',
+      cobro_estado: 'aprobado',
+      pagos: [{ ...duplicado, motivo_devolucion: 'monto_distinto' }],
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Pago a devolver: esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 por un monto distinto del cobro vigente ($ 200.000). Devolvelo desde tu cuenta de Mercado Pago.',
+    )
+  })
+
+  it('un pago que llegó después de anular el cobro lo dice', () => {
+    mostrar({
+      ...base,
+      pagada: false,
+      costo_final: null,
+      cobro_estado: null,
+      pagos: [{ ...duplicado, motivo_devolucion: 'cobro_anulado' }],
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('después de anular el cobro')
+  })
+
+  it('el motivo es el que manda el servidor, no lo que sugiere el estado de la orden', () => {
+    // La orden está pagada, pero el servidor dice que fue por un monto distinto.
+    mostrar({
+      ...base,
+      pagada: true,
+      costo_final: '200000.00',
+      pagos: [{ ...duplicado, motivo_devolucion: 'monto_distinto' }],
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('por un monto distinto del cobro vigente ($ 200.000)')
+  })
+
+  it('sin motivo del servidor no inventa uno', () => {
+    mostrar({ ...base, pagada: true, pagos: [{ ...duplicado, motivo_devolucion: null }] })
+    expect(screen.getByRole('alert')).toHaveTextContent('que no se pudo acreditar')
   })
 
   it('sin pagos duplicados no muestra el aviso', () => {

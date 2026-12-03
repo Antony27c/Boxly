@@ -7,6 +7,45 @@ const COLUMNAS = [
 ]
 
 describe('exportarCsv', () => {
+  it('neutraliza las celdas que Excel tomaría como fórmula', () => {
+    const csv = exportarCsv('x.csv', [{ clave: 't', titulo: 'T' }], [
+      { t: '=HYPERLINK("http://malo","clic")' },
+      { t: '+1+1' },
+      { t: '-2+3' },
+      { t: '@SUM(A1)' },
+      { t: '\tcmd' },
+      { t: 'Juan' },
+    ])
+    const filas = csv.replace(/^\uFEFF/, '').split('\r\n').slice(1, -1)
+    expect(filas).toEqual([
+      `"'=HYPERLINK(""http://malo"",""clic"")"`,
+      "'+1+1",
+      "'-2+3",
+      "'@SUM(A1)",
+      "'\tcmd",
+      'Juan',
+    ])
+  })
+
+  it('un número negativo no se toca: no es fórmula', () => {
+    const csv = exportarCsv('x.csv', [{ clave: 't', titulo: 'T' }], [
+      { t: -1500.5 },
+      { t: '-1500.50' },
+    ])
+    expect(csv).toContain('\r\n-1500.5\r\n-1500.50\r\n')
+  })
+
+  it('el CSV del dashboard neutraliza un nombre de mecánico con fórmula', () => {
+    const csv = exportarCsv(
+      'dashboard.csv',
+      COLUMNAS_DASHBOARD,
+      filasDashboard({
+        bloques: { mecanicos: { datos: [{ nombre: '=1+1', facturado: '-500.00' }] } },
+      }),
+    )
+    expect(csv).toContain("\r\nEquipo;'=1+1;-500.00;")
+  })
+
   it('genera el CSV con BOM, separador ; y devuelve el texto', () => {
     const csv = exportarCsv('prueba.csv', COLUMNAS, [{ nombre: 'Pastillas', monto: 1234.5 }])
     expect(csv.charCodeAt(0)).toBe(0xfeff)

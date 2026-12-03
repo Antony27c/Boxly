@@ -1,7 +1,7 @@
 // Validación del formulario "Pedí una demo": mismos límites que el contrato de
 // POST /api/v1/publico/contacto (docs/Landing.md).
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+import { EMAIL } from '@/utils/validation'
 
 export const VACIO = { nombre: '', taller: '', email: '', telefono: '', ciudad: '', mensaje: '' }
 export const MAX_MENSAJE = 1000

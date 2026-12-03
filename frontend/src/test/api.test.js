@@ -8,8 +8,12 @@ import {
   alErrorDeAcceso,
   api,
   setSoportePerdidoHandler,
+  setTallerSoporte,
+  setUnauthorizedHandler,
   tieneCodigo,
 } from '@/lib/api'
+import { auditoriaService } from '@/services/auditoria'
+import { sistemaService } from '@/services/sistema'
 
 const fetchMock = vi.fn()
 
@@ -174,5 +178,75 @@ describe('sin regex sobre textos del servidor', () => {
     for (const linea of viejas) {
       expect(SOSPECHOSOS.some((patron) => patron.test(linea))).toBe(true)
     }
+  })
+})
+
+// Las descargas (respaldo ZIP, CSV de auditoría) pasan por la misma salida de
+// red que el resto: token, header de soporte y manejo de 401/403.
+describe('descargas', () => {
+  function archivo(nombre) {
+    return {
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-disposition': `attachment; filename="${nombre}"` }),
+      blob: async () => new Blob(['datos']),
+    }
+  }
+
+  let click
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    click.mockRestore()
+    setTallerSoporte(null)
+    setUnauthorizedHandler(null)
+  })
+
+  it('el respaldo y el CSV de auditoría salen con el header de soporte', async () => {
+    setTallerSoporte(5)
+    fetchMock.mockResolvedValueOnce(archivo('respaldo.zip'))
+    fetchMock.mockResolvedValueOnce(archivo('auditoria.csv'))
+
+    await sistemaService.descargarRespaldo('tok')
+    await auditoriaService.exportar('taller', { entidad: 'orden' }, 'tok')
+
+    const [[urlRespaldo, respaldo], [urlCsv, csv]] = fetchMock.mock.calls
+    expect(urlRespaldo).toMatch(/\/api\/v1\/taller\/respaldo$/)
+    expect(urlCsv).toMatch(/\/api\/v1\/taller\/auditoria\/exportar\?entidad=orden$/)
+    for (const { headers } of [respaldo, csv]) {
+      expect(headers).toMatchObject({ Authorization: 'Bearer tok', 'X-Taller-Soporte': '5' })
+    }
+    expect(click.mock.contexts.map((enlace) => enlace.download)).toEqual([
+      'respaldo.zip',
+      'auditoria.csv',
+    ])
+  })
+
+  it('un 401 en una descarga cierra la sesión como cualquier request', async () => {
+    const onNoAutorizado = vi.fn()
+    setUnauthorizedHandler(onNoAutorizado)
+    fetchMock.mockResolvedValueOnce(respuesta({ detail: 'Token vencido' }, 401))
+
+    const error = await errorDe(sistemaService.descargarRespaldo('tok'))
+
+    expect(error).toMatchObject({ name: 'ApiError', status: 401, message: 'Token vencido' })
+    expect(onNoAutorizado).toHaveBeenCalledOnce()
+    expect(click).not.toHaveBeenCalled()
+  })
+
+  it('un 403 de soporte en una descarga saca del modo soporte', async () => {
+    const perdido = vi.fn()
+    setSoportePerdidoHandler(perdido)
+    fetchMock.mockResolvedValueOnce(
+      respuesta({ detail: 'Sin acceso', codigo: CODIGOS_ERROR.soporteSinAcceso }, 403),
+    )
+
+    await errorDe(auditoriaService.exportar('plataforma', {}, 'tok'))
+
+    expect(perdido).toHaveBeenCalledWith('Sin acceso')
   })
 })

@@ -6,7 +6,6 @@ Nunca se devuelven secretos: las integraciones informan solo si están
 configuradas y el respaldo excluye las columnas sensibles.
 """
 
-import csv
 import enum
 import io
 import zipfile
@@ -18,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.ordenes.service import TRANSICIONES_VALIDAS
 from app.core.config import UPLOADS_DIR, get_settings
+from app.core.csv_seguro import generar_csv
+from app.core.email import _proveedor, _remitente
 from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import SIN_FILTRO_TALLER, engine
@@ -184,9 +185,15 @@ class SistemaService:
 
     def _integraciones(self) -> SistemaIntegracionesResponse:
         settings = get_settings()
+        # Mismo criterio que app/core/email.py para poder enviar: Resend o
+        # Brevo con su clave (Brevo además con remitente) o, si no, SMTP.
+        proveedor = _proveedor()
+        if proveedor == "smtp":
+            email = bool(settings.smtp_user and settings.smtp_password and _remitente())
+        else:
+            email = proveedor == "resend" or bool(_remitente())
         return SistemaIntegracionesResponse(
-            # Mismo criterio que app/core/email.py para poder enviar.
-            email=bool(settings.smtp_user and settings.smtp_password),
+            email=email,
             mercadopago=bool(settings.mp_access_token),
             rate_limit=bool(limiter.enabled),
         )
@@ -238,12 +245,10 @@ class SistemaService:
             # Sin columna propia (detalles e historial): se acotan por la orden,
             # que sí queda filtrada por el taller de la sesión.
             stmt = stmt.where(modelo.orden_id.in_(select(Orden.id)))
-        buffer = io.StringIO()
-        escritor = csv.writer(buffer)
-        escritor.writerow([c.name for c in columnas])
-        for fila in db.scalars(stmt):
-            escritor.writerow([_celda(getattr(fila, c.name)) for c in columnas])
-        return buffer.getvalue()
+        return generar_csv(
+            [c.name for c in columnas],
+            ([_celda(getattr(fila, c.name)) for c in columnas] for fila in db.scalars(stmt)),
+        )
 
     def generar_respaldo(self, db: Session) -> bytes:
         """ZIP en memoria con un CSV por tabla, solo del taller de la sesión."""

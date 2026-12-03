@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.v1.pagos import mercadopago
+from app.api.v1.pagos import mercadopago, motivos
 from app.core.config import get_settings
 from app.core.mercadopago import VENTANA_FIRMA_SEG, firma_valida, url_de_pago
 from app.db.session import SIN_FILTRO_TALLER, fijar_taller
@@ -76,11 +76,28 @@ def _pago_del_usuario(db: Session, usuario: Usuario, pago_id: int) -> Pago:
 
 
 def _pago_bloqueado(db: Session, pago_id: int, *, sin_filtro: bool = False) -> Pago | None:
-    """Pago con lock de fila para actualizarlo (FOR UPDATE; se ignora en SQLite)."""
-    stmt = select(Pago).where(Pago.id == pago_id).with_for_update()
+    """Pago con lock de fila para actualizarlo (FOR UPDATE; se ignora en SQLite).
+
+    Bloquea primero la orden y después el pago: el mismo orden que
+    registrar_pago_local y anular_cobro (orden primero), para que un webhook
+    y un cobro en el local no se crucen en un deadlock. Las dos filas se
+    releen de la base (`populate_existing`): lo que se valide después contra
+    la orden es lo vigente tras el lock, no una foto del identity map.
+    """
+    opciones = {"populate_existing": True}
     if sin_filtro:
-        stmt = stmt.execution_options(**{SIN_FILTRO_TALLER: True})
-    return db.scalar(stmt)
+        opciones[SIN_FILTRO_TALLER] = True
+    orden_id = db.scalar(
+        select(Pago.orden_id).where(Pago.id == pago_id).execution_options(**opciones)
+    )
+    if orden_id is None:
+        return None
+    db.scalar(
+        select(Orden).where(Orden.id == orden_id).with_for_update().execution_options(**opciones)
+    )
+    return db.scalar(
+        select(Pago).where(Pago.id == pago_id).with_for_update().execution_options(**opciones)
+    )
 
 
 def _aplicar_estado(pago: Pago, estado: str, payment_id: str | None) -> None:
@@ -229,8 +246,13 @@ def crear_pago(db: Session, usuario: Usuario, orden_id: int) -> PreferenciaPagoR
     )
 
 
+def _respuesta(db: Session, pago: Pago) -> PagoResponse:
+    motivos.cargar_motivos(db, [pago])
+    return PagoResponse.model_validate(pago)
+
+
 def get_pago(db: Session, usuario: Usuario, pago_id: int) -> PagoResponse:
-    return PagoResponse.model_validate(_pago_del_usuario(db, usuario, pago_id))
+    return _respuesta(db, _pago_del_usuario(db, usuario, pago_id))
 
 
 def _consultar_mp(token: str, payment_id: str) -> dict:
@@ -245,19 +267,19 @@ def _consultar_mp(token: str, payment_id: str) -> dict:
 
 def _marcar_duplicado(
     db: Session, pago: Pago, orden: Orden, mp_id: str, origen: str,
-    *, motivo: str = "la orden ya estaba paga",
+    *, motivo: str = motivos.ORDEN_PAGADA, explicacion: str = "la orden ya estaba paga",
 ) -> None:
     """El cobro online llegó aprobado pero la orden no puede acreditarlo
     (ya estaba paga, o el cobro se anuló después — F4b): no se aprueba —
     queda 'duplicado' para que el taller devuelva la plata a mano, con una
-    fila en su auditoría."""
+    fila en su auditoría que lleva el código del motivo (pagos/motivos.py)."""
     logger.error(
         "Pago %s de la orden %s: Mercado Pago aprobó el cobro %s pero %s; "
         "queda 'duplicado' para devolución manual",
         pago.id,
         orden.id,
         mp_id,
-        motivo,
+        explicacion,
     )
     pago.estado = "duplicado"
     pago.payment_id = mp_id or pago.payment_id
@@ -275,59 +297,64 @@ def _marcar_duplicado(
             entidad="pago",
             entidad_id=pago.id,
             estado_http=200,
-            detalle=(
-                f"Pago online {mp_id} aprobado en Mercado Pago pero {motivo} "
-                f"({orden.codigo}): marcado 'duplicado' para devolución manual"
+            detalle=motivos.detalle_con_motivo(
+                motivo,
+                f"Pago online {mp_id} aprobado en Mercado Pago pero {explicacion} "
+                f"({orden.codigo}): marcado 'duplicado' para devolución manual",
             )[:500],
         )
     )
 
 
+def _motivo_para_no_acreditar(
+    db: Session, pago: Pago, orden: Orden, cobrado: Decimal
+) -> tuple[str, str] | None:
+    """Por qué un cobro aprobado en MP no puede pagar la orden: (código de
+    pagos/motivos.py, explicación para la auditoría); None si puede."""
+    if orden.costo_final is None:
+        # F4b: el cobro se anuló después de generado este pago online (los
+        # pendientes quedan rechazados al anular, pero MP puede haber cobrado
+        # igual). Solo costo_final decide: un pago online se puede crear con
+        # costo_final aunque cobro_estado no diga 'aprobado'.
+        return motivos.COBRO_ANULADO, "el cobro de la orden fue anulado"
+    otro_aprobado = db.scalar(
+        select(Pago.id).where(
+            Pago.orden_id == orden.id, Pago.id != pago.id, Pago.estado == "aprobado"
+        )
+    )
+    if otro_aprobado is not None:
+        return motivos.ORDEN_PAGADA, "la orden ya estaba paga"
+    if cobrado != orden.costo_final:
+        # El cliente pagó un link viejo (el cobro se reemitió por otro monto):
+        # MP cobró igual, así que la plata queda a devolver o revisar.
+        return (
+            motivos.MONTO_DISTINTO,
+            f"cobró ${cobrado} y el cobro vigente de la orden es ${orden.costo_final}",
+        )
+    return None
+
+
 def _actualizar_desde_mp(
     db: Session, pago: Pago, info: dict, payment_id: str, *, origen: str
 ) -> None:
+    """Aplica el estado informado por MP. `pago` viene de `_pago_bloqueado`:
+    la orden ya está bloqueada y fresca, así que las validaciones quedan
+    serializadas con el pago local, anular_cobro y otros webhooks (en
+    Postgres; en SQLite el FOR UPDATE se ignora)."""
     estado = ESTADOS_MP.get(info.get("status"), "pendiente")
     try:
         cobrado = Decimal(str(info.get("transaction_amount")))
     except InvalidOperation:
         cobrado = Decimal("0")
-    costo_final = pago.orden.costo_final if pago.orden else None
-    esperado = costo_final if costo_final is not None else pago.monto
-    if estado == "aprobado" and cobrado != esperado:
-        logger.warning(
-            "Pago %s: Mercado Pago informa un cobro de %s pero el costo final "
-            "de la orden es %s; se rechaza",
-            pago.id,
-            cobrado,
-            esperado,
-        )
-        estado = "rechazado"
     mp_id = str(info.get("id") or payment_id)
     if estado == "aprobado" and pago.estado in ("pendiente", "rechazado"):
-        # Lock de la orden: el chequeo de "ya está paga" queda serializado con
-        # el pago local y con otros webhooks de la misma orden (en Postgres;
-        # en SQLite el FOR UPDATE se ignora).
-        orden = db.scalar(
-            select(Orden).where(Orden.id == pago.orden_id).with_for_update()
-        )
-        if orden is not None:
-            if orden.costo_final is None:
-                # F4b: el cobro se anuló después de generado este pago online
-                # (los pendientes quedan rechazados al anular, pero MP puede
-                # haber cobrado igual). La plata quedó en MP y la orden ya no
-                # tiene monto vigente: 'duplicado' para devolución manual.
-                # Solo costo_final decide: un pago online se puede crear con
-                # costo_final aunque cobro_estado no diga 'aprobado'.
-                _marcar_duplicado(
-                    db, pago, orden, mp_id, origen,
-                    motivo="el cobro de la orden fue anulado",
-                )
-                return
-            if any(
-                p.estado == "aprobado" for p in orden.pagos if p.id != pago.id
-            ):
-                _marcar_duplicado(db, pago, orden, mp_id, origen)
-                return
+        motivo = _motivo_para_no_acreditar(db, pago, pago.orden, cobrado)
+        if motivo is not None:
+            codigo, explicacion = motivo
+            _marcar_duplicado(
+                db, pago, pago.orden, mp_id, origen, motivo=codigo, explicacion=explicacion
+            )
+            return
     _aplicar_estado(pago, estado, mp_id)
 
 
@@ -441,7 +468,7 @@ def confirmar_pago(db: Session, usuario: Usuario, pago_id: int, payment_id: str)
             _actualizar_desde_mp(db, pago, info, payment_id, origen="confirmar")
             db.commit()
             db.refresh(pago)
-    return PagoResponse.model_validate(pago)
+    return _respuesta(db, pago)
 
 
 def simular_pago(db: Session, usuario: Usuario, pago_id: int, estado: str) -> PagoResponse:
@@ -458,4 +485,4 @@ def simular_pago(db: Session, usuario: Usuario, pago_id: int, estado: str) -> Pa
     _aplicar_estado(pago, estado, f"simulado-{pago.id}")
     db.commit()
     db.refresh(pago)
-    return PagoResponse.model_validate(pago)
+    return _respuesta(db, pago)

@@ -112,11 +112,20 @@ def test_turno_cancelado_no_choca_con_el_indice(datos):
         db.commit()
 
 
-def test_turnos_sin_mecanico_pueden_repetir_horario(datos):
-    with SessionLocal() as db:
-        db.add(_turno(datos, mecanico=False))
-        db.add(_turno(datos, mecanico=False))
-        db.commit()
+def test_dos_turnos_en_el_mismo_horario_fallan_con_o_sin_mecanico(datos):
+    """Un auto por horario en el taller (uq_turnos_taller_fecha_hora)."""
+    for mecanico in (False, True):
+        with SessionLocal() as db:
+            db.add(_turno(datos, mecanico=False))
+            db.commit()
+        with SessionLocal() as db:
+            db.add(_turno(datos, mecanico=mecanico))
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+        with SessionLocal() as db:
+            db.query(Turno).delete()
+            db.commit()
 
 
 def test_estado_de_pago_invalido_falla(datos):

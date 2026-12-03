@@ -63,6 +63,13 @@ class Taller(Base):
         String(20), ForeignKey("planes.codigo", name="fk_talleres_plan_codigo_planes"),
         nullable=False, default="esencial", server_default="esencial",
     )
+    # Plan que eligió el taller para el próximo período: rige con el próximo
+    # pago aprobado (suscripcion/service.py). NULL = sin cambio pendiente.
+    plan_proximo_codigo: Mapped[Optional[str]] = mapped_column(
+        String(20),
+        ForeignKey("planes.codigo", name="fk_talleres_plan_proximo_codigo_planes"),
+        nullable=True,
+    )
     # Cómo accedió el taller: pago (suscripción normal), demo (Pro por 14 días,
     # la otorga el superadmin) o piloto (plan y vencimiento a elección, con
     # motivo). El estado según el tipo lo define C2/C6 (docs/Oferta.md).
@@ -137,4 +144,14 @@ event.listen(
         "INSERT INTO talleres (id, nombre, estado) "
         f"VALUES ({TALLER_PRINCIPAL_ID}, 'Taller principal', 'activo')"
     ),
+)
+# El id explícito no avanza la secuencia de Postgres: sin esto el primer
+# taller nuevo pediría nextval = 1 y chocaría con la PK.
+event.listen(
+    Taller.__table__,
+    "after_create",
+    DDL(
+        "SELECT setval(pg_get_serial_sequence('talleres', 'id'), "
+        "(SELECT MAX(id) FROM talleres))"
+    ).execute_if(dialect="postgresql"),
 )

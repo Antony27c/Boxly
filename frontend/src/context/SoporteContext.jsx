@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom'
 import { setSoportePerdidoHandler, setTallerSoporte } from '@/lib/api'
 import { fechaServidor } from '@/lib/fechas'
+import { alCerrarSesion } from '@/lib/sesion'
 import { useToast } from '@/context/ToastContext'
 
 /* Modo soporte del superadmin (P6, contrato en docs/Plataforma.md): con un
@@ -82,10 +83,19 @@ function guardar(datos) {
   }
 }
 
+// Estado restaurado tras una recarga: el header de soporte se fija acá, en el
+// primer render y antes de que cualquier pantalla haga su primer request (los
+// efectos de los hijos corren antes que los de este provider).
+function restaurar() {
+  const guardado = leerGuardado()
+  setTallerSoporte(guardado?.taller.id)
+  return guardado
+}
+
 export function SoporteProvider({ children }) {
   // Lazy init: si la pestaña se recargó con el modo activo, queda activo
   // desde el primer render (así ProtectedRoute no rebota al superadmin).
-  const [estado, setEstado] = useState(leerGuardado)
+  const [estado, setEstado] = useState(restaurar)
   const navigate = useNavigate()
   const { avisar } = useToast()
   const estadoRef = useRef(estado)
@@ -113,6 +123,18 @@ export function SoporteProvider({ children }) {
     const id = actual?.taller?.id
     navigate(id != null ? `/plataforma/talleres/${id}` : '/plataforma', { replace: true })
   }, [navigate])
+
+  // El logout sale del modo sin navegar (la sesión ya va al login): así el
+  // próximo usuario de la pestaña no hereda la franja, el guardado ni el header.
+  useEffect(
+    () =>
+      alCerrarSesion(() => {
+        setEstado(null)
+        guardar(null)
+        setTallerSoporte(null)
+      }),
+    [],
+  )
 
   // Vencimiento: al llegar `hasta` se sale solo, con aviso, al detalle del taller.
   useEffect(() => {

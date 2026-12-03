@@ -4,13 +4,20 @@ backend/**/__pycache__/
 backend/**/*.pyc
 backend/.env
 backend/.pytest_cache/
-backend/*.db
 backend/uploads/
 backend/static/
 
 # Frontend (Node)
 frontend/node_modules/
 frontend/dist/
+
+# Bases SQLite y cualquier copia o respaldo (tienen datos reales), en cualquier carpeta
+*.db
+*.db.*
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*
 
 # Secretos y salidas locales (en cualquier carpeta)
 .env

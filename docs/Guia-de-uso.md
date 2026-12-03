@@ -41,9 +41,12 @@ aparece, probablemente no es tu rol: hablalo con el administrador.
 ### Personal del taller (administrador, recepción, mecánico)
 
 1. Entrás a Boxly con tu **correo** y tu **contraseña**.
-2. Si es tu primera vez, tu administrador te da una **contraseña temporal**. Podés
-   cambiarla cuando quieras desde **Usuarios → Editar → Nueva contraseña** sobre
-   tu propio usuario.
+2. Si es tu primera vez, te dan una **contraseña temporal**: tu administrador (la
+   "Nueva contraseña" que pone en Usuarios) o, si sos el administrador de un taller
+   nuevo, Boxly por **correo**. Al entrar con ella, Boxly te muestra "Elegí tu
+   contraseña" y **no te deja seguir** hasta que elijas una propia (mínimo 8
+   caracteres, con letras y números). Después podés cambiarla cuando quieras en
+   **Configuración → Contraseña**: al guardarla se cierran tus otras sesiones.
 3. Si sos **administrador** y es la primera vez que entrás, Boxly te lleva
    primero a leer y aceptar los **Términos y privacidad**. Es una sola vez por
    versión: aceptás con un botón y ya podés usar todo.
@@ -56,8 +59,10 @@ aparece, probablemente no es tu rol: hablalo con el administrador.
 3. Después entrás con tu correo y esa contraseña.
 
 > Si perdiste la contraseña no hay recuperación automática: pedile al
-> administrador que la restablezca. Si sos cliente y el enlace no llega o venció,
-> hablale al taller.
+> administrador que la restablezca (te queda una temporal y volvés a elegir la
+> tuya). Si sos el administrador, escribile a Boxly: te la restablece y la
+> temporal te llega solo por correo. Si sos cliente y el enlace no llega o venció,
+> hablale al taller: el enlace es de un solo uso y vence a las 72 horas.
 
 ## 3. Recepción: el día a día del mostrador
 
@@ -110,6 +115,14 @@ cotizar, el cobro no se puede emitir.
    puede pagarlo desde su portal con Mercado Pago.
 3. Con el pago registrado o acreditado, la orden queda **Pagada** y el auto se
    entrega: "Cambiar etapa → Entregado".
+
+Con el cobro emitido no se puede emitir otro ni cambiar las líneas de la orden: si
+hay que corregir algo, primero **anulá el cobro** y emitilo de nuevo.
+
+Si Mercado Pago le cobró al cliente una orden que ya no puede acreditar el pago
+(porque ya estaba pagada, porque anulaste el cobro o porque el monto cambió), la
+orden muestra **"Pago a devolver"** con el motivo. Es plata del cliente: tenés que
+devolvérsela desde tu cuenta de Mercado Pago.
 
 ### Registrar un pago en el local
 
@@ -187,8 +200,9 @@ pantallas:
 ### Usuarios y el límite del plan
 
 - **Usuarios**: alta, edición, desactivación y restablecimiento de contraseña de
-  todo el personal del taller. El último administrador activo está protegido:
-  no se puede quedar el taller sin administrador.
+  todo el personal del taller. La contraseña que le ponés a otra persona es
+  temporal: al entrar tiene que elegir una propia. El último administrador activo
+  está protegido: no se puede quedar el taller sin administrador.
 - Tu plan tiene un **límite de personal** (usuarios del taller, sin contar
   clientes). Al llegar al límite, el alta se bloquea con el aviso del plan —
   desde ahí te conviene ver la suscripción.
@@ -218,6 +232,8 @@ tu taller para que te ayuden:
   DNI se ve `****5678`).
 - Todo lo que mira queda **registrado**: en la misma sección ves el historial de
   accesos y la **actividad de soporte** (qué pantallas y datos consultó).
+- Boxly no puede **descargar** nada con datos de tu taller (ni el respaldo ni la
+  auditoría en CSV) y no ve las **fotos** de las órdenes.
 - Podés **revocar** el acceso cuando quieras, y si vence solo, se corta solo.
 
 > Regla de fondo: Boxly no ve los datos de tus clientes. Solo entra si vos se lo
@@ -231,7 +247,9 @@ En **Suscripción** (`/suscripcion`) ves y manejás tu plan:
   vencimiento y el próximo monto.
 - **Planes**: comparación de Esencial, Pro y Profesional (precio por mes,
   funciones y límite de personal). "Pasar a este plan" pide confirmación: el
-  precio nuevo rige desde el próximo período. Si tu personal activo supera el
+  plan queda como **próximo plan** y rige, con su precio, desde tu próximo pago
+  aprobado (mientras tanto seguís con el actual; elegir de nuevo el plan actual
+  cancela el cambio). Si tu personal activo supera el
   límite del plan elegido, Boxly te avisa y no deja hacer el cambio.
 - **Cobro automático**: el abono se paga con el débito automático de Mercado
   Pago. Con un botón lo activás y también podés cancelarlo cuando quieras. Si
@@ -273,6 +291,10 @@ Cuando termina la demo no hay días de gracia:
 3. Durante los **3 días** siguientes al vencimiento el taller queda en **solo
    lectura**. Pasados esos 3 días sin pago queda **suspendido**: nadie ve nada
    y el administrador solo entra a Suscripción para pagar.
+4. Si el plan que querés (por ejemplo Esencial) admite menos personal que el que
+   tenías en la demo, el administrador puede **dar de baja usuarios** desde
+   Usuarios aunque el taller esté en solo lectura o suspendido; crear o
+   reactivar sigue bloqueado hasta pagar.
 
 Si pagás un plan en cualquier momento, el taller vuelve a funcionar al instante.
 
@@ -290,8 +312,8 @@ Cuando Mercado Pago aprueba el pago, el estado se actualiza solo. Si una pantall
 
 ## 6. Cliente: el portal
 
-- Entrás con tu correo y contraseña (te llegaron por correo cuando el taller te
-  cargó).
+- Entrás con tu correo y la contraseña que elegiste al activar tu cuenta con el
+  enlace que te mandó el taller. Podés cambiarla en **Configuración → Contraseña**.
 - **Mis órdenes**: cada tarjeta muestra la etapa actual, la entrega estimada y
   el total. "Ver seguimiento" te muestra el recorrido completo del trabajo:
   cada etapa, con la descripción y las fotos que subió el taller.
@@ -352,8 +374,8 @@ plan y lo pagás desde Suscripción.
 
 **¿Cómo subo o bajo de plan?**
 En **Suscripción** comparás los planes y tocás "Pasar a este plan" en el que
-quieras. Te pide confirmación porque el precio nuevo rige desde el próximo
-período. Si tu personal activo supera el límite del plan elegido, Boxly te avisa
+quieras. Te pide confirmación porque el plan nuevo no rige al instante: queda
+como próximo plan y empieza con tu próximo pago aprobado. Si tu personal activo supera el límite del plan elegido, Boxly te avisa
 cuántos son y no deja hacer el cambio.
 
 **¿Cómo pago la suscripción?**

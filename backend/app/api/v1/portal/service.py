@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.ordenes.service import orden_service
+from app.api.v1.pagos.motivos import cargar_motivos
 from app.api.v1.pagos.service import puede_pagar
 from app.api.v1.portal import repository
 from app.api.v1.vehiculos import repository as vehiculos_repository
@@ -123,6 +124,7 @@ def get_mi_orden(db: Session, usuario: Usuario, orden_id: int) -> MiOrdenDetalle
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Orden no encontrada",
         )
+    cargar_motivos(db, orden.pagos[-1:])
     detalles = orden_service.listar_detalles(db, orden.id)
     lineas_a_cotizar = sum(1 for d in detalles if d.a_cotizar)
     return MiOrdenDetalle(

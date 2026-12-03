@@ -14,7 +14,7 @@ from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.api.v1.suscripcion import service as suscripcion
 from app.api.v1.suscripcion_mp import cliente_mp
@@ -22,6 +22,7 @@ from app.core import mercadopago
 from app.core.config import get_settings
 from app.core.mercadopago import ID_SEGURO, VENTANA_FIRMA_SEG, firma_valida
 from app.db.session import SIN_FILTRO_TALLER, fijar_taller
+from app.models.auditoria import Auditoria
 from app.models.suscripcion import (
     EstadoPagoSuscripcion,
     MedioPagoSuscripcion,
@@ -136,11 +137,12 @@ def _token_boxly() -> str:
 
 
 def activar_cobro(db: Session, usuario: Usuario) -> CobroAutomaticoResponse:
-    """Crea la preapproval mensual del plan del taller y devuelve su init_point."""
+    """Crea la preapproval mensual del plan a cobrar (el elegido para el
+    próximo período o el actual) y devuelve su init_point."""
     token = _token_boxly()
     settings = get_settings()
     taller = _taller_del_usuario(db, usuario)
-    plan = suscripcion.plan_del_taller(db, taller)
+    plan = suscripcion.plan_a_cobrar(db, taller)
     if taller.cobro_automatico:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "El taller ya tiene el cobro automático activo"
@@ -497,8 +499,13 @@ def _procesar_cobro(db: Session, token: str, data_id: str) -> None:
         if estado_mp == "processed":
             estado_mp = "approved"
     estado = _ESTADOS_MP.get(estado_mp, EstadoPagoSuscripcion.pendiente)
-    plan = suscripcion.plan_del_taller(db, taller)
+    plan = suscripcion.plan_a_cobrar(db, taller)
     monto = _monto_cobro(info, pago_mp, plan)
+    a_revisar = estado == EstadoPagoSuscripcion.aprobado and monto != plan.precio_mensual
+    if a_revisar:
+        # No extiende: un cobro por otro monto (preapproval desactualizada,
+        # plan cambiado en el medio) no paga el plan del próximo período.
+        estado = EstadoPagoSuscripcion.pendiente
     pago = _registrar_cobro(
         db,
         taller,
@@ -508,7 +515,49 @@ def _procesar_cobro(db: Session, token: str, data_id: str) -> None:
         referencia=f"authorized_payment:{data_id}",
     )
     if pago is not None:
+        if a_revisar:
+            _marcar_para_revision(db, taller, pago, plan)
         db.commit()
+
+
+def _marcar_para_revision(
+    db: Session, taller: Taller, pago: PagoSuscripcion, plan: Plan
+) -> None:
+    """Cobro aprobado en MP con un monto distinto del precio del plan a cobrar:
+    queda pendiente (no extiende el vencimiento ni aplica el plan) con una fila
+    de auditoría para que la plataforma lo revise y lo regularice a mano. Una
+    sola fila por pago aunque MP repita el aviso."""
+    db.flush()
+    ya_marcado = db.scalar(
+        select(Auditoria.id).where(
+            Auditoria.taller_id == taller.id,
+            Auditoria.entidad == "pago_suscripcion",
+            Auditoria.entidad_id == pago.id,
+        )
+    )
+    if ya_marcado is not None:
+        return
+    logger.error(
+        "Cobro de suscripción %s del taller %s: Mercado Pago cobró %s y el plan %s "
+        "cuesta %s; queda pendiente para revisión",
+        pago.mp_payment_id, taller.id, pago.monto, plan.codigo, plan.precio_mensual,
+    )
+    db.add(
+        Auditoria(
+            taller_id=taller.id,
+            soporte=False,
+            metodo="POST",
+            ruta="/api/v1/suscripcion/webhook",
+            entidad="pago_suscripcion",
+            entidad_id=pago.id,
+            estado_http=status.HTTP_200_OK,
+            detalle=(
+                f"Cobro {pago.mp_payment_id} aprobado en Mercado Pago por ${pago.monto} "
+                f"pero el plan {plan.nombre} cuesta ${plan.precio_mensual}: queda "
+                "pendiente para revisión, sin extender el vencimiento"
+            )[:500],
+        )
+    )
 
 
 def procesar_notificacion(db: Session, tipo: str | None, data_id: str | None) -> None:
@@ -545,7 +594,7 @@ def simular_cobro(db: Session, usuario: Usuario, estado: str | None) -> SimularC
             status.HTTP_400_BAD_REQUEST, "Estado inválido: usá aprobado o rechazado"
         )
     taller = _taller_del_usuario(db, usuario)
-    plan = suscripcion.plan_del_taller(db, taller)
+    plan = suscripcion.plan_a_cobrar(db, taller)
     pago = _registrar_cobro(
         db,
         taller,
@@ -600,7 +649,11 @@ def actualizar_monto_preapproval(taller: Taller, plan: Plan) -> bool:
 
 @suscripcion.al_cambiar_plan
 def _sincronizar_monto(taller: Taller, plan: Plan) -> None:
-    """Con cobro automático, la preapproval cobra el precio del plan: tras un
-    cambio de plan se actualiza el monto (docs/Suscripciones.md, S2)."""
+    """Con cobro automático, la preapproval cobra el precio del plan a cobrar
+    (el elegido para el próximo período o el actual): tras un cambio de plan
+    se actualiza el monto (docs/Suscripciones.md, S2)."""
     if taller.cobro_automatico:
-        actualizar_monto_preapproval(taller, plan)
+        db = object_session(taller)
+        actualizar_monto_preapproval(
+            taller, suscripcion.plan_a_cobrar(db, taller) if db is not None else plan
+        )

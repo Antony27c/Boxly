@@ -11,9 +11,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-# gunicorn no está en requirements.txt: se instala acá sin tocar ese archivo.
-RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
+# Se instala desde el lock (todas las versiones, incluidas las transitivas, con
+# hash): la imagen es reproducible y pip rechaza un paquete alterado.
+# requirements.txt es la fuente editable; el lock se regenera desde ahí (README).
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 RUN groupadd --system boxly && useradd --system --gid boxly --home-dir /app boxly
 

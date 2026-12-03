@@ -1,8 +1,9 @@
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from app.core.fechas import inicio_del_dia_utc
 from app.models.auditoria import Auditoria
 from app.schemas.auditoria import FiltrosAuditoria
 from app.schemas.paginacion import ParametrosPagina, aplicar
@@ -20,12 +21,13 @@ def _stmt_filtrado(filtros: FiltrosAuditoria) -> Select:
         stmt = stmt.where(Auditoria.metodo == filtros.metodo.upper())
     if filtros.entidad:
         stmt = stmt.where(Auditoria.entidad == filtros.entidad)
+    # "desde" y "hasta" son días argentinos (creado_en está en UTC); "hasta"
+    # es inclusiva: se compara contra el inicio del día siguiente.
     if filtros.desde is not None:
-        stmt = stmt.where(Auditoria.creado_en >= datetime.combine(filtros.desde, time.min))
+        stmt = stmt.where(Auditoria.creado_en >= inicio_del_dia_utc(filtros.desde))
     if filtros.hasta is not None:
-        # "hasta" es inclusiva: se compara contra el día siguiente a medianoche.
         stmt = stmt.where(
-            Auditoria.creado_en < datetime.combine(filtros.hasta + timedelta(days=1), time.min)
+            Auditoria.creado_en < inicio_del_dia_utc(filtros.hasta + timedelta(days=1))
         )
     if filtros.solo_errores:
         stmt = stmt.where(Auditoria.estado_http >= 400)

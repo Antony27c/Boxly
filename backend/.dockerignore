@@ -5,10 +5,17 @@
 venv/
 **/__pycache__/
 *.pyc
-*.db
 .pytest_cache/
 
 # Datos y pruebas: no van dentro de la imagen
 # (uploads/ se monta como volumen en docker compose)
 uploads/
 tests/
+
+# Bases SQLite y cualquier copia o respaldo (tienen datos reales): nunca en la imagen
+**/*.db
+**/*.db.*
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite*

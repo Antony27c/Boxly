@@ -96,7 +96,6 @@ describe('Plataforma', () => {
     plataforma.crearTaller.mockResolvedValue({
       taller: { ...TALLER_2, id: 3, nombre: 'Taller Sur', estado: 'activo' },
       admin_email: 'admin@sur.com',
-      password_temporal: 'Xk4p9qLm2vRt',
     })
     suscripciones.listarPlanes.mockResolvedValue(PLANES)
   })
@@ -158,12 +157,27 @@ describe('Plataforma', () => {
     )
   })
 
-  it('el alta muestra la contraseña temporal una vez y se puede copiar', async () => {
-    const writeText = vi.fn().mockResolvedValue()
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
+  it('pasar de página enseguida de abrir no se deshace a los 300 ms (el debounce no reinicia al montar)', async () => {
+    plataforma.listarTalleres.mockResolvedValue({
+      items: Array.from({ length: 20 }, (_, i) => ({ ...TALLER_1, id: i + 1, nombre: `Taller ${i + 1}` })),
+      total: 45,
     })
+    montar()
+    fireEvent.click(await screen.findByRole('button', { name: /siguiente/i }))
+    await waitFor(() =>
+      expect(plataforma.listarTalleres).toHaveBeenLastCalledWith(
+        expect.objectContaining({ offset: 20 }),
+        'tok',
+      ),
+    )
+    await new Promise((resolver) => setTimeout(resolver, 600))
+    expect(plataforma.listarTalleres).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: 20 }),
+      'tok',
+    )
+  })
+
+  it('el alta avisa que la temporal se mandó por correo y no la muestra', async () => {
     montar()
     await screen.findByText('Taller El Rayo')
 
@@ -190,15 +204,10 @@ describe('Plataforma', () => {
       ),
     )
 
-    // La temporal queda en pantalla con el aviso de que no se vuelve a ver.
-    expect(await screen.findByText('Xk4p9qLm2vRt')).toBeInTheDocument()
-    expect(
-      screen.getByText(/es la única vez que se muestra/i),
-    ).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Copiar' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Xk4p9qLm2vRt'))
-    expect(await screen.findByRole('button', { name: 'Copiado' })).toBeInTheDocument()
+    // La temporal va por correo al administrador: en pantalla solo el aviso.
+    expect(await screen.findByText('Taller Sur creado.')).toBeInTheDocument()
+    expect(screen.getByText(/Le mandamos a admin@sur.com un correo con la contraseña temporal/)).toBeInTheDocument()
+    expect(screen.queryByText(/única vez que se muestra/i)).not.toBeInTheDocument()
   })
 
   it('si el servidor falla muestra la alerta y Reintentar vuelve a pedir', async () => {
@@ -369,7 +378,6 @@ describe('Alta de taller desde una solicitud de demo', () => {
     plataforma.crearTaller.mockResolvedValue({
       taller: { ...TALLER_2, id: 3, nombre: 'Taller Punta a Punta', estado: 'activo' },
       admin_email: 'admin@puntapunta.com',
-      password_temporal: 'Xk4p9qLm2vRt',
     })
     suscripciones.listarPlanes.mockResolvedValue(PLANES)
   })
@@ -427,9 +435,7 @@ describe('Alta de taller desde una solicitud de demo', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Crear taller' }))
 
-    expect(
-      await screen.findByRole('heading', { name: 'Taller Punta a Punta creado' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Taller Punta a Punta creado.')).toBeInTheDocument()
     expect(screen.queryByText(/Taller Taller/)).not.toBeInTheDocument()
   })
 })

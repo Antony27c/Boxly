@@ -452,6 +452,7 @@ export const PREGUNTAS = [
     respuesta: [
       'En Usuarios, "Nuevo usuario": nombre, apellido, correo, rol (Administrador, Recepcionista o Mecánico) y contraseña. El usuario entra con su correo y esa contraseña.',
       'Desde la tarjeta de cada usuario podés "Editar" (cambiar datos, rol o poner "Nueva contraseña" —vacía la dejás como está), "Desactivar"/"Activar" y "Eliminar".',
+      'La "Nueva contraseña" que le ponés a otra persona es temporal: al entrar, Boxly le pide que elija una propia antes de seguir. Tu propia contraseña la cambiás en Configuración.',
     ],
     enlace: { a: '/usuarios', texto: 'Usuarios' },
   },
@@ -589,11 +590,21 @@ export const PREGUNTAS = [
     ],
   },
   {
+    id: 'cambiar-contrasena',
+    categoria: 'cuenta',
+    pregunta: '¿Cómo cambio mi contraseña?',
+    respuesta: [
+      'En Configuración, sección "Contraseña": escribí la actual y la nueva dos veces (mínimo 8 caracteres, combinando letras y números). Sirve para el personal y para los clientes del portal.',
+      'Al guardarla, Boxly cierra tus otras sesiones abiertas (otros dispositivos o pestañas); en la que estás seguís adentro.',
+    ],
+  },
+  {
     id: 'contrasena',
     categoria: 'cuenta',
     pregunta: '¿Olvidé mi contraseña, qué hago?',
     respuesta: [
       'No hay recuperación automática: pedile al administrador del taller que la restablezca. Él puede editar tu usuario en Usuarios y poner una "Nueva contraseña", o desactivar y reactivar tu acceso.',
+      'Esa contraseña es temporal: la primera vez que entrás con ella, Boxly te muestra la pantalla "Elegí tu contraseña" y no te deja seguir hasta que elijas una propia. Lo mismo pasa si te la restableció Boxly por correo o si es la cuenta recién creada de un taller nuevo.',
       'Si sos cliente y nunca activaste tu cuenta, revisá el correo que te mandó el taller con el enlace de activación (también podés pedir que te lo reenvíen).',
     ],
   },

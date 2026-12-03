@@ -45,7 +45,13 @@ def list_clientes(
     clientes, total = repository.list_clientes(
         db, q=q, mecanico_id=mecanico_id, limit=limit, offset=offset
     )
-    return [_to_response(c) for c in clientes], total
+    cantidades = repository.contar_vehiculos(
+        db, [c.id for c in clientes], mecanico_id=mecanico_id
+    )
+    respuestas = [_to_response(c) for c in clientes]
+    for respuesta in respuestas:
+        respuesta.cantidad_vehiculos = cantidades.get(respuesta.id, 0)
+    return respuestas, total
 
 
 def get_cliente(
@@ -127,8 +133,9 @@ def _enviar_invitacion(db: Session, cliente_id: int):
             detail="Ese correo ya pertenece a otro usuario del sistema.",
         )
     enlace = (
+        # En el fragmento (#): el navegador no lo manda al servidor y no queda en los logs.
         f"{get_settings().frontend_url.rstrip('/')}/activar"
-        f"?token={create_invitation_token(cliente.id, cliente.email)}"
+        f"#token={create_invitation_token(cliente.id, cliente.email)}"
     )
     return anyio.from_thread.run(
         enviar_invitacion_portal, cliente.email, f"{cliente.nombre} {cliente.apellido}", enlace

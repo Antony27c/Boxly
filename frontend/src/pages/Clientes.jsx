@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AltaClienteGuiada from '@/components/clientes/AltaClienteGuiada'
 import TarjetaCliente from '@/components/clientes/TarjetaCliente'
@@ -15,10 +15,10 @@ import Vacio from '@/components/ui/Vacio'
 import FormularioCliente from '@/components/clientes/FormularioCliente'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
+import useBusquedaDebounced from '@/hooks/useBusquedaDebounced'
 import usePaginacion from '@/hooks/usePaginacion'
 import useRecurso from '@/hooks/useRecurso'
 import { clientesService } from '@/services/clientes'
-import { vehiculosService } from '@/services/vehiculos'
 
 export default function Clientes() {
   const { token } = useAuth()
@@ -35,32 +35,25 @@ export default function Clientes() {
   const [errorInvitacion, setErrorInvitacion] = useState('')
   const [invitando, setInvitando] = useState(null)
 
-  // Con búsqueda se trabaja con la lista completa (el filtro es del lado del
-  // cliente); si no, se pagina en el servidor.
-  const modoCompleto = busqueda.trim() !== ''
-  const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal } =
+  // La búsqueda la hace el servidor (?q=, paginada): con muchos clientes ya
+  // no se baja la lista completa para filtrarla acá. Se espera a que se deje
+  // de tipear y se vuelve a la primera página.
+  const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal, reiniciar } =
     usePaginacion()
+  const termino = useBusquedaDebounced(busqueda, { alCambiar: reiniciar })
 
+  // El total viaja con la página y se fija recién cuando useRecurso acepta la
+  // respuesta: una respuesta lenta y vieja ya no pisa el total de la nueva.
   const cargarClientes = useCallback(
-    (t) => {
-      if (modoCompleto) return clientesService.listar(t)
-      return clientesService
-        .listarPaginado({ limit: limite, offset }, t)
-        .then(({ items, total: cantidad }) => {
-          setTotal(cantidad)
-          return items
-        })
-    },
-    [modoCompleto, limite, offset, setTotal],
+    (t) => clientesService.listarPaginado({ limit: limite, offset, q: termino }, t),
+    [limite, offset, termino],
   )
-  const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
 
-  const { datos: clientes, cargando, error, recargar } = useRecurso(cargarClientes)
-  const {
-    datos: vehiculos,
-    error: errorVehiculos,
-    recargar: recargarVehiculos,
-  } = useRecurso(cargarVehiculos)
+  const { datos: paginaClientes, cargando, error, recargar } = useRecurso(cargarClientes)
+  const filtrados = paginaClientes?.items ?? []
+  useEffect(() => {
+    if (paginaClientes?.total != null) setTotal(paginaClientes.total)
+  }, [paginaClientes, setTotal])
 
   // ?nuevo=1 (por ejemplo desde un toast de otra pantalla) abre el asistente
   // una vez; el efecto de abajo limpia el parámetro de la URL.
@@ -73,24 +66,6 @@ export default function Clientes() {
     setParametros(proximos, { replace: true })
   }, [quiereNuevo, parametros, setParametros])
 
-  const vehiculosPorCliente = useMemo(() => {
-    const conteo = new Map()
-    for (const vehiculo of vehiculos ?? []) {
-      conteo.set(vehiculo.cliente_id, (conteo.get(vehiculo.cliente_id) ?? 0) + 1)
-    }
-    return conteo
-  }, [vehiculos])
-
-  const filtrados = useMemo(() => {
-    const termino = busqueda.trim().toLowerCase()
-    if (!termino) return clientes ?? []
-    return (clientes ?? []).filter((cliente) =>
-      [cliente.nombre, cliente.apellido, cliente.dni, cliente.telefono, cliente.email]
-        .join(' ')
-        .toLowerCase()
-        .includes(termino),
-    )
-  }, [clientes, busqueda])
 
   function abrirNuevo() {
     setAsistenteAbierto(true)
@@ -104,7 +79,7 @@ export default function Clientes() {
   // El asistente avisa al cerrar si cargó un cliente (con o sin vehículo):
   // se refrescan las listas y queda el aviso de qué sigue.
   async function alTerminarAsistente({ cliente, vehiculo }) {
-    await Promise.all([recargar(), recargarVehiculos()])
+    await recargar()
     avisar(
       vehiculo ? 'Cliente y vehículo cargados.' : 'Cliente cargado.',
       vehiculo
@@ -143,7 +118,6 @@ export default function Clientes() {
     setFormularioAbierto(false)
     setEnEdicion(null)
     await recargar()
-    await recargarVehiculos()
   }
 
   async function invitar(cliente) {
@@ -167,7 +141,6 @@ export default function Clientes() {
       setAEliminar(null)
       avisar('Cliente eliminado.')
       await recargar()
-      await recargarVehiculos()
     } catch (problema) {
       setErrorEliminar(problema.message)
     } finally {
@@ -199,13 +172,8 @@ export default function Clientes() {
           <Alert>{errorInvitacion}</Alert>
         </div>
       )}
-      {errorVehiculos && (
-        <div className="mt-4">
-          <Alert>{errorVehiculos}</Alert>
-        </div>
-      )}
 
-      {cargando && !clientes ? (
+      {cargando && !paginaClientes ? (
         <Loader texto="Cargando clientes…" />
       ) : error ? (
         <div className="mt-6 space-y-4">
@@ -271,7 +239,7 @@ export default function Clientes() {
                         to={`/vehiculos?cliente=${cliente.id}`}
                         className="text-amber-texto hover:underline"
                       >
-                        {vehiculosPorCliente.get(cliente.id) ?? 0} vehículo(s)
+                        {cliente.cantidad_vehiculos ?? 0} vehículo(s)
                       </Link>
                     </td>
                     <td className="px-4 py-3">
@@ -310,7 +278,7 @@ export default function Clientes() {
               <TarjetaCliente
                 key={cliente.id}
                 cliente={cliente}
-                vehiculos={vehiculosPorCliente.get(cliente.id) ?? 0}
+                vehiculos={cliente.cantidad_vehiculos ?? 0}
                 invitando={invitando === cliente.id}
                 onInvitar={() => invitar(cliente)}
                 onEditar={() => abrirEdicion(cliente)}
@@ -324,7 +292,7 @@ export default function Clientes() {
         </div>
       )}
 
-      {!modoCompleto && paginas > 1 && !error && filtrados.length > 0 && (
+      {paginas > 1 && !error && filtrados.length > 0 && (
         <Paginacion
           className="mt-4"
           pagina={pagina}

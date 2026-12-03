@@ -235,7 +235,7 @@ def _info_cobro_aprobado():
         "id": 9001,
         "preapproval_id": "pre-1",
         "status": "processed",
-        "payment": {"id": 555001, "status": "approved", "transaction_amount": 15000.0},
+        "payment": {"id": 555001, "status": "approved", "transaction_amount": 35000.0},
     }
 
 

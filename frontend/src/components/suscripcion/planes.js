@@ -35,10 +35,13 @@ export function mensajeErrorPlan(problema, plan, suscripcion) {
   if (activos == null || !plan?.max_personal) return problema.message
   return (
     `Tenés ${activos} personas activas en el personal y el plan ${plan.nombre} permite ` +
-    `hasta ${plan.max_personal}. Desactivá a quien ya no trabaje en el taller desde ` +
-    'Usuarios, o elegí un plan más grande.'
+    `hasta ${plan.max_personal}. Desactivá a quien ya no trabaje en el taller, ` +
+    'o elegí un plan más grande.'
   )
 }
+
+export const AVISO_SIN_LINK_DE_PAGO =
+  'Mercado Pago no devolvió el link de pago. Probá de nuevo en unos minutos.'
 
 export const AVISO_COBRO_NO_HABILITADO =
   'El débito automático todavía no está habilitado. Escribinos y te ayudamos.'

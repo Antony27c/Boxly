@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal, fijar_taller
 from app.models.cliente import Cliente
@@ -379,6 +380,11 @@ def crear_orden(db, datos, *, ahora, vehiculos, usuarios, repuestos, recepcion):
 
 
 def main() -> int:
+    # Crea cuentas con claves conocidas (Demo1234): jamás en producción.
+    if get_settings().es_produccion:
+        print("ERROR: seed_demo no corre con ENVIRONMENT=prod (crea usuarios con clave Demo1234).",
+              file=sys.stderr)
+        return 1
     db = SessionLocal()
     try:
         # El superadmin existe una sola vez para toda la plataforma.

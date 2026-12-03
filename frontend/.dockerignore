@@ -3,3 +3,11 @@ dist/
 .env
 .env.*
 *.log
+
+# Bases SQLite y cualquier copia o respaldo (tienen datos reales): nunca en la imagen
+**/*.db
+**/*.db.*
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite*

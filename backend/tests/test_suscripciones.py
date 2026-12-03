@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +11,7 @@ from sqlalchemy import select
 
 from app.api.v1.suscripcion_mp import cliente_mp
 from app.api.v1.suscripcion_mp import service as mp_service
+from app.core.email import ResultadoEnvio
 from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
@@ -270,12 +272,12 @@ def test_cambio_de_plan_taller_y_plataforma(api, datos):
     r = api.put("/api/v1/suscripcion/plan", headers=h, json={"plan": "no_existe"})
     assert r.status_code == 404
 
-    # El taller sube a pro y rige ya.
+    # El taller elige pro: rige con el próximo pago, hasta entonces sigue esencial.
     r = api.put("/api/v1/suscripcion/plan", headers=h, json={"plan": "pro"})
     assert r.status_code == 200, r.text
-    assert r.json()["plan"]["codigo"] == "pro"
-    assert r.json()["plan"]["precio_mensual"] == "79000.00"
-    assert r.json()["max_personal"] == 10
+    assert r.json()["plan"]["codigo"] == "esencial"
+    assert r.json()["plan_proximo"]["codigo"] == "pro"
+    assert r.json()["proximo_monto"] == "79000.00"
 
     # La plataforma cambia el plan del taller 2 (pro -> profesional).
     r = api.put(f"/api/v1/plataforma/talleres/{t2}/plan", headers=hs,
@@ -300,8 +302,9 @@ def test_bajar_de_plan_con_personal_de_mas_da_409(api, datos):
     assert r.status_code == 409
     assert r.json()["detail"] == MSG_TOPE_PLAN
 
-    # Del lado del taller: subir a pro, sumar un cuarto y bajar -> 409.
-    assert api.put("/api/v1/suscripcion/plan", headers=h,
+    # Del lado del taller: pasar a pro (la plataforma, rige ya), sumar un
+    # cuarto y elegir esencial -> 409.
+    assert api.put("/api/v1/plataforma/talleres/1/plan", headers=hs,
                    json={"plan": "pro"}).status_code == 200
     r = api.post("/api/v1/users", headers=h, json={
         "nombre": "Mec", "apellido": "Nuevo", "email": "mec_nuevo@x.com",
@@ -521,8 +524,11 @@ def test_roles_de_las_rutas_de_suscripcion(api, datos):
 # --- Alta de taller con prueba --------------------------------------------------
 
 
-def test_alta_de_taller_sin_acceso_arranca_en_demo_pro_14_dias(api, datos):
+def test_alta_de_taller_sin_acceso_arranca_en_demo_pro_14_dias(api, datos, monkeypatch):
     hs = datos["headers"]["superadmin"]
+    # La temporal del admin nuevo va por correo (test_cambio_clave.py).
+    correo = AsyncMock(return_value=ResultadoEnvio("enviado", "Tu cuenta de Boxly está lista"))
+    monkeypatch.setattr("app.api.v1.plataforma_talleres.service.enviar_password_temporal", correo)
     r = api.post("/api/v1/plataforma/talleres", headers=hs, json={
         "nombre": "Taller Nuevo",
         "admin": {"nombre": "Admin", "apellido": "Nuevo",
@@ -538,10 +544,17 @@ def test_alta_de_taller_sin_acceso_arranca_en_demo_pro_14_dias(api, datos):
         date.today() + timedelta(days=14)
     ).isoformat()
 
-    # El admin nuevo entra y ve su demo.
+    # El admin nuevo entra, cambia la temporal y ve su demo.
+    temporal = correo.await_args.args[2]
     r = api.post("/api/v1/auth/login", json={
-        "email": "admin.nuevo@x.com", "password": r.json()["password_temporal"],
+        "email": "admin.nuevo@x.com", "password": temporal,
     })
+    assert r.status_code == 200, r.text
+    r = api.post(
+        "/api/v1/auth/cambiar-password",
+        headers={"Authorization": "Bearer " + r.json()["access_token"]},
+        json={"password_actual": temporal, "password_nueva": "MiClaveNueva1"},
+    )
     assert r.status_code == 200, r.text
     token = {"Authorization": "Bearer " + r.json()["access_token"]}
     s = api.get("/api/v1/suscripcion", headers=token).json()

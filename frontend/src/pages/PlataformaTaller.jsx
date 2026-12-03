@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import DatosTaller from '@/components/plataforma/DatosTaller'
 import HistorialAccesos from '@/components/plataforma/HistorialAccesos'
 import ListaPersonal from '@/components/plataforma/ListaPersonal'
-import PasswordTemporal from '@/components/plataforma/PasswordTemporal'
 import SuscripcionTaller from '@/components/plataforma/SuscripcionTaller'
 import { Chip } from '@/components/ui/Ficha'
 import Alert from '@/components/ui/Alert'
@@ -53,7 +52,6 @@ export default function PlataformaTaller() {
   const [aRestablecer, setARestablecer] = useState(null)
   const [errorRestablecer, setErrorRestablecer] = useState('')
   const [restableciendo, setRestableciendo] = useState(false)
-  const [passwordTemporal, setPasswordTemporal] = useState(null)
   const [aCerrarSesiones, setACerrarSesiones] = useState(null)
   const [errorSesiones, setErrorSesiones] = useState('')
   const [cerrandoSesiones, setCerrandoSesiones] = useState(false)
@@ -85,12 +83,10 @@ export default function PlataformaTaller() {
     setRestableciendo(true)
     setErrorRestablecer('')
     try {
+      // La temporal va por correo a la persona: Boxly no la muestra (docs/Plataforma.md).
       const datos = await plataformaService.restablecerPassword(aRestablecer.id, token)
-      setPasswordTemporal({
-        nombre: `${aRestablecer.nombre} ${aRestablecer.apellido}`.trim(),
-        password: datos?.password_temporal ?? '',
-      })
       setARestablecer(null)
+      avisar(datos?.detail ?? `Enviamos una contraseña temporal a ${aRestablecer.email}.`)
     } catch (problema) {
       setErrorRestablecer(problema.message)
     } finally {
@@ -255,24 +251,13 @@ export default function PlataformaTaller() {
       <Confirmacion
         abierto={Boolean(aRestablecer)}
         titulo="Restablecer contraseña"
-        mensaje={`Se genera una contraseña temporal para ${aRestablecer?.nombre ?? ''} ${aRestablecer?.apellido ?? ''} y se cierran sus sesiones abiertas. La vas a ver una sola vez.`}
+        mensaje={`Se genera una contraseña temporal para ${aRestablecer?.nombre ?? ''} ${aRestablecer?.apellido ?? ''}, se le manda por correo a ${aRestablecer?.email ?? ''} y se cierran sus sesiones abiertas. Vos no la vas a ver.`}
         textoConfirmar="Restablecer"
         peligrosa={false}
         error={errorRestablecer}
         procesando={restableciendo}
         onConfirmar={confirmarRestablecer}
         onCerrar={() => setARestablecer(null)}
-      />
-
-      <PasswordTemporal
-        abierto={Boolean(passwordTemporal)}
-        descripcion={
-          passwordTemporal?.nombre
-            ? `Nueva contraseña de ${passwordTemporal.nombre}.`
-            : undefined
-        }
-        password={passwordTemporal?.password ?? ''}
-        onCerrar={() => setPasswordTemporal(null)}
       />
 
       <Confirmacion

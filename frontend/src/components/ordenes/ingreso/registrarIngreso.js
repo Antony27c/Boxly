@@ -1,4 +1,3 @@
-import { api } from '@/lib/api'
 import { clientesService } from '@/services/clientes'
 import { ordenesService } from '@/services/ordenes'
 import { turnosService } from '@/services/turnos'
@@ -79,11 +78,7 @@ export async function registrarIngreso(avance, datos, token) {
 
   // ordenesService no reenvía fecha_estimada_entrega: se actualiza aparte.
   if (datos.entrega && !a.fechaOk) {
-    await api.patch(
-      `/api/v1/ordenes/${orden.id}`,
-      { fecha_estimada_entrega: `${datos.entrega}T12:00:00` },
-      token,
-    )
+    await ordenesService.fijarEntregaEstimada(orden.id, datos.entrega, token)
     a.fechaOk = true
   }
 

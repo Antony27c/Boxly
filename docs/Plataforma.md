@@ -37,24 +37,24 @@ sus clientes (Ley 25.326) y Boxly es el **encargado del tratamiento**. Regla de 
   (las claves van en null o vacías) y no carga precios, presupuesto ni propone o
   emite cobros (403). Lo vigilan `tests/test_mecanico_sin_dinero.py` y
   `tests/test_mecanico_sin_dinero_rutas.py`.
-- Routers vacíos: `/plataforma` (P1), `/soporte` (P2), `/terminos` (P8);
-  `EnmascaradoSoporteMiddleware` vacío en `app/core/enmascarado.py` (P2).
-- Frontend: menú del superadmin = Talleres (`/plataforma`) y Sistema
-  (`/plataforma/sistema`); el admin del taller tiene "Panel del taller" (`/admin`).
-  Páginas vacías `Plataforma`, `PlataformaTaller`, `PlataformaSistema`, `Terminos`;
-  `GuardiaTerminos` y `SoporteProvider` vacíos ya montados en `App.jsx`.
+- Los routers `/plataforma` (P1), `/soporte` (P2) y `/terminos` (P8) y el
+  `EnmascaradoSoporteMiddleware` (`app/core/enmascarado.py`, P2) ya están implementados.
+- Frontend: menú del superadmin = Talleres (`/plataforma`), Planes, Solicitudes, Encuestas
+  y Sistema (`/plataforma/sistema`); el admin del taller tiene "Panel del taller"
+  (`/admin`). `GuardiaTerminos`, `GuardiaClave` y `SoporteProvider` están montados en
+  `App.jsx`.
 
 ## P1. Talleres y personal (superadmin)
 
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
 | GET | `/api/v1/plataforma/talleres` | `list[TallerResumen]` paginado (`X-Total-Count`), filtros `estado`, `q` (nombre) |
-| POST | `/api/v1/plataforma/talleres` | body `{nombre, admin: {nombre, apellido, email}}` → `201 {taller: TallerResumen, admin_email, password_temporal}`. Crea el taller, su `configuracion_taller` (nombre) y su primer administrador con contraseña temporal (12 caracteres, letras y números). Email repetido: 409. |
+| POST | `/api/v1/plataforma/talleres` | body `{nombre, admin: {nombre, apellido, email}, acceso?}` (`acceso` = tipo de acceso, `docs/Oferta.md`; sin él, demo de Pro por 14 días) → `201 {taller: TallerResumen, admin_email}`. Crea el taller, su `configuracion_taller` (nombre) y su primer administrador con contraseña temporal (12 caracteres, letras y números) que va **solo por correo** al administrador, con cambio obligatorio en el primer ingreso (ver "Claves temporales"). Email repetido: 409. Si el correo no sale: 502 y no se crea nada. |
 | GET | `/api/v1/plataforma/talleres/{id}` | `TallerDetalle` = `TallerResumen` + `personal: [{id, nombre, apellido, email, rol, activo, ultimo_ingreso}]` (sin cuentas de clientes) + `accesos_soporte: [AccesoSoporteResponse]` (últimos 20) |
 | PUT | `/api/v1/plataforma/talleres/{id}` | `{nombre}` → `TallerResumen` |
 | POST | `/api/v1/plataforma/talleres/{id}/suspender` | → `TallerResumen` (estado `suspendido`, `suspendido_en`). El taller 1 también se puede suspender. |
 | POST | `/api/v1/plataforma/talleres/{id}/reactivar` | → `TallerResumen` |
-| POST | `/api/v1/plataforma/usuarios/{id}/restablecer-password` | `{password_temporal}`; solo personal (rol administrador, recepción o mecánico); con un cliente: 404 |
+| POST | `/api/v1/plataforma/usuarios/{id}/restablecer-password` | `{detail}`: la temporal va **solo por correo** a la persona (el superadmin nunca la ve), sube `token_version` y deja el cambio obligatorio. Si el correo no sale: 502 y la clave no cambia. Solo personal (rol administrador, recepción o mecánico); con un cliente: 404 |
 | POST | `/api/v1/plataforma/usuarios/{id}/cerrar-sesiones` | `{detail}`; mismas reglas |
 
 `TallerResumen`: `id, nombre, estado, creado_en, suspendido_en, personal (int, activos),
@@ -64,6 +64,26 @@ clientes (int), ordenes_mes (int, creadas en los últimos 30 días), ultimo_uso
 de clientes.
 
 Las rutas viejas `/api/v1/admin/usuarios/*` se eliminan.
+
+### Claves temporales y cambio obligatorio
+
+El superadmin no conoce ninguna contraseña del personal de un taller: entrar como otra
+persona saltearía el consentimiento del acceso de soporte (P2). Por eso:
+
+- El alta de taller y el restablecimiento mandan la temporal por correo
+  (`core/email.enviar_password_temporal`) y la respuesta no la trae. En desarrollo, sin
+  correo configurado, la temporal queda en el log del servidor; en producción es un 502.
+- Una temporal (esas dos, y la que un administrador le pone a otra persona en
+  `PUT /api/v1/users/{id}`) deja `usuarios.debe_cambiar_password = true`. Mientras esté
+  puesta, la API solo acepta `GET /auth/me`, `POST /auth/cambiar-password` y
+  `POST /auth/logout`; todo lo demás responde `403` con
+  `codigo: "cambio_password_obligatorio"`. El frontend (`GuardiaClave`) lleva a
+  `/cambiar-clave` antes que a cualquier pantalla.
+- `POST /api/v1/auth/cambiar-password` `{password_actual, password_nueva}` (cualquier usuario
+  con sesión, también los clientes): pide la actual (`400` si no coincide o si la nueva es
+  igual), exige 8 a 72 caracteres con letras y números (`422`), sube `token_version` (cierra
+  las otras sesiones), limpia la marca y devuelve `TokenResponse` con un token nuevo. Desde la
+  UI: Configuración → Contraseña.
 
 Reglas en `/api/v1/users` (para el administrador del taller): gestiona todo el personal
 de su taller, incluidos otros administradores; no puede crear ni asignar `superadmin`
@@ -96,8 +116,16 @@ controles de rol como un administrador, **solo GET** (otro método: 403
 `"El taller no te dio acceso de soporte"`. En modo soporte, toda request (también los
 GET) queda en la auditoría con `soporte = true` y el `taller_id` del taller. Las
 respuestas JSON enmascaran `dni`, `telefono`, `email`, `direccion` y `cuit` en cualquier
-nivel (`"****5678"`: últimos 4 caracteres visibles; menos de 5 caracteres: `"****"`).
-`GET /auth/me` o equivalente no cambia.
+nivel, y también `destinatario` (email del cliente en las notificaciones de la orden),
+`usuario_email` e `ip` (filas de auditoría) y `admin_email` (alta de talleres)
+(`"****5678"`: últimos 4 caracteres visibles; menos de 5 caracteres: `"****"`).
+`GET /auth/me` o equivalente no cambia. Las respuestas que no son JSON (el ZIP del
+respaldo, el CSV de la auditoría o cualquier descarga nueva) no se pueden enmascarar:
+en modo soporte responden 403 `"En modo soporte no se pueden descargar archivos con
+datos del taller"` con `codigo: "soporte_sin_descargas"` (`app/core/enmascarado.py`).
+Las fotos de las órdenes siguen la misma regla: en modo soporte toda URL de archivo
+subido (`/uploads/...`, p. ej. `url` de `GET /ordenes/{id}/imagenes`) llega en `null`,
+porque la URL firmada no pasa por la auditoría ni lleva identidad.
 
 ## P3. Servicios por taller
 

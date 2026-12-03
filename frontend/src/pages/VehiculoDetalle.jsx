@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
+import { clasesBoton } from '@/components/ui/ButtonClases'
 import { Chip, Chips, Ficha, FichaCabecera, FichaLink, FichaPersona, FichaPie } from '@/components/ui/Ficha'
 import Loader from '@/components/ui/Loader'
 import Patente from '@/components/ui/Patente'
@@ -30,12 +31,6 @@ function proximoTurnoDe(turnos, vehiculoId, hoy) {
       .sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`))[0] ?? null
   )
 }
-
-const BASE_BOTON =
-  'inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors'
-const BOTON_PRIMARIO = `${BASE_BOTON} bg-amber text-sobre-amber hover:bg-amber-soft`
-const BOTON_SECUNDARIO = `${BASE_BOTON} bg-graphite-600 text-ink hover:bg-graphite-500`
-const BOTON_FANTASMA = `${BASE_BOTON} bg-transparent text-muted hover:text-ink hover:bg-graphite-700`
 
 // Las fichas de esta página no son links: conservan la barra y la sombra, pero no se levantan.
 const FICHA_QUIETA = 'motion-safe:hover:!translate-y-0'
@@ -94,7 +89,7 @@ export default function VehiculoDetalle() {
           <Button variante="secundario" onClick={recargar}>
             Reintentar
           </Button>
-          <Link to="/vehiculos" className={BOTON_FANTASMA}>
+          <Link to="/vehiculos" className={clasesBoton('fantasma')}>
             Volver al listado
           </Link>
         </div>
@@ -151,11 +146,11 @@ export default function VehiculoDetalle() {
           <FichaPie className="gap-2 px-4 py-3 sm:px-6">
             <Link
               to={`/ordenes?nuevo=1&vehiculo=${vehiculo.id}`}
-              className={BOTON_SECUNDARIO}
+              className={clasesBoton('secundario')}
             >
               Nueva orden
             </Link>
-            <Link to={`/turnos?vehiculo=${vehiculo.id}`} className={BOTON_PRIMARIO}>
+            <Link to={`/turnos?vehiculo=${vehiculo.id}`} className={clasesBoton('primario')}>
               Pedir turno
             </Link>
           </FichaPie>

@@ -39,19 +39,35 @@ jobs:
 
       - name: Instalar dependencias
         working-directory: backend
-        run: pip install -r requirements-dev.txt
+        run: pip install --require-hashes -r requirements-dev.lock
 
       - name: Migraciones sobre Postgres
         working-directory: backend
         run: alembic upgrade head
 
-      - name: Tests
+      # Misma suite dos veces: contra Postgres (FOR UPDATE, FK, secuencias y
+      # SQL de métricas como en producción; cada worker de xdist usa su propia
+      # base boxly_test_gwN) y contra SQLite, que es lo que corre en local.
+      - name: Tests sobre Postgres
         working-directory: backend
-        run: python -m pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/boxly
+        run: python -m pytest -q -n auto
+
+      - name: Tests sobre SQLite
+        working-directory: backend
+        run: python -m pytest -q -n auto
 
       - name: Ruff
         working-directory: backend
         run: ruff check .
+
+      # Vulnerabilidades conocidas en las dependencias de producción (lock con hashes).
+      - name: Auditoría de dependencias (pip-audit)
+        working-directory: backend
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r requirements.lock --require-hashes --disable-pip
 
   frontend:
     runs-on: ubuntu-latest
@@ -70,13 +86,27 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # --if-present: el script "lint" todavia no existe en package.json
-      # (se agrega en la fase de calidad del frontend); cuando exista corre normal.
       - name: Lint
-        run: npm run lint --if-present
+        run: npm run lint
 
       - name: Build
         run: npm run build
 
       - name: Tests
-        run: npm test --if-present
+        run: npm test
+
+      # Solo las dependencias que llegan al navegador; corta con altas o críticas.
+      - name: Auditoría de dependencias (npm audit)
+        run: npm audit --omit=dev --audit-level=high
+
+  # Un Dockerfile roto (o un lock que no instala) se detecta acá y no al desplegar.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Imagen del backend
+        run: docker build -t boxly-api:ci backend
+
+      - name: Imagen del frontend
+        run: docker build -t boxly-web:ci frontend

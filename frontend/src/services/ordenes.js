@@ -1,4 +1,4 @@
-import { api, urlArchivo } from '@/lib/api'
+import { api, tieneCodigo, urlArchivo } from '@/lib/api'
 import { diaServidor, formatearFechaHora } from '@/lib/fechas'
 import { formatearMontoAR, parsearMontoAR } from '@/lib/montos'
 
@@ -95,23 +95,64 @@ export function textoPagada(medio) {
   return local ? `Pagada en el taller (${local.texto.toLowerCase()})` : 'Pagada'
 }
 
-/* Pago duplicado (Q1): un cobro online aprobado que llegó cuando la orden ya
-   estaba paga — la plata está cobrada dos veces y el taller la devuelve a
-   mano por Mercado Pago. El backend los expone en orden.pagos (PagoResponse);
-   si el campo no viene, la lista queda vacía y no se muestra nada. */
+/* Código del 409 del backend al reemitir un cobro ya emitido. */
+export const COBRO_EMITIDO = 'cobro_emitido'
+
+export function esCobroYaEmitido(problema) {
+  return tieneCodigo(problema, COBRO_EMITIDO)
+}
+
+/* Mensaje de un error al emitir o aprobar el cobro: el 409 de cobro emitido
+   dice qué hacer y el 422 (sin monto o con un monto que el servidor no
+   acepta) no muestra el texto técnico de la validación. */
+export function mensajeErrorCobro(problema) {
+  if (esCobroYaEmitido(problema)) {
+    return 'Este cobro ya está emitido y el cliente puede tener el link de pago. Para cambiar el monto, anulalo y emitilo de nuevo.'
+  }
+  if (problema?.status === 422) return 'Indicá un monto a cobrar mayor a 0.'
+  return problema?.message
+}
+
+/* Pago a devolver (Q1): un cobro online que Mercado Pago aprobó pero que no se
+   pudo acreditar a la orden — llegó cuando ya estaba pagada, después de anular
+   el cobro o por un monto distinto del cobro vigente (un link viejo). El
+   backend lo marca 'duplicado' y lo expone en orden.pagos (PagoResponse); si el
+   campo no viene, la lista queda vacía y no se muestra nada. */
 export function pagosDuplicados(orden) {
   const pagos = orden?.pagos
   if (!Array.isArray(pagos)) return []
   return pagos.filter((pago) => pago?.estado === 'duplicado')
 }
 
-// Texto del aviso de devolución: monto, fecha del cobro y la referencia de
-// Mercado Pago cuando viene.
-export function textoPagoDuplicado(pago) {
+export const ETIQUETA_PAGO_A_DEVOLVER = 'Pago a devolver'
+
+/* Por qué no se acreditó: el motivo lo manda el servidor en el pago
+   (`motivo_devolucion`, sale de la auditoría del cobro). Sin motivo no se
+   arriesga ninguno. */
+export function motivoPagoADevolver(pago, orden) {
+  switch (pago?.motivo_devolucion) {
+    case 'orden_pagada':
+      return 'cuando ya estaba pagada'
+    case 'cobro_anulado':
+      return 'después de anular el cobro'
+    case 'monto_distinto': {
+      const costo = montoDelServidor(orden?.costo_final)
+      return costo == null
+        ? 'por un monto distinto del cobro vigente'
+        : `por un monto distinto del cobro vigente ($ ${formatearMontoAR(costo)})`
+    }
+    default:
+      return 'que no se pudo acreditar'
+  }
+}
+
+// Texto del aviso de devolución: monto, fecha del cobro, por qué no se
+// acreditó y la referencia de Mercado Pago cuando viene.
+export function textoPagoDuplicado(pago, orden) {
   const monto = formatearMontoAR(pago?.monto)
   const cuando = formatearFechaHora(pago?.fecha_pago ?? pago?.creado_en)
   const referencia = pago?.payment_id ? ` Referencia del pago: ${pago.payment_id}.` : ''
-  return `Esta orden recibió un pago online${monto ? ` de $ ${monto}` : ''} el ${cuando} cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago.${referencia}`
+  return `${ETIQUETA_PAGO_A_DEVOLVER}: esta orden recibió un pago online${monto ? ` de $ ${monto}` : ''} el ${cuando} ${motivoPagoADevolver(pago, orden)}. Devolvelo desde tu cuenta de Mercado Pago.${referencia}`
 }
 
 const ROL_ADMIN = ['admin', 'administrador']
@@ -247,6 +288,17 @@ export function imagenDesdeApi(imagen) {
   }
 }
 
+// Query del listado; los valores vacíos no viajan.
+function consultaListado({ alcance, vehiculoId, limit, offset } = {}) {
+  const params = new URLSearchParams()
+  if (alcance) params.set('alcance', alcance)
+  if (vehiculoId != null && vehiculoId !== '') params.set('vehiculo_id', vehiculoId)
+  if (limit != null) params.set('limit', limit)
+  if (offset) params.set('offset', offset)
+  const texto = params.toString()
+  return texto ? `?${texto}` : ''
+}
+
 export const ordenesService = {
   imagenes: (ordenId, token) =>
     api.get(`${RECURSO}/${ordenId}/imagenes`, token).then((lista) => lista.map(imagenDesdeApi)),
@@ -268,8 +320,18 @@ export const ordenesService = {
 
   eliminar: (id, token) => api.del(`${RECURSO}/${id}`, token),
 
-  listar: (token) =>
-    api.get(RECURSO, token).then((ordenes) => ordenes.map(desdeApi)),
+  /* Listado del taller, más nuevas primero. Sin filtros trae todas; las
+     pantallas piden solo lo que usan: `alcance: 'vigentes'` (abiertas y
+     cerradas con el cobro sin cerrar: tablero, Hoy y Dashboard),
+     `alcance: 'cerradas'` o `vehiculoId` (el historial de un auto). */
+  listar: (token, filtros = {}) =>
+    api.get(`${RECURSO}${consultaListado(filtros)}`, token).then((ordenes) => ordenes.map(desdeApi)),
+
+  /* Las cerradas más recientes, paginadas: { items, total } (X-Total-Count). */
+  listarCerradas: ({ limit, offset = 0 } = {}, token) =>
+    api
+      .getConTotal(`${RECURSO}${consultaListado({ alcance: 'cerradas', limit, offset })}`, token)
+      .then(({ items, total }) => ({ items: items.map(desdeApi), total })),
 
   obtener: (id, token) => api.get(`${RECURSO}/${id}`, token).then(desdeApi),
 
@@ -368,4 +430,9 @@ export const ordenesService = {
     if (incluirCosto) cuerpo.costo_estimado = parsearMontoAR(orden.total) ?? 0
     return api.patch(`${RECURSO}/${id}`, cuerpo, token).then(desdeApi)
   },
+
+  // Entrega estimada (día YYYY-MM-DD): `actualizar` no la reenvía. Se manda al
+  // mediodía para que ningún huso la corra de día.
+  fijarEntregaEstimada: (id, dia, token) =>
+    api.patch(`${RECURSO}/${id}`, { fecha_estimada_entrega: `${dia}T12:00:00` }, token).then(desdeApi),
 }
