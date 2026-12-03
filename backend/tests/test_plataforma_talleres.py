@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.email import ResultadoEnvio
 from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
@@ -294,15 +296,19 @@ def test_detalle_incluye_personal_sin_clientes_y_accesos(api, datos):
     assert api.get("/api/v1/plataforma/talleres/9999", headers=h).status_code == 404
 
 
-def test_restablecer_password_y_cerrar_sesiones_del_personal(api, datos):
+def test_restablecer_password_y_cerrar_sesiones_del_personal(api, datos, monkeypatch):
     h = datos["headers"]["superadmin"]
     recep = datos["ids"]["recep1"]
     mec = datos["ids"]["mec1"]
     token_viejo = datos["headers"]["recep1"]["Authorization"]
+    # La temporal va por correo al usuario, no en la respuesta (test_auth_endurecido.py).
+    correo = AsyncMock(return_value=ResultadoEnvio("enviado", "Tu contraseña temporal de Boxly"))
+    monkeypatch.setattr("app.api.v1.plataforma_talleres.service.enviar_password_temporal", correo)
 
     r = api.post(f"/api/v1/plataforma/usuarios/{recep}/restablecer-password", headers=h)
     assert r.status_code == 200, r.text
-    temporal = r.json()["password_temporal"]
+    assert "password_temporal" not in r.json()
+    temporal = correo.await_args.args[2]
     assert len(temporal) == 12
     assert any(c.isalpha() for c in temporal)
     assert any(c.isdigit() for c in temporal)

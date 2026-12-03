@@ -369,3 +369,48 @@ async def enviar_invitacion_portal(email: str, cliente_nombre: str, enlace: str)
         fecha=_fecha(),
     )
     return await _enviar(email, "Activá tu cuenta de Boxly", html, "invitación")
+
+
+PASSWORD_TEMPORAL_TEMPLATE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: #2563eb; color: white; padding: 20px; text-align: center;
+                    border-radius: 8px 8px 0 0;">
+            <h1>🔧 Boxly Taller Mecánico</h1>
+        </div>
+        <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px;">
+            <h2>Restablecimos tu contraseña</h2>
+            <p>Hola <strong>{nombre}</strong>,</p>
+            <p>Soporte de Boxly restableció la contraseña de tu cuenta ({email}).
+            Tus sesiones abiertas se cerraron. Tu contraseña temporal es:</p>
+            <p style="text-align: center; margin: 24px 0; font-size: 22px; font-family: monospace;
+                      letter-spacing: 2px;"><strong>{password}</strong></p>
+            <p>Entrá con ella y elegí una nueva apenas puedas: si sos administrador del
+            taller, desde Usuarios; si no, pedíselo al administrador de tu taller.</p>
+            <p style="font-size: 13px; color: #666;">
+                Si no pediste este cambio, avisale a Boxly o al administrador de tu taller.
+            </p>
+            <p style="text-align: center; margin-top: 30px; color: #666; font-size: 12px;">
+                Boxly Taller Mecánico - {fecha}
+            </p>
+        </div>
+    </div>
+</body>
+</html>
+"""
+
+
+async def enviar_password_temporal(email: str, nombre: str, password: str) -> ResultadoEnvio:
+    """Contraseña temporal del restablecimiento: solo la ve el dueño del correo."""
+    html = PASSWORD_TEMPORAL_TEMPLATE.format(
+        nombre=escape(nombre),
+        email=escape(email),
+        password=escape(password),
+        fecha=_fecha(),
+    )
+    return await _enviar(email, "Tu contraseña temporal de Boxly", html, "restablecimiento")

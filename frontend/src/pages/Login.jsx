@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { haySesionVencida, olvidarSesionVencida } from '@/lib/sesion'
 import { inicioSegunRol } from '@/routes/navegacion'
 import { validarLogin } from '@/utils/validation'
 import Field from '@/components/ui/Field'
@@ -15,6 +16,12 @@ export default function Login() {
   const [errores, setErrores] = useState({})
   const [errorApi, setErrorApi] = useState('')
   const [enviando, setEnviando] = useState(false)
+  // Si la sesión anterior venció, se avisa una vez (ver lib/sesion.js).
+  const [sesionVencida] = useState(haySesionVencida)
+
+  useEffect(() => {
+    olvidarSesionVencida()
+  }, [])
 
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -87,7 +94,13 @@ export default function Login() {
           </p>
 
           <form onSubmit={enviar} noValidate className="mt-8 space-y-5">
-            {errorApi && <Alert>{errorApi}</Alert>}
+            {errorApi ? (
+              <Alert>{errorApi}</Alert>
+            ) : (
+              sesionVencida && (
+                <Alert tipo="warning">Tu sesión venció. Volvé a iniciar sesión para seguir.</Alert>
+              )
+            )}
 
             <Field
               label="Correo"

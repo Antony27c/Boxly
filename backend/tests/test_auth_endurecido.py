@@ -1,0 +1,234 @@
+"""Auth y cuentas endurecidas: logout en el servidor, invitación fuera de la
+URL y de un solo uso, reset del superadmin sin ver la clave, límite de
+intentos por cuenta y scripts que no corren con claves débiles en producción."""
+
+import sys
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.core.email import ResultadoEnvio
+from app.core.rate_limit import configurar_rate_limit, intentos_login, limiter
+from app.core.security import create_access_token, create_invitation_token, hash_password
+from app.db.base import Base
+from app.db.session import SessionLocal, engine
+from app.main import app
+from app.models import Cliente, Usuario
+from app.models.usuario import RolUsuario
+
+CLAVE = "Clave1234"
+
+
+@pytest.fixture
+def datos():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        admin = Usuario(nombre="Admin", apellido="Taller", email="admin@x.com",
+                        password_hash=hash_password(CLAVE), rol=RolUsuario.administrador)
+        superadmin = Usuario(nombre="Super", apellido="Admin", email="super@x.com",
+                             password_hash=hash_password(CLAVE), rol=RolUsuario.superadmin,
+                             taller_id=None)
+        juan = Cliente(nombre="Juan", apellido="Perez", dni="12345678", email="juan@x.com")
+        db.add_all([admin, superadmin, juan])
+        db.commit()
+        return {
+            "admin": admin.id,
+            "juan": juan.id,
+            "superadmin": {"Authorization": "Bearer " + create_access_token(superadmin.id)},
+        }
+
+
+@pytest.fixture
+def api():
+    with TestClient(app) as cliente:
+        yield cliente
+
+
+@pytest.fixture
+def limiter_activo(monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    estado_previo = limiter.enabled
+    configurar_rate_limit(app)
+    limiter.reset()
+    yield
+    limiter.reset()
+    limiter.enabled = estado_previo
+
+
+def _login(api, email, password):
+    return api.post("/api/v1/auth/login", json={"email": email, "password": password})
+
+
+def _usuario(email: str) -> Usuario | None:
+    with SessionLocal() as db:
+        return db.scalar(select(Usuario).where(Usuario.email == email))
+
+
+# --- 1. Logout ------------------------------------------------------------------
+
+
+def test_logout_invalida_el_token_en_el_servidor(api, datos):
+    token = _login(api, "admin@x.com", CLAVE).json()["access_token"]
+    h = {"Authorization": f"Bearer {token}"}
+    assert api.get("/api/v1/auth/me", headers=h).status_code == 200
+
+    assert api.post("/api/v1/auth/logout", headers=h).status_code == 200
+    assert api.get("/api/v1/auth/me", headers=h).status_code == 401
+    # La contraseña sigue sirviendo: solo se cerró la sesión.
+    assert _login(api, "admin@x.com", CLAVE).status_code == 200
+
+
+def test_logout_sin_token_valido_da_401(api, datos):
+    assert api.post("/api/v1/auth/logout").status_code in (401, 403)
+    assert api.post("/api/v1/auth/logout", headers={"Authorization": "Bearer roto"}).status_code == 401
+
+
+# --- 2. Invitación ---------------------------------------------------------------
+
+
+def test_los_datos_de_la_invitacion_se_piden_con_el_token_en_el_cuerpo(api, datos):
+    token = create_invitation_token(datos["juan"], "juan@x.com")
+    r = api.post("/api/v1/auth/activacion/info", json={"token": token})
+    assert r.status_code == 200 and r.json()["email"] == "juan@x.com"
+
+
+def test_la_invitacion_no_sirve_dos_veces(api, datos):
+    token = create_invitation_token(datos["juan"], "juan@x.com")
+    cuerpo = {"token": token, "password": CLAVE, "confirmo_datos": True}
+    assert api.post("/api/v1/auth/activacion", json=cuerpo).status_code == 201
+    otra = {**cuerpo, "password": "OtraClave99"}
+    assert api.post("/api/v1/auth/activacion", json=otra).status_code == 409
+    assert api.post("/api/v1/auth/activacion/info", json={"token": token}).status_code == 409
+    # La segunda vez no pisó la contraseña elegida en la primera.
+    assert _login(api, "juan@x.com", CLAVE).status_code == 200
+    assert _login(api, "juan@x.com", "OtraClave99").status_code == 401
+
+
+def test_el_enlace_del_correo_lleva_el_token_en_el_fragmento(api, datos, monkeypatch):
+    envio = AsyncMock(return_value=ResultadoEnvio("enviado", "Activá tu cuenta de Boxly"))
+    monkeypatch.setattr("app.api.v1.clientes.service.enviar_invitacion_portal", envio)
+    admin = {"Authorization": "Bearer " + create_access_token(datos["admin"])}
+    assert api.post(f"/api/v1/clientes/{datos['juan']}/invitacion", headers=admin).status_code == 200
+    enlace = envio.await_args.args[2]
+    assert "/activar#token=" in enlace and "?token=" not in enlace
+
+
+# --- 3. Reset del superadmin ------------------------------------------------------
+
+
+@pytest.fixture
+def correo_reset(monkeypatch):
+    mock = AsyncMock(return_value=ResultadoEnvio("enviado", "Tu contraseña temporal de Boxly"))
+    monkeypatch.setattr("app.api.v1.plataforma_talleres.service.enviar_password_temporal", mock)
+    return mock
+
+
+def _restablecer(api, datos):
+    return api.post(
+        f"/api/v1/plataforma/usuarios/{datos['admin']}/restablecer-password",
+        headers=datos["superadmin"],
+    )
+
+
+def test_el_reset_manda_la_temporal_al_usuario_y_no_al_superadmin(api, datos, correo_reset):
+    r = _restablecer(api, datos)
+    assert r.status_code == 200, r.text
+    assert "password_temporal" not in r.json()
+    email, _nombre, temporal = correo_reset.await_args.args
+    assert email == "admin@x.com"
+    assert temporal not in r.text
+    assert _login(api, "admin@x.com", temporal).status_code == 200
+    assert _login(api, "admin@x.com", CLAVE).status_code == 401
+
+
+def test_si_el_correo_no_sale_la_clave_no_cambia(api, datos, correo_reset):
+    correo_reset.return_value = ResultadoEnvio("fallido", "Asunto", "SMTP caído")
+    version = _usuario("admin@x.com").token_version
+    assert _restablecer(api, datos).status_code == 502
+    assert _usuario("admin@x.com").token_version == version
+    assert _login(api, "admin@x.com", CLAVE).status_code == 200
+
+
+# --- 4. Límite de intentos por cuenta ---------------------------------------------
+
+
+def _desde(ip: str) -> TestClient:
+    return TestClient(app, client=(ip, 50000))
+
+
+def test_el_login_se_frena_por_email_aunque_cambie_la_ip(datos, limiter_activo):
+    # Cada intento sale de otra IP: el límite por IP no alcanza a frenarlo.
+    for n in range(intentos_login.MAXIMO):
+        assert _login(_desde(f"10.0.0.{n}"), "admin@x.com", "mala-clave1").status_code == 401
+    r = _login(_desde("10.0.1.1"), "admin@x.com", CLAVE)
+    assert r.status_code == 429
+    assert "este correo" in r.json()["detail"]
+    # Otra cuenta no queda afectada.
+    with SessionLocal() as db:
+        db.add(Usuario(nombre="Otro", apellido="Admin", email="otro@x.com",
+                       password_hash=hash_password(CLAVE), rol=RolUsuario.recepcion))
+        db.commit()
+    assert _login(_desde("10.0.1.2"), "otro@x.com", CLAVE).status_code == 200
+
+
+def test_un_login_correcto_limpia_los_intentos(datos, limiter_activo):
+    for n in range(intentos_login.MAXIMO - 1):
+        _login(_desde(f"10.0.2.{n}"), "admin@x.com", "mala-clave1")
+    assert _login(_desde("10.0.3.1"), "admin@x.com", CLAVE).status_code == 200
+    for n in range(intentos_login.MAXIMO - 1):
+        assert _login(_desde(f"10.0.4.{n}"), "admin@x.com", "mala-clave1").status_code == 401
+
+
+def test_un_correo_inexistente_tambien_se_frena(datos, limiter_activo):
+    # Si no se frenara, el 429 delataría qué correos existen.
+    for n in range(intentos_login.MAXIMO):
+        _login(_desde(f"10.0.5.{n}"), "nadie@x.com", "mala-clave1")
+    assert _login(_desde("10.0.6.1"), "nadie@x.com", "mala-clave1").status_code == 429
+
+
+def test_los_intentos_comparten_el_almacenamiento_del_limiter(datos, limiter_activo):
+    # Con REDIS_URL es Redis (compartido entre workers); limiter.reset() limpia ambos.
+    for n in range(intentos_login.MAXIMO):
+        _login(_desde(f"10.0.7.{n}"), "admin@x.com", "mala-clave1")
+    limiter.reset()
+    assert _login(_desde("10.0.8.1"), "admin@x.com", CLAVE).status_code == 200
+
+
+# --- 5. Scripts -------------------------------------------------------------------
+
+
+@pytest.fixture
+def en_produccion(monkeypatch):
+    monkeypatch.setattr(get_settings(), "environment", "prod")
+
+
+def test_seed_demo_no_corre_en_produccion(datos, en_produccion):
+    from scripts import seed_demo
+
+    assert seed_demo.main() == 1
+    assert _usuario("superadmin@boxly.com") is None
+
+
+@pytest.mark.parametrize("clave", ["cambiar-esta-clave", "Admin123", "corta12abc", "solamenteletras"])
+def test_create_admin_rechaza_claves_debiles_en_produccion(datos, en_produccion, monkeypatch, clave):
+    from scripts import create_admin
+
+    monkeypatch.setattr(sys, "argv", ["create_admin"])
+    monkeypatch.setenv("BOXLY_ADMIN_EMAIL", "nuevo@x.com")
+    monkeypatch.setenv("BOXLY_ADMIN_PASSWORD", clave)
+    assert create_admin.main() == 1
+    assert _usuario("nuevo@x.com") is None
+
+
+def test_create_admin_acepta_una_clave_fuerte_en_produccion(datos, en_produccion, monkeypatch):
+    from scripts import create_admin
+
+    monkeypatch.setattr(sys, "argv", ["create_admin"])
+    monkeypatch.setenv("BOXLY_ADMIN_EMAIL", "nuevo@x.com")
+    monkeypatch.setenv("BOXLY_ADMIN_PASSWORD", "UnaClaveLarga2026")
+    assert create_admin.main() == 0
+    assert _usuario("nuevo@x.com") is not None

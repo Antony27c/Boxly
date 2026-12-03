@@ -2,6 +2,7 @@ import secrets
 import string
 from datetime import datetime, timezone
 
+import anyio
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,7 @@ from app.api.v1.plataforma_suscripciones import acceso as acceso_taller
 from app.api.v1.plataforma_talleres import repository
 from app.api.v1.suscripcion.service import estado_del_taller
 from app.api.v1.users import repository as users_repository
+from app.core.email import enviar_password_temporal
 from app.core.security import hash_password
 from app.db.session import fijar_taller
 from app.models import AccesoSoporte, ConfiguracionTaller, Plan, Taller, Usuario
@@ -17,7 +19,6 @@ from app.schemas.paginacion import ParametrosPagina
 from app.schemas.plataforma import (
     AccesoSoporteResponse,
     OtorganteSoporte,
-    PasswordTemporalResponse,
     PersonalTaller,
     SesionesResponse,
     TallerAltaResponse,
@@ -26,6 +27,7 @@ from app.schemas.plataforma import (
     TallerRenombrar,
     TallerResumen,
 )
+from app.schemas.usuario import MessageResponse
 
 _LONGITUD_PASSWORD = 12
 
@@ -218,12 +220,28 @@ def reactivar(db: Session, taller_id: int) -> TallerResumen:
     return _resumen(db, taller, repository.conteos_por_taller(db))
 
 
-def restablecer_password(db: Session, user_id: int) -> PasswordTemporalResponse:
-    """Nueva contraseña temporal y token_version +1: cierra las sesiones."""
+def restablecer_password(db: Session, user_id: int) -> MessageResponse:
+    """Nueva contraseña temporal y token_version +1: cierra las sesiones.
+
+    La temporal viaja SOLO por correo al dueño de la cuenta: si volviera en la
+    respuesta, el superadmin podría entrar como el administrador del taller sin
+    su consentimiento ni acceso de soporte (docs/Plataforma.md). Primero se
+    manda el correo: si no sale, la contraseña no cambia y nadie queda afuera."""
     user = repository.get_personal(db, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
     temporal = _password_temporal()
+    envio = anyio.from_thread.run(
+        enviar_password_temporal, user.email, f"{user.nombre} {user.apellido}", temporal
+    )
+    if envio.resultado != "enviado":
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=(
+                "No se pudo enviar el correo con la contraseña temporal; la contraseña no cambió. "
+                "Revisá la configuración de email."
+            ),
+        )
     users_repository.update(
         db,
         user,
@@ -232,7 +250,7 @@ def restablecer_password(db: Session, user_id: int) -> PasswordTemporalResponse:
             "token_version": user.token_version + 1,
         },
     )
-    return PasswordTemporalResponse(password_temporal=temporal)
+    return MessageResponse(detail=f"Enviamos una contraseña temporal a {user.email}")
 
 
 def cerrar_sesiones(db: Session, user_id: int) -> SesionesResponse:

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Login from '@/pages/Login'
+import { marcarSesionVencida, olvidarSesionVencida } from '@/lib/sesion'
 import LlaveContacto from '@/components/ilustraciones/LlaveContacto'
 import TallerLogin from '@/components/ilustraciones/TallerLogin'
 
@@ -30,6 +31,16 @@ function completar() {
 describe('Login', () => {
   beforeEach(() => {
     login.mockReset()
+    olvidarSesionVencida()
+  })
+
+  it('si la sesión venció lo avisa una sola vez', () => {
+    marcarSesionVencida()
+    const { unmount } = renderLogin()
+    expect(screen.getByText(/Tu sesión venció/)).toBeInTheDocument()
+    unmount()
+    renderLogin()
+    expect(screen.queryByText(/Tu sesión venció/)).not.toBeInTheDocument()
   })
 
   it('envía con el botón "Arrancar" y entra a Hoy', async () => {

@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Request
 
 from app.api.v1.users import service
 from app.core.dependencies import CurrentUser, DbSession
@@ -8,6 +10,7 @@ from app.schemas.usuario import (
     ActivacionInfo,
     ActivacionRequest,
     LoginRequest,
+    MessageResponse,
     TokenResponse,
     UsuarioResponse,
 )
@@ -35,14 +38,42 @@ def me(current_user: CurrentUser) -> Usuario:
     return current_user
 
 
-@router.get(
-    "/activacion",
+@router.post(
+    "/logout",
+    response_model=MessageResponse,
+    summary="Cerrar sesión",
+)
+def logout(current_user: CurrentUser, db: DbSession) -> MessageResponse:
+    """Invalida en el servidor los tokens del usuario (ver users.service.cerrar_sesion)."""
+    service.cerrar_sesion(db, current_user)
+    return MessageResponse(detail="Sesión cerrada")
+
+
+@router.post(
+    "/activacion/info",
     response_model=ActivacionInfo,
     summary="Datos del cliente invitado",
 )
 @limiter.limit("5/minute")
-def info_activacion(request: Request, token: str, db: DbSession) -> ActivacionInfo:
-    """Con el enlace del correo: devuelve los datos que el cliente tiene que confirmar."""
+def info_activacion(
+    request: Request,
+    token: Annotated[str, Body(embed=True, max_length=2048)],
+    db: DbSession,
+) -> ActivacionInfo:
+    """Con el enlace del correo: devuelve los datos que el cliente tiene que confirmar.
+    El token va en el cuerpo y no en la URL, así no queda en los logs del proxy."""
+    return service.info_activacion(db, token)
+
+
+@router.get(
+    "/activacion",
+    response_model=ActivacionInfo,
+    summary="Datos del cliente invitado (obsoleto: usar POST /activacion/info)",
+    deprecated=True,
+)
+@limiter.limit("5/minute")
+def info_activacion_por_url(request: Request, token: str, db: DbSession) -> ActivacionInfo:
+    """Compatibilidad con un frontend anterior: deja el token en los logs."""
     return service.info_activacion(db, token)
 
 

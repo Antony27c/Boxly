@@ -152,7 +152,9 @@ describe('PlataformaTaller', () => {
     plataforma.suspenderTaller.mockResolvedValue({ ...DETALLE, estado: 'suspendido' })
     plataforma.reactivarTaller.mockResolvedValue(DETALLE)
     plataforma.actualizarTaller.mockResolvedValue({ ...DETALLE, nombre: 'Taller Norte Sur' })
-    plataforma.restablecerPassword.mockResolvedValue({ password_temporal: 'Tmp98765' })
+    plataforma.restablecerPassword.mockResolvedValue({
+      detail: 'Enviamos una contraseña temporal a ana@norte.com',
+    })
     plataforma.cerrarSesiones.mockResolvedValue({ detail: 'Se cerraron las sesiones.' })
     suscripciones.obtenerSuscripcion.mockResolvedValue(SUSCRIPCION)
     suscripciones.listarPlanes.mockResolvedValue([SUSCRIPCION.plan])
@@ -239,7 +241,7 @@ describe('PlataformaTaller', () => {
     expect(await screen.findByText('Datos del taller guardados.')).toBeInTheDocument()
   })
 
-  it('restablecer contraseña muestra la temporal una sola vez', async () => {
+  it('restablecer contraseña avisa que la temporal se mandó por correo y no la muestra', async () => {
     montar()
     await esperarDetalle()
 
@@ -250,8 +252,8 @@ describe('PlataformaTaller', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Restablecer' }))
 
     await waitFor(() => expect(plataforma.restablecerPassword).toHaveBeenCalledWith(11, 'tok'))
-    expect(await screen.findByText('Tmp98765')).toBeInTheDocument()
-    expect(screen.getByText(/es la única vez que se muestra/)).toBeInTheDocument()
+    expect(await screen.findByText('Enviamos una contraseña temporal a ana@norte.com')).toBeInTheDocument()
+    expect(screen.queryByText(/es la única vez que se muestra/)).not.toBeInTheDocument()
   })
 
   it('cerrar sesiones pide confirmación y llama al servicio', async () => {

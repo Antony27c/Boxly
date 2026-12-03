@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Field from '@/components/ui/Field'
 import Loader from '@/components/ui/Loader'
 import Logo from '@/components/ui/Logo'
 import { useAuth } from '@/context/AuthContext'
-import { authApi } from '@/lib/api'
+import { authService } from '@/services/auth'
 import { inicioSegunRol } from '@/routes/navegacion'
 
 function validarClave(password, repetida) {
@@ -20,9 +20,20 @@ function validarClave(password, repetida) {
   return errores
 }
 
+/* El enlace nuevo trae el token en el fragmento (#token=…), que el navegador
+   no manda al servidor y no queda en los logs; los enlaces ya enviados lo
+   traen en la query (?token=…) y siguen andando. */
+function tokenDelEnlace({ hash, search }) {
+  return (
+    new URLSearchParams(hash.replace(/^#/, '')).get('token') ??
+    new URLSearchParams(search).get('token') ??
+    ''
+  )
+}
+
 export default function ActivarCuenta() {
-  const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
+  const location = useLocation()
+  const [token] = useState(() => tokenDelEnlace(location))
   const { login } = useAuth()
   const navigate = useNavigate()
 
@@ -40,10 +51,15 @@ export default function ActivarCuenta() {
   const [errorApi, setErrorApi] = useState('')
   const [enviando, setEnviando] = useState(false)
 
+  // El token sale de la barra de direcciones (y del historial) apenas se lee.
+  useEffect(() => {
+    if (location.hash || location.search) navigate(location.pathname, { replace: true })
+  }, [location, navigate])
+
   useEffect(() => {
     if (!token) return
     let vigente = true
-    authApi
+    authService
       .activacionInfo(token)
       .then((datos) => vigente && setCliente(datos))
       .catch((error) => {
@@ -67,7 +83,7 @@ export default function ActivarCuenta() {
     setEnviando(true)
     setErrorApi('')
     try {
-      await authApi.activar({ token, password, confirmo_datos: true })
+      await authService.activar({ token, password, confirmo_datos: true })
       const usuario = await login({ email: cliente.email, password })
       navigate(inicioSegunRol(usuario?.rol), { replace: true })
     } catch (error) {

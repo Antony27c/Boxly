@@ -8,6 +8,7 @@ from app.api.v1.suscripcion.service import personal_activo
 from app.api.v1.users import repository
 from app.core.config import get_settings
 from app.core.errores import LIMITE_PERSONAL, ErrorConCodigo
+from app.core.rate_limit import intentos_login
 from app.core.security import (
     create_access_token,
     decode_invitation_token,
@@ -96,6 +97,14 @@ def crear_cuenta_con_dni(db: Session, cliente: Cliente) -> Usuario | None:
 
 
 def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
+    if intentos_login.bloqueado(data.email):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Demasiados intentos fallidos con este correo. "
+                f"Probá de nuevo en {intentos_login.VENTANA_MINUTOS} minutos."
+            ),
+        )
     user = repository.get_by_email(db, data.email)
     if user is None and get_settings().cliente_password_dni:
         # Cliente que todavía no tiene cuenta: la primera vez entra con su correo y su DNI.
@@ -113,6 +122,7 @@ def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
     hash_a_verificar = user.password_hash if user is not None else _HASH_DUMMY
     password_ok = verify_password(data.password, hash_a_verificar)
     if user is None or not password_ok:
+        intentos_login.registrar_fallo(data.email)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o contraseña incorrectos",
@@ -123,12 +133,22 @@ def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Usuario deshabilitado",
         )
+    intentos_login.limpiar(data.email)
     token = create_access_token(
         subject=user.id,
         extra_claims={"rol": user.rol.value, "email": user.email},
         token_version=user.token_version,
     )
     return TokenResponse(access_token=token, usuario=_to_response(user))
+
+
+def cerrar_sesion(db: Session, user: Usuario) -> None:
+    """Logout del lado del servidor: sube token_version y todos los JWT emitidos
+    hasta ahora dejan de valer (en todos los dispositivos del usuario). Un
+    logout por token (lista de jti revocados) necesitaría una tabla nueva; con
+    tokens de 60 minutos y un solo dispositivo por persona en el uso normal, no
+    compensa."""
+    repository.update(db, user, {"token_version": user.token_version + 1})
 
 
 def _cliente_de_invitacion(db: Session, token: str) -> Cliente:

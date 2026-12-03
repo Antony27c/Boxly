@@ -127,8 +127,9 @@ def _enviar_invitacion(db: Session, cliente_id: int):
             detail="Ese correo ya pertenece a otro usuario del sistema.",
         )
     enlace = (
+        # En el fragmento (#): el navegador no lo manda al servidor y no queda en los logs.
         f"{get_settings().frontend_url.rstrip('/')}/activar"
-        f"?token={create_invitation_token(cliente.id, cliente.email)}"
+        f"#token={create_invitation_token(cliente.id, cliente.email)}"
     )
     return anyio.from_thread.run(
         enviar_invitacion_portal, cliente.email, f"{cliente.nombre} {cliente.apellido}", enlace

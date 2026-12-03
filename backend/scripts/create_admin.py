@@ -20,10 +20,28 @@ import os
 import sys
 
 from app.api.v1.users import repository
+from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.models.usuario import RolUsuario
+
+# Claves de ejemplo que circulan en la documentación y los .env de muestra.
+_PLACEHOLDERS = {"cambiar-esta-clave", "admin123", "demo1234", "password", "changeme"}
+_MINIMO_PROD = 12
+
+
+def problema_de_password(password: str) -> str | None:
+    """En producción: sin placeholders conocidos, 12+ caracteres, letras y números."""
+    if not get_settings().es_produccion:
+        return None
+    if password.lower() in _PLACEHOLDERS:
+        return "es una clave de ejemplo; elegí una propia"
+    if len(password) < _MINIMO_PROD:
+        return f"en producción tiene que tener al menos {_MINIMO_PROD} caracteres"
+    if password.isdigit() or password.isalpha():
+        return "tiene que combinar letras y números"
+    return None
 
 
 def main() -> int:
@@ -57,6 +75,10 @@ def main() -> int:
         if password != getpass.getpass("Repetí la contraseña: "):
             print("ERROR: las contraseñas no coinciden.", file=sys.stderr)
             return 1
+    problema = problema_de_password(password)
+    if problema:
+        print(f"ERROR: la contraseña {problema}.", file=sys.stderr)
+        return 1
     nombre = os.getenv("BOXLY_ADMIN_NOMBRE", "Admin")
     apellido = os.getenv("BOXLY_ADMIN_APELLIDO", "Boxly")
 

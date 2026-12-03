@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { authService } from '@/services/auth'
 import { setUnauthorizedHandler } from '../lib/api'
-import { limpiarSesion } from '@/lib/sesion'
+import { limpiarSesion, marcarSesionVencida, olvidarSesionVencida } from '@/lib/sesion'
 
 const CLAVE_TOKEN = 'boxly_token'
 const CLAVE_USUARIO = 'boxly_usuario'
@@ -32,6 +32,28 @@ export function AuthProvider({ children }) {
   })
   const [cargandoSesion, setCargandoSesion] = useState(Boolean(localStorage.getItem(CLAVE_TOKEN)))
   const recienLogueado = useRef(false)
+  // Token vigente para los handlers (401, vencimiento) sin re-suscribirlos.
+  const tokenActual = useRef(token)
+
+  const cerrarLocal = useCallback(() => {
+    tokenActual.current = null
+    localStorage.removeItem(CLAVE_TOKEN)
+    localStorage.removeItem(CLAVE_USUARIO)
+    setCargandoSesion(false)
+    setToken(null)
+    setUsuario(null)
+    // Modo soporte, cachés de servicios: nada del usuario anterior sobrevive.
+    limpiarSesion()
+  }, [])
+
+  /* La sesión se cayó sola (venció el JWT o el servidor respondió 401): Login
+     avisa por qué volvió a aparecer. Sin token no hay nada que vencer (por
+     ejemplo, el 401 de la llamada a /auth/logout después de salir). */
+  const sesionVencida = useCallback(() => {
+    if (!tokenActual.current) return
+    marcarSesionVencida()
+    cerrarLocal()
+  }, [cerrarLocal])
 
   useEffect(() => {
     if (!token) return
@@ -53,11 +75,7 @@ export function AuthProvider({ children }) {
         // suspendida o en solo lectura) no tiene que cerrar la sesión: la
         // pantalla muestra el bloqueo y la persona sigue logueada.
         if (error.status !== 401) return
-        setToken(null)
-        setUsuario(null)
-        localStorage.removeItem(CLAVE_TOKEN)
-        localStorage.removeItem(CLAVE_USUARIO)
-        limpiarSesion()
+        sesionVencida()
       })
       .finally(() => {
         if (vigente) setCargandoSesion(false)
@@ -65,43 +83,46 @@ export function AuthProvider({ children }) {
     return () => {
       vigente = false
     }
-  }, [token])
+  }, [token, sesionVencida])
 
   const login = useCallback(async ({ email, password }) => {
     const datos = await authService.login({ email, password })
     localStorage.setItem(CLAVE_TOKEN, datos.access_token)
     localStorage.setItem(CLAVE_USUARIO, JSON.stringify(datos.usuario))
     recienLogueado.current = true
+    tokenActual.current = datos.access_token
+    olvidarSesionVencida()
     setCargandoSesion(false)
     setToken(datos.access_token)
     setUsuario(datos.usuario)
     return datos.usuario
   }, [])
 
+  /* Salida pedida por la persona: se cierra local primero (no espera a la red)
+     y después se avisa al servidor para que el token deje de valer. Va después
+     de limpiarSesion() para que no salga con el header del modo soporte. Si
+     la red falla, el token vence solo. */
   const logout = useCallback(() => {
-    localStorage.removeItem(CLAVE_TOKEN)
-    localStorage.removeItem(CLAVE_USUARIO)
-    setCargandoSesion(false)
-    setToken(null)
-    setUsuario(null)
-    // Modo soporte, cachés de servicios: nada del usuario anterior sobrevive.
-    limpiarSesion()
-  }, [])
+    const token = tokenActual.current
+    olvidarSesionVencida()
+    cerrarLocal()
+    if (token) authService.logout(token).catch(() => {})
+  }, [cerrarLocal])
 
   useEffect(() => {
-    setUnauthorizedHandler(logout)
-  }, [logout])
+    setUnauthorizedHandler(sesionVencida)
+  }, [sesionVencida])
 
   useEffect(() => {
     if (!token) return
     const vence = vencimientoDelToken(token)
     if (!vence) return
     const temporizador = setTimeout(
-      logout,
+      sesionVencida,
       Math.min(Math.max(vence - Date.now(), 0), MAXIMO_DELAY_TIMEOUT),
     )
     return () => clearTimeout(temporizador)
-  }, [token, logout])
+  }, [token, sesionVencida])
 
   const valor = useMemo(
     () => ({ token, usuario, autenticado: Boolean(token), cargandoSesion, login, logout }),

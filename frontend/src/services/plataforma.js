@@ -33,9 +33,9 @@ export const plataformaService = {
 
   reactivarTaller: (id, token) => api.post(`${RECURSO}/talleres/${id}/reactivar`, {}, token),
 
-  /* Acciones sobre el personal del taller (no sobre clientes): devuelven una
-     contraseña temporal que se muestra una sola vez, o confirman el cierre
-     de sesiones. */
+  /* Acciones sobre el personal del taller (no sobre clientes). El reset manda
+     la contraseña temporal por correo a la persona y devuelve solo { detail }:
+     el superadmin nunca la ve. Cerrar sesiones también responde { detail }. */
   restablecerPassword: (id, token) =>
     api.post(`${RECURSO}/usuarios/${id}/restablecer-password`, {}, token),
 
