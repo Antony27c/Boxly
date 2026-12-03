@@ -191,3 +191,39 @@ def test_el_estado_del_sistema_reconoce_el_proveedor_de_correo(monkeypatch, conf
     monkeypatch.setattr(email_core, "get_settings", lambda: fake)
     monkeypatch.setattr(sistema_service, "get_settings", lambda: fake)
     assert sistema_service.SistemaService()._integraciones().email is esperado
+
+
+def test_los_motivos_de_varios_pagos_se_cargan_con_una_sola_query(datos):
+    """cargar_motivos resuelve el lote sin una query de auditoría por pago."""
+    from sqlalchemy import event
+
+    with SessionLocal() as db:
+        orden = db.get(Orden, datos["orden"])
+        for _ in range(3):
+            pago = Pago(orden_id=orden.id, monto=Decimal("10000.00"), estado="duplicado",
+                        medio="mercadopago")
+            db.add(pago)
+            db.flush()
+            db.add(Auditoria(taller_id=1, metodo="POST", ruta="/api/v1/pagos/webhook",
+                             entidad="pago", entidad_id=pago.id, estado_http=200,
+                             detalle=motivos.detalle_con_motivo("cobro_anulado", "x")))
+        db.commit()
+        pagos = list(db.get(Orden, datos["orden"]).pagos)
+        consultas = []
+        evento = lambda conn, cur, stmt, *a: consultas.append(stmt)  # noqa: E731
+        event.listen(engine, "before_cursor_execute", evento)
+        try:
+            motivos.cargar_motivos(db, pagos)
+        finally:
+            event.remove(engine, "before_cursor_execute", evento)
+        assert [p.motivo_devolucion for p in pagos].count("cobro_anulado") == 3
+        assert len([q for q in consultas if "auditoria" in q.lower()]) == 1
+
+
+def test_un_pago_sin_motivo_cargado_no_consulta_nada(datos):
+    from app.schemas.pago import PagoResponse
+
+    with SessionLocal() as db:
+        pago = db.get(Pago, datos["viejo"])
+        pago.estado = "duplicado"
+        assert PagoResponse.model_validate(pago).motivo_devolucion is None

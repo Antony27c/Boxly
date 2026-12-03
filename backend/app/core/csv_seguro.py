@@ -1,7 +1,8 @@
 """Escritura de CSV sin inyección de fórmulas.
 
 Excel, LibreOffice y Google Sheets interpretan como fórmula una celda que
-empieza con ``=``, ``+``, ``-`` o ``@`` (y también con tab o CR delante). Los
+empieza con ``=``, ``+``, ``-`` o ``@`` (y también con tab o CR delante). Excel
+también la evalúa si hay espacios antes del signo (``"  =1+1"``). Los
 CSV que exporta Boxly llevan datos que escribió cualquiera (un email intentado
 en el login, el nombre de un cliente), así que toda celda de texto peligrosa se
 antepone con ``'``: la planilla la muestra como texto y no la ejecuta.
@@ -21,7 +22,7 @@ def neutralizar_celda(valor):
     Los números quedan como están: un ``-5`` numérico no es una fórmula y
     prefijarlo rompería la columna.
     """
-    if isinstance(valor, str) and valor.startswith(_INICIOS_PELIGROSOS):
+    if isinstance(valor, str) and valor.lstrip(" ").startswith(_INICIOS_PELIGROSOS):
         return "'" + valor
     return valor
 

@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.core.email import enviar_password_temporal
 from app.core.security import hash_password
 from app.db.session import fijar_taller
+from app.db.tipos import a_utc
 from app.models import AccesoSoporte, ConfiguracionTaller, Plan, Taller, Usuario
 from app.models.usuario import RolUsuario
 from app.schemas.paginacion import ParametrosPagina
@@ -51,12 +52,8 @@ def _password_temporal() -> str:
     return "".join(caracteres)
 
 
-def _a_utc(dt: datetime) -> datetime:
-    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
-
-
 def _es_vigente(acceso: AccesoSoporte, ahora: datetime) -> bool:
-    return _a_utc(acceso.desde) <= ahora < _a_utc(acceso.hasta) and acceso.revocado_en is None
+    return a_utc(acceso.desde) <= ahora < a_utc(acceso.hasta) and acceso.revocado_en is None
 
 
 def _acceso_response(db: Session, acceso: AccesoSoporte, ahora: datetime) -> AccesoSoporteResponse:

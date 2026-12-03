@@ -2,12 +2,18 @@
 orden no pudo acreditarlo.
 
 El código queda al principio del detalle de la fila de auditoría que escribe
-``service._marcar_duplicado`` (``[motivo=<código>] ...``) y ``PagoResponse``
-lo lee de ahí. Las filas anteriores a este formato se deducen del estado de la
-orden (``motivo_devolucion``).
+``service._marcar_duplicado`` (``[motivo=<código>] ...``). Las filas anteriores
+a este formato se deducen del estado de la orden.
+
+``cargar_motivos`` resuelve el motivo de una lista de pagos con una sola query y
+lo deja en ``pago.motivo_devolucion``, que es el atributo que lee
+``PagoResponse``: todo service que devuelva pagos a la API lo llama antes de
+serializar. Sin cargar, el schema responde ``None`` (no consulta nada).
 """
+from collections.abc import Iterable
+
 from sqlalchemy import select
-from sqlalchemy.orm import object_session
+from sqlalchemy.orm import Session
 
 from app.models.auditoria import Auditoria
 
@@ -46,23 +52,29 @@ def _motivo_por_estado(pago) -> str | None:
     return None
 
 
-def motivo_devolucion(pago) -> str | None:
-    """Motivo de un pago 'duplicado': el de su auditoría o, sin ella, el estado."""
-    if pago.estado != "duplicado":
-        return None
-    db = object_session(pago)
-    if db is not None:
-        detalle = db.scalar(
-            select(Auditoria.detalle)
-            .where(
-                Auditoria.entidad == "pago",
-                Auditoria.entidad_id == pago.id,
-                Auditoria.detalle.startswith(_PREFIJO),
-            )
-            .order_by(Auditoria.id.desc())
-            .limit(1)
+def cargar_motivos(db: Session, pagos: Iterable) -> None:
+    """Deja ``motivo_devolucion`` en cada pago 'duplicado' (los demás, None).
+
+    Una query para todos: el código del detalle de auditoría más reciente de
+    cada pago o, sin ese registro, el que se deduce del estado de la orden."""
+    pagos = list(pagos)
+    duplicados = [p for p in pagos if p.estado == "duplicado"]
+    for pago in pagos:
+        pago.motivo_devolucion = None
+    if not duplicados:
+        return
+    detalles = db.execute(
+        select(Auditoria.entidad_id, Auditoria.detalle)
+        .where(
+            Auditoria.entidad == "pago",
+            Auditoria.entidad_id.in_([p.id for p in duplicados]),
+            Auditoria.detalle.startswith(_PREFIJO),
         )
-        codigo = motivo_de_detalle(detalle)
-        if codigo is not None:
-            return codigo
-    return _motivo_por_estado(pago)
+        .order_by(Auditoria.id)
+    )
+    # Orden ascendente: la fila más reciente pisa a las anteriores.
+    por_pago = {entidad_id: detalle for entidad_id, detalle in detalles}
+    for pago in duplicados:
+        pago.motivo_devolucion = (
+            motivo_de_detalle(por_pago.get(pago.id)) or _motivo_por_estado(pago)
+        )

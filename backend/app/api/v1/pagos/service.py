@@ -246,8 +246,13 @@ def crear_pago(db: Session, usuario: Usuario, orden_id: int) -> PreferenciaPagoR
     )
 
 
+def _respuesta(db: Session, pago: Pago) -> PagoResponse:
+    motivos.cargar_motivos(db, [pago])
+    return PagoResponse.model_validate(pago)
+
+
 def get_pago(db: Session, usuario: Usuario, pago_id: int) -> PagoResponse:
-    return PagoResponse.model_validate(_pago_del_usuario(db, usuario, pago_id))
+    return _respuesta(db, _pago_del_usuario(db, usuario, pago_id))
 
 
 def _consultar_mp(token: str, payment_id: str) -> dict:
@@ -463,7 +468,7 @@ def confirmar_pago(db: Session, usuario: Usuario, pago_id: int, payment_id: str)
             _actualizar_desde_mp(db, pago, info, payment_id, origen="confirmar")
             db.commit()
             db.refresh(pago)
-    return PagoResponse.model_validate(pago)
+    return _respuesta(db, pago)
 
 
 def simular_pago(db: Session, usuario: Usuario, pago_id: int, estado: str) -> PagoResponse:
@@ -480,4 +485,4 @@ def simular_pago(db: Session, usuario: Usuario, pago_id: int, estado: str) -> Pa
     _aplicar_estado(pago, estado, f"simulado-{pago.id}")
     db.commit()
     db.refresh(pago)
-    return PagoResponse.model_validate(pago)
+    return _respuesta(db, pago)

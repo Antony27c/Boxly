@@ -1,5 +1,4 @@
 from datetime import date, datetime, time
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +8,7 @@ from app.api.v1.clientes import repository as clientes_repository
 from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.turnos import repository
 from app.api.v1.vehiculos import repository as vehiculos_repository
+from app.core.suscripcion import ZONA_ARGENTINA
 from app.models.usuario import Usuario
 from app.schemas.turno import (
     TurnoCreate,
@@ -18,8 +18,6 @@ from app.schemas.turno import (
 )
 
 HORAS_TURNO = (8, 10, 12, 14, 16)
-
-ZONA_TALLER = ZoneInfo("America/Argentina/Buenos_Aires")
 
 # Estados del schema (DER §3.7): el turno avanza hacia completado y se puede
 # cancelar desde cualquier estado no terminal; completado y cancelado son
@@ -39,7 +37,7 @@ def _normalizar_horario(fecha_hora: datetime) -> datetime:
     superposición comparan contra lo que queda guardado."""
     if fecha_hora.tzinfo is None:
         return fecha_hora
-    return fecha_hora.astimezone(ZONA_TALLER).replace(tzinfo=None)
+    return fecha_hora.astimezone(ZONA_ARGENTINA).replace(tzinfo=None)
 
 
 def _validar_horario(fecha_hora) -> None:

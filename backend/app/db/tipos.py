@@ -15,6 +15,13 @@ from sqlalchemy.types import TypeDecorator
 from app.core.suscripcion import ZONA_ARGENTINA as ZONA_TALLER
 
 
+def a_utc(fecha: datetime) -> datetime:
+    """Instante en UTC con zona: un naive se asume UTC (así guarda SQLite)."""
+    if fecha.tzinfo is None:
+        return fecha.replace(tzinfo=timezone.utc)
+    return fecha.astimezone(timezone.utc)
+
+
 class FechaHoraUTC(TypeDecorator):
     """DateTime que siempre devuelve un ``datetime`` con ``tzinfo=UTC``.
 
@@ -44,9 +51,7 @@ class FechaHoraUTC(TypeDecorator):
     def process_result_value(self, value, dialect):
         if value is None or not isinstance(value, datetime):
             return value
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+        return a_utc(value)
 
 
 class FechaHoraTaller(TypeDecorator):

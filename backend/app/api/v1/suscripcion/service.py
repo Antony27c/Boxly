@@ -336,7 +336,7 @@ def _pago_por_mp_id(db: Session, taller_id: int, mp_payment_id: str) -> PagoSusc
 
 
 def _actualizar_estado(
-    taller: Taller, pago: PagoSuscripcion, estado: str, meses: int
+    db: Session, taller: Taller, pago: PagoSuscripcion, estado: str, meses: int
 ) -> PagoSuscripcion | None:
     """El mismo cobro avisado otra vez (p. ej. pendiente y después aprobado).
     Al aprobarse recalcula el período y extiende el vencimiento. None si el
@@ -348,7 +348,7 @@ def _actualizar_estado(
         pago.periodo_desde, pago.periodo_hasta = periodo_siguiente(
             taller.suscripcion_vence_en, meses
         )
-        aplicar_pago_aprobado(taller, pago.periodo_hasta)
+        aplicar_pago_aprobado(db, taller, pago.periodo_hasta, pago.monto)
     return pago
 
 
@@ -396,7 +396,7 @@ def registrar_pago(
     if mp_payment_id is not None:
         existente = _pago_por_mp_id(db, taller_id, mp_payment_id)
         if existente is not None:
-            return _actualizar_estado(taller, existente, estado, meses)
+            return _actualizar_estado(db, taller, existente, estado, meses)
     desde, hasta = periodo_siguiente(taller.suscripcion_vence_en, meses, fecha)
     pago = PagoSuscripcion(
         taller_id=taller_id,
@@ -426,10 +426,10 @@ def registrar_pago(
         if existente is None:
             return None
         return _actualizar_estado(
-            _taller_bloqueado(db, taller_id) or taller, existente, estado, meses
+            db, _taller_bloqueado(db, taller_id) or taller, existente, estado, meses
         )
     if estado == EstadoPagoSuscripcion.aprobado:
-        aplicar_pago_aprobado(taller, hasta)
+        aplicar_pago_aprobado(db, taller, hasta, monto)
     return pago
 
 
@@ -461,14 +461,22 @@ def registrar_pago_manual(
     return pago
 
 
-def aplicar_pago_aprobado(taller: Taller, pagado_hasta: date) -> None:
-    """Un pago aprobado extiende el vencimiento, aplica el plan que el taller
-    eligió para el próximo período y, si el taller era demo o piloto, lo pasa
-    a pago (docs/Oferta.md)."""
+def aplicar_pago_aprobado(
+    db: Session, taller: Taller, pagado_hasta: date, monto: Decimal
+) -> None:
+    """Un pago aprobado extiende el vencimiento y, si el taller era demo o
+    piloto, lo pasa a pago (docs/Oferta.md).
+
+    El plan elegido para el próximo período solo se aplica si el monto pagado
+    es el de ese plan (misma regla que los cobros de Mercado Pago, ver
+    ``plan_a_cobrar``). Un pago manual cargado al precio del plan vigente
+    extiende igual, pero no compra el plan nuevo: el cambio queda pendiente
+    para el pago que sí lo cubra."""
     taller.suscripcion_vence_en = pagado_hasta
     taller.tipo_acceso = ACCESO_PAGO
-    if taller.plan_proximo_codigo is not None:
-        taller.plan_codigo = taller.plan_proximo_codigo
+    proximo = plan_proximo(db, taller)
+    if proximo is not None and monto == proximo.precio_mensual:
+        taller.plan_codigo = proximo.codigo
         taller.plan_proximo_codigo = None
 
 

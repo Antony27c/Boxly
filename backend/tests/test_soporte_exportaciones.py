@@ -24,6 +24,7 @@ from app.models import (
     Usuario,
     Vehiculo,
 )
+from app.models.imagen_orden import ImagenOrden
 from app.models.usuario import RolUsuario
 
 PASSWORD = "Clave1234"
@@ -143,3 +144,22 @@ def test_soporte_enmascara_email_e_ip_de_la_auditoria(api, datos):
     assert fila["usuario_email"] == "****.com"
     assert fila["ip"] == "****.0.7"
     assert "admin1@x.com" not in r.text
+
+
+def test_soporte_no_recibe_urls_de_las_fotos_de_la_orden(api, datos):
+    """La URL firmada de /uploads/s/* no se audita ni lleva identidad: en modo
+    soporte la foto sale sin url (el taller sí la ve)."""
+    with SessionLocal() as db:
+        db.add(ImagenOrden(orden_id=datos["orden_id"], etapa="pendiente",
+                           url=f"/uploads/ordenes/{datos['orden_id']}/foto.jpg"))
+        db.commit()
+    ruta = f"/api/v1/ordenes/{datos['orden_id']}/imagenes"
+
+    r = api.get(ruta, headers=datos["admin"])
+    assert r.status_code == 200
+    assert r.json()[0]["url"].startswith("/uploads/")
+
+    r = api.get(ruta, headers=datos["soporte"])
+    assert r.status_code == 200
+    assert r.json()[0]["url"] is None
+    assert "/uploads/" not in r.text
