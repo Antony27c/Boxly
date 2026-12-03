@@ -10,7 +10,10 @@ Desde P2 también registra los GET/HEAD cuando la request va en modo soporte
 del usuario en cada fila.
 
 El registro nunca cambia la respuesta: cualquier excepción se loguea con
-logger.exception y se sigue de largo. En POST /api/v1/auth/login se lee el
+logger.exception y se sigue de largo. La escritura corre en un hilo del pool
+(``anyio.to_thread``) para no frenar el event loop con el INSERT, y va en un
+``finally``: una request que termina en una excepción (el 500 que arma
+ServerErrorMiddleware más afuera) también queda auditada. En POST /api/v1/auth/login se lee el
 body (sin consumirlo para la app) y se guarda solo el email intentado, si
 tiene forma de email (ver ``_email_valido``).
 
@@ -21,10 +24,12 @@ import json
 import logging
 import urllib.parse
 
+import anyio
 from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import func, select
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.enmascarado import DESCARGA_BLOQUEADA
 from app.core.ip import ip_de_scope
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
@@ -207,10 +212,21 @@ class AuditoriaMiddleware:
                 estado_http = int(mensaje.get("status", 0))
             await send(mensaje)
 
-        await self.app(scope, receive_app, send_envuelto)
-        self._registrar(
-            scope, ruta, estado_http, bytes(cuerpo_login) if es_login else None
-        )
+        try:
+            await self.app(scope, receive_app, send_envuelto)
+        except Exception:
+            # La respuesta la arma ServerErrorMiddleware (más externo): 500.
+            if not estado_http:
+                estado_http = 500
+            raise
+        finally:
+            # Blindado: si la request se cancela (el cliente cortó) el registro
+            # igual termina.
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(
+                    self._registrar,
+                    scope, ruta, estado_http, bytes(cuerpo_login) if es_login else None,
+                )
 
     def _registrar(self, scope: Scope, ruta: str, estado_http: int, cuerpo: bytes | None) -> None:
         try:
@@ -218,8 +234,11 @@ class AuditoriaMiddleware:
             with SessionLocal() as db:
                 usuario_id, usuario_email, rol = _usuario(scope)
                 # Modo soporte real (acceso vigente validado por dependencies)
-                # y respuesta que no es el 403 del propio modo soporte.
-                soporte = _modo_soporte(scope) and estado_http != 403
+                # y respuesta que no es un 403, salvo la descarga que el
+                # enmascarado cambió por 403: esa lectura se intentó y se audita.
+                soporte = _modo_soporte(scope) and (
+                    estado_http != 403 or bool(scope["state"].get(DESCARGA_BLOQUEADA))
+                )
                 if metodo in _METODOS:
                     escribir = True
                 elif metodo in _METODOS_LECTURA:
