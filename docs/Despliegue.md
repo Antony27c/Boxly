@@ -5,8 +5,11 @@ las notas de configuración que conviene entender antes de tocar el servidor.
 
 ## Proxy e IP del cliente
 
-La auditoría guarda la IP de cada escritura, y hay límites por IP: el login (5 por
-minuto, `slowapi`) y el formulario de contacto de la landing (5 por hora). Todos sacan
+La auditoría guarda la IP de cada escritura, y hay límites por IP: el login, el cambio
+de clave y la activación de cuenta (5 por minuto cada uno, `slowapi`) y el formulario de contacto
+de la landing (5 por hora). El login suma un límite por correo (5 fallos en 15 minutos). Con
+`REDIS_URL` los contadores se comparten entre los workers de gunicorn; sin ella cada worker
+cuenta en su memoria. Todos sacan
 la IP de una sola función, `app/core/ip.py`, que devuelve la IP **de la conexión**
 (`request.client.host`).
 

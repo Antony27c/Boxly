@@ -4,7 +4,7 @@ Interfaz web del **Sistema de Gestión de Taller Mecánico**. React 18 + Vite + 
 
 ## Requisitos
 
-- Node.js 18+ (recomendado LTS)
+- Node.js 20 (la versión que usan la CI y el Dockerfile)
 - El backend corriendo (`uvicorn app.main:app` en `backend/`, API en `http://localhost:8000`)
 
 ## Setup
@@ -19,7 +19,7 @@ Variables de entorno (`.env`):
 
 | Variable | Default | Descripción |
 |----------|---------|-------------|
-| `VITE_API_URL` | `http://localhost:8000` | URL base de la API de Boxly |
+| `VITE_API_URL` | `http://localhost:8000` | URL base de la API de Boxly. Vacía = la API se llama al mismo origen (producción detrás de Caddy, o `npx vite --mode lan`) |
 
 La app queda en `http://localhost:5173` y hace login contra `POST {VITE_API_URL}/api/v1/auth/login`. El token JWT se guarda en `localStorage` (ver `src/context/AuthContext.jsx`).
 
@@ -30,6 +30,8 @@ La app queda en `http://localhost:5173` y hace login contra `POST {VITE_API_URL}
 | `npm run dev` | Servidor de desarrollo con HMR |
 | `npm run build` | Build de producción en `dist/` |
 | `npm run preview` | Sirve el build de producción localmente |
+| `npm test` | Tests con Vitest + Testing Library |
+| `npm run lint` | ESLint (en cero) |
 
 ## Estructura de carpetas
 
