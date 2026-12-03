@@ -20,6 +20,8 @@ import useRecurso from '@/hooks/useRecurso'
 import { clientesService } from '@/services/clientes'
 import { vehiculosService } from '@/services/vehiculos'
 
+const ESPERA_BUSQUEDA_MS = 300
+
 export default function Clientes() {
   const { token } = useAuth()
   const { avisar } = useToast()
@@ -35,25 +37,32 @@ export default function Clientes() {
   const [errorInvitacion, setErrorInvitacion] = useState('')
   const [invitando, setInvitando] = useState(null)
 
-  // Con búsqueda se trabaja con la lista completa (el filtro es del lado del
-  // cliente); si no, se pagina en el servidor.
-  const modoCompleto = busqueda.trim() !== ''
-  const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal } =
+  // La búsqueda la hace el servidor (?q=, paginada): con muchos clientes ya
+  // no se baja la lista completa para filtrarla acá. Se espera a que se deje
+  // de tipear y se vuelve a la primera página.
+  const [termino, setTermino] = useState('')
+  const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal, reiniciar } =
     usePaginacion()
+  useEffect(() => {
+    const nuevo = busqueda.trim()
+    if (nuevo === termino) return
+    const temporizador = setTimeout(() => {
+      setTermino(nuevo)
+      reiniciar()
+    }, ESPERA_BUSQUEDA_MS)
+    return () => clearTimeout(temporizador)
+  }, [busqueda, termino, reiniciar])
 
   // El total viaja con la página y se fija recién cuando useRecurso acepta la
   // respuesta: una respuesta lenta y vieja ya no pisa el total de la nueva.
   const cargarClientes = useCallback(
-    (t) => {
-      if (modoCompleto) return clientesService.listar(t).then((items) => ({ items, total: null }))
-      return clientesService.listarPaginado({ limit: limite, offset }, t)
-    },
-    [modoCompleto, limite, offset],
+    (t) => clientesService.listarPaginado({ limit: limite, offset, q: termino }, t),
+    [limite, offset, termino],
   )
   const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
 
   const { datos: paginaClientes, cargando, error, recargar } = useRecurso(cargarClientes)
-  const clientes = paginaClientes?.items
+  const filtrados = paginaClientes?.items ?? []
   useEffect(() => {
     if (paginaClientes?.total != null) setTotal(paginaClientes.total)
   }, [paginaClientes, setTotal])
@@ -81,17 +90,6 @@ export default function Clientes() {
     }
     return conteo
   }, [vehiculos])
-
-  const filtrados = useMemo(() => {
-    const termino = busqueda.trim().toLowerCase()
-    if (!termino) return clientes ?? []
-    return (clientes ?? []).filter((cliente) =>
-      [cliente.nombre, cliente.apellido, cliente.dni, cliente.telefono, cliente.email]
-        .join(' ')
-        .toLowerCase()
-        .includes(termino),
-    )
-  }, [clientes, busqueda])
 
   function abrirNuevo() {
     setAsistenteAbierto(true)
@@ -206,7 +204,7 @@ export default function Clientes() {
         </div>
       )}
 
-      {cargando && !clientes ? (
+      {cargando && !paginaClientes ? (
         <Loader texto="Cargando clientes…" />
       ) : error ? (
         <div className="mt-6 space-y-4">
@@ -325,7 +323,7 @@ export default function Clientes() {
         </div>
       )}
 
-      {!modoCompleto && paginas > 1 && !error && filtrados.length > 0 && (
+      {paginas > 1 && !error && filtrados.length > 0 && (
         <Paginacion
           className="mt-4"
           pagina={pagina}

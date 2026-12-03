@@ -8,15 +8,19 @@ import EncabezadoPagina from '@/components/ui/EncabezadoPagina'
 import Field from '@/components/ui/Field'
 import Loader from '@/components/ui/Loader'
 import Modal from '@/components/ui/Modal'
+import Paginacion from '@/components/ui/Paginacion'
 import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
 import FormularioVehiculo from '@/components/vehiculos/FormularioVehiculo'
 import TarjetaVehiculo from '@/components/vehiculos/TarjetaVehiculo'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
+import usePaginacion from '@/hooks/usePaginacion'
 import useRecurso from '@/hooks/useRecurso'
 import { clientesService } from '@/services/clientes'
 import { vehiculosService } from '@/services/vehiculos'
+
+const ESPERA_BUSQUEDA_MS = 300
 
 export default function Vehiculos() {
   const { token } = useAuth()
@@ -32,10 +36,36 @@ export default function Vehiculos() {
   const [errorEliminar, setErrorEliminar] = useState('')
   const [eliminando, setEliminando] = useState(false)
 
-  const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
+  // La búsqueda y el filtro por cliente los resuelve el servidor (?q=,
+  // ?cliente_id=), paginado: no se baja la lista completa para filtrarla acá.
+  const [termino, setTermino] = useState('')
+  const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal, reiniciar } =
+    usePaginacion()
+  useEffect(() => {
+    const nuevo = patente.trim()
+    if (nuevo === termino) return
+    const temporizador = setTimeout(() => {
+      setTermino(nuevo)
+      reiniciar()
+    }, ESPERA_BUSQUEDA_MS)
+    return () => clearTimeout(temporizador)
+  }, [patente, termino, reiniciar])
+
+  const cargarVehiculos = useCallback(
+    (t) =>
+      vehiculosService.listarPaginado(
+        { limit: limite, offset, q: termino, cliente_id: clienteFiltro },
+        t,
+      ),
+    [limite, offset, termino, clienteFiltro],
+  )
   const cargarClientes = useCallback((t) => clientesService.listar(t), [])
 
-  const { datos: vehiculos, cargando, error, recargar } = useRecurso(cargarVehiculos)
+  const { datos: paginaVehiculos, cargando, error, recargar } = useRecurso(cargarVehiculos)
+  const filtrados = paginaVehiculos?.items ?? []
+  useEffect(() => {
+    if (paginaVehiculos?.total != null) setTotal(paginaVehiculos.total)
+  }, [paginaVehiculos, setTotal])
   const {
     datos: clientes,
     error: errorClientes,
@@ -67,23 +97,13 @@ export default function Vehiculos() {
     return mapa
   }, [clientes])
 
-  const filtrados = useMemo(() => {
-    const termino = patente.trim().toUpperCase().replace(/\s/g, '')
-    return (vehiculos ?? []).filter((vehiculo) => {
-      const coincideCliente = !clienteFiltro || vehiculo.cliente_id === Number(clienteFiltro)
-      const coincidePatente =
-        !termino ||
-        vehiculo.patente.includes(termino) ||
-        `${vehiculo.marca} ${vehiculo.modelo}`.toUpperCase().includes(termino)
-      return coincideCliente && coincidePatente
-    })
-  }, [vehiculos, clienteFiltro, patente])
 
   function cambiarCliente(valor) {
     const proximos = new URLSearchParams(parametros)
     if (valor) proximos.set('cliente', valor)
     else proximos.delete('cliente')
     setParametros(proximos, { replace: true })
+    reiniciar()
   }
 
   function abrirNuevo() {
@@ -202,7 +222,7 @@ export default function Vehiculos() {
         </div>
       )}
 
-      {cargando && !vehiculos ? (
+      {cargando && !paginaVehiculos ? (
         <Loader texto="Cargando vehículos…" />
       ) : error ? (
         <div className="mt-6 space-y-4">
@@ -268,6 +288,18 @@ export default function Vehiculos() {
             )
           })}
         </ul>
+      )}
+
+      {paginas > 1 && !error && filtrados.length > 0 && (
+        <Paginacion
+          className="mt-4"
+          pagina={pagina}
+          paginas={paginas}
+          desde={desde}
+          hasta={hasta}
+          total={total}
+          onPagina={setPagina}
+        />
       )}
 
       <Modal

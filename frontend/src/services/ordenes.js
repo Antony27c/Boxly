@@ -126,18 +126,24 @@ export function pagosDuplicados(orden) {
 
 export const ETIQUETA_PAGO_A_DEVOLVER = 'Pago a devolver'
 
-/* Por qué no se acreditó, deducido de la orden (la API no manda el motivo;
-   queda en la auditoría): sin orden no se arriesga ninguno. */
-function motivoPagoADevolver(pago, orden) {
-  if (!orden) return 'que no se pudo acreditar'
-  const costo = montoDelServidor(orden.costo_final)
-  const monto = montoDelServidor(pago?.monto)
-  if (orden.pagada) return 'cuando ya estaba pagada'
-  if (costo == null) return 'después de anular el cobro'
-  if (monto != null && monto !== costo) {
-    return `por un monto distinto del cobro vigente ($ ${formatearMontoAR(costo)})`
+/* Por qué no se acreditó: el motivo lo manda el servidor en el pago
+   (`motivo_devolucion`, sale de la auditoría del cobro). Sin motivo no se
+   arriesga ninguno. */
+export function motivoPagoADevolver(pago, orden) {
+  switch (pago?.motivo_devolucion) {
+    case 'orden_pagada':
+      return 'cuando ya estaba pagada'
+    case 'cobro_anulado':
+      return 'después de anular el cobro'
+    case 'monto_distinto': {
+      const costo = montoDelServidor(orden?.costo_final)
+      return costo == null
+        ? 'por un monto distinto del cobro vigente'
+        : `por un monto distinto del cobro vigente ($ ${formatearMontoAR(costo)})`
+    }
+    default:
+      return 'que no se pudo acreditar'
   }
-  return 'que no se pudo acreditar'
 }
 
 // Texto del aviso de devolución: monto, fecha del cobro, por qué no se

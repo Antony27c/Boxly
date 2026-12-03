@@ -40,6 +40,9 @@ def _condiciones_filtro(q: str | None, mecanico_id: int | None) -> list:
             Cliente.nombre.ilike(patron)
             | Cliente.apellido.ilike(patron)
             | Cliente.dni.ilike(patron)
+            # Mismos campos que buscaba la pantalla de clientes en el navegador.
+            | Cliente.telefono.ilike(patron)
+            | Cliente.email.ilike(patron)
         )
     return condiciones
 

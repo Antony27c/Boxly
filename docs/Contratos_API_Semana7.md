@@ -14,7 +14,7 @@
 Acá quedan fijados los endpoints nuevos de la semana: ruta, método, quién puede usarlos, qué reciben y qué devuelven, con JSON de ejemplo.
 
 - **Backend (Antonio, Gabriel):** implementa exactamente estas rutas y formas de respuesta. Si algo tiene que cambiar, se actualiza este documento y se avisa al equipo.
-- **Frontend (Julieta, Pablo):** carga estos datos en `frontend/src/mocks/db.js` y arma los services contra estos contratos, así el día 5 alcanza con `VITE_USAR_MOCK=false`.
+- **Frontend (Julieta, Pablo):** arma los services contra estos contratos y la API real (el modo mock del frontend ya no existe).
 
 Estado de cada área al momento de escribir esto:
 
@@ -704,7 +704,7 @@ Cada aviso que el backend intenta mandar al cliente queda registrado en la tabla
 
 - [ ] `alembic upgrade head` crea todas las tablas nuevas: `marcas`, `modelos`, `imagenes_orden`, `pagos`, `horarios_mecanico`, y `usuarios.cliente_id` y `turnos.mecanico_id`.
 - [ ] `scripts/seed_demo.py` carga clientes con usuario, pagos, horarios, imágenes y órdenes repartidas en el trimestre.
-- [ ] Frontend con `VITE_USAR_MOCK=false` y sin errores en consola.
+- [ ] Frontend contra la API real y sin errores en consola.
 - [ ] Un cliente no puede leer `/clientes`, `/ordenes` ni `/vehiculos` (403).
 - [ ] Un mecánico no ve órdenes ni vehículos de otro mecánico (404).
 - [ ] Cambio de estado sin comentario devuelve 422 y con comentario guarda solo el comentario.
