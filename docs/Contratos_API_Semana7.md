@@ -1,5 +1,14 @@
 # Contratos de API — Semana 7 — Boxly
 
+> **Documento histórico.** Describe los contratos de la semana 7 (noviembre de 2026) y
+> ya no se mantiene: muchas rutas, campos y reglas cambiaron desde entonces (multi-taller,
+> suscripciones, claves temporales, URLs firmadas de fotos, paginación y filtros de
+> órdenes, entre otras). **La fuente de verdad es el OpenAPI** que expone la API en `/docs`
+> (solo con `ENVIRONMENT=dev`), junto con los contratos vigentes de
+> [`Plataforma.md`](Plataforma.md), [`Suscripciones.md`](Suscripciones.md) y
+> [`SuperAdmin.md`](SuperAdmin.md). Los cambios de la última ronda están en el
+> [`CHANGELOG.md`](../CHANGELOG.md).
+
 **Proyecto:** Boxly – Sistema de Gestión de Taller Mecánico Automotriz  
 **Sprint:** Semana 7 · **Tarea:** Definir contratos de API de la semana  
 **Responsable:** Antonio Chocobar (Scrum Master)  
