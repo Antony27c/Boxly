@@ -2,7 +2,8 @@
 // strings para los inputs, calcular qué cambió y validar como el contrato
 // (docs/SuperAdmin.md).
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+import { EMAIL } from '@/utils/validation'
+
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const MAX_MENSAJE_PORTAL = 500

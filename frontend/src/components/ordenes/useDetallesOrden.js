@@ -15,6 +15,7 @@ import {
 } from '@/services/ordenes'
 import { repuestosService } from '@/services/repuestos'
 import { pesos } from '@/utils/formato'
+import { sumarLineas } from './useTotalLineas'
 
 const VACIO = {
   tipo: 'trabajo',
@@ -92,10 +93,9 @@ export default function useDetallesOrden(orden, onCambio) {
     [repuestos, datos.repuesto_id],
   )
 
-  const totalLineas = useMemo(
-    () => (detalles ?? []).reduce((suma, item) => suma + Number(item.subtotal ?? 0), 0),
-    [detalles],
-  )
+  // Mismo cálculo que precarga el cobro y que el total del portal (backend):
+  // las líneas a cotizar no suman.
+  const totalLineas = useMemo(() => sumarLineas(detalles), [detalles])
   const lineasACotizar = useMemo(() => (detalles ?? []).filter(lineaACotizar).length, [detalles])
 
   function cambiar(campo, valor) {

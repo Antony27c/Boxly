@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
+import { clasesBoton } from '@/components/ui/ButtonClases'
 import EncabezadoPagina from '@/components/ui/EncabezadoPagina'
 import Icono from '@/components/ui/Icono'
 import LucesTema from '@/components/ui/LucesTema'
@@ -23,10 +24,6 @@ const TAMANO_TEXTO = [
   { valor: false, texto: 'Normal' },
   { valor: true, texto: 'Grande' },
 ]
-
-// Mismas clases que Button variante="secundario", para usar en un Link.
-const BOTON_SECUNDARIO =
-  'inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors bg-graphite-600 text-ink hover:bg-graphite-500'
 
 // Paleta fija para las vistas previas: los tokens Tailwind cambian con el tema
 // activo, así que para mostrar cómo se vería OTRO tema hay que dibujar con los
@@ -265,7 +262,7 @@ export default function Configuracion() {
             <Button variante="secundario" onClick={volverAMostrarPrimerosPasos} data-lectura>
               Volver a mostrar Primeros pasos
             </Button>
-            <Link to="/usuarios" className={BOTON_SECUNDARIO}>
+            <Link to="/usuarios" className={clasesBoton('secundario')}>
               <Icono nombre="usuarios" className="h-4 w-4" />
               Usuarios
             </Link>

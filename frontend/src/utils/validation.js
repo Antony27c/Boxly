@@ -1,7 +1,8 @@
 import { hoyAR } from '@/lib/fechas'
 import { MENSAJE_MONTO_INVALIDO, parsearMontoAR } from '@/lib/montos'
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+// Formato de correo de todos los formularios (login, clientes, contacto, talleres).
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 export function validarLogin({ email, password }) {
   const errores = {}

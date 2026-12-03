@@ -6,6 +6,7 @@ import OrdenesSemana from '@/components/mecanicos/OrdenesSemana'
 import useHorarios from '@/components/mecanicos/useHorarios'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
+import { clasesBoton } from '@/components/ui/ButtonClases'
 import Confirmacion from '@/components/ui/Confirmacion'
 import EncabezadoPagina from '@/components/ui/EncabezadoPagina'
 import Loader from '@/components/ui/Loader'
@@ -13,10 +14,6 @@ import Modal from '@/components/ui/Modal'
 import Select from '@/components/ui/Select'
 import Vacio from '@/components/ui/Vacio'
 import { DIAS_SEMANA } from '@/services/mecanicos'
-
-// Mismas clases que Button variante="secundario", para usar en un Link.
-const BOTON_SECUNDARIO =
-  'inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold tracking-wide transition-colors bg-graphite-600 text-ink hover:bg-graphite-500'
 
 /* Horarios de los mecánicos. El estado y las llamadas viven en `useHorarios`;
    el horario semanal, el calendario y las órdenes, en `components/mecanicos/`. */
@@ -64,7 +61,7 @@ export default function Horarios() {
             mensaje="Los turnos se dan por mecánico: primero hay que cargar usuarios con rol Mecánico."
             accion={
               esAdmin ? (
-                <Link to="/usuarios" className={BOTON_SECUNDARIO}>
+                <Link to="/usuarios" className={clasesBoton('secundario')}>
                   Cargar usuarios
                 </Link>
               ) : undefined
