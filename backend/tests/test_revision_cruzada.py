@@ -59,3 +59,9 @@ def test_filtro_de_auditoria_por_dia_argentino(api, superadmin):
 def test_url_firmada_con_vencimiento_enorme_da_404(api):
     r = api.get("/uploads/s/" + "9" * 5000 + "/abc/ordenes/1/x.jpg")
     assert r.status_code == 404
+
+
+def test_url_firmada_con_firma_no_ascii_da_404(api):
+    # hmac.compare_digest con un str no ASCII levanta TypeError: daba 500.
+    r = api.get("/uploads/s/9999999999/%C3%A9%C3%A9/ordenes/1/x.jpg")
+    assert r.status_code == 404

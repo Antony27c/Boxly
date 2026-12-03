@@ -160,7 +160,7 @@ def archivo_firmado(vence: str, firma: str, ruta: str) -> tuple[Path, str, int]:
     if not (vence.isascii() and vence.isdigit() and len(vence) <= 12):
         raise no_encontrado
     restante = int(vence) - int(time.time())
-    if restante <= 0 or not hmac.compare_digest(firma, _firma(int(vence), ruta)):
+    if restante <= 0 or not hmac.compare_digest(firma.encode(), _firma(int(vence), ruta).encode()):
         raise no_encontrado
     base = UPLOADS_DIR.resolve()
     archivo = (base / ruta).resolve()
