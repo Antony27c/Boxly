@@ -342,7 +342,7 @@ Cita agendada para traer el vehículo. La API solo acepta horarios en punto de l
 | registrado_por_id | INTEGER | NN | FK → usuarios.id (quién lo cargó) |
 | mecanico_id | INTEGER | NULL | FK → usuarios.id (mecánico que atiende) |
 | fecha_hora | TIMESTAMPTZ | NN | |
-| estado | VARCHAR(20) | NN | DEFAULT `pendiente`. CHECK `ck_turnos_estado_valido`: `pendiente` \| `confirmado` \| `en_taller` \| `completado` \| `cancelado` \| `asistio`. Índice único parcial `uq_turnos_mecanico_fecha_hora` en (`fecha_hora`, `mecanico_id`) WHERE `estado <> 'cancelado' AND mecanico_id IS NOT NULL` |
+| estado | VARCHAR(20) | NN | DEFAULT `pendiente`. CHECK `ck_turnos_estado_valido`: `pendiente` \| `confirmado` \| `en_taller` \| `completado` \| `cancelado` \| `asistio`. Índice único parcial `uq_turnos_taller_fecha_hora` en (`taller_id`, `fecha_hora`) WHERE `estado <> 'cancelado'`: un auto por horario en cada taller, con o sin mecánico |
 | motivo | VARCHAR(200) | NULL | |
 | notas | TEXT | NULL | |
 
@@ -453,7 +453,7 @@ Comprobante de cada aviso por email que se intentó mandar al cliente (cambio de
 - Contraseñas: solo se persiste `password_hash` (bcrypt); nunca texto plano.
 - Soft-delete: `usuarios.activo` y `repuestos.activo`; el resto usa borrado lógico según el módulo.
 - El mecánico está filtrado en la API (`filtro_mecanico`): solo ve órdenes, vehículos, clientes y turnos vinculados a sus trabajos. El cliente del portal está filtrado por `usuarios.cliente_id`; un recurso ajeno responde 404.
-- Índices: `usuarios.email`, `usuarios.cliente_id` (único), `clientes.dni`, `vehiculos.cliente_id`/`patente`, `ordenes.codigo`/`cliente_id`/`vehiculo_id`/`mecanico_id`/`estado`/`fecha_ingreso`, `historial_estado.orden_id`, `detalles_orden.orden_id`, `repuestos.codigo`, `turnos.cliente_id`/`mecanico_id`/`fecha_hora` (+ único parcial `uq_turnos_mecanico_fecha_hora`), `horarios_mecanico.mecanico_id`, `imagenes_orden.orden_id`, `modelos.marca_id`, `pagos.orden_id` (+ único parcial `uq_pagos_payment_id`), `notificaciones.orden_id`.
+- Índices: `usuarios.email`, `usuarios.cliente_id` (único), `clientes.dni`, `vehiculos.cliente_id`/`patente`, `ordenes.codigo`/`cliente_id`/`vehiculo_id`/`mecanico_id`/`estado`/`fecha_ingreso`, `historial_estado.orden_id`, `detalles_orden.orden_id`, `repuestos.codigo`, `turnos.cliente_id`/`mecanico_id`/`fecha_hora` (+ único parcial `uq_turnos_taller_fecha_hora`), `horarios_mecanico.mecanico_id`, `imagenes_orden.orden_id`, `modelos.marca_id`, `pagos.orden_id` (+ único parcial `uq_pagos_payment_id`), `notificaciones.orden_id`.
 - CHECKs: `ordenes.estado` (7 estados del flujo), `turnos.estado` (6 estados), `pagos.estado` (4 estados), `repuestos.stock >= 0`.
 
 ---
