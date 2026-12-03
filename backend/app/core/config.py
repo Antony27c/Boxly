@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    # Vida de las URLs firmadas de las fotos de órdenes (app/core/imagenes.py).
+    # Cada URL vale entre una y dos veces este tiempo: el vencimiento se
+    # redondea para que la URL no cambie en cada request y el navegador la cachee.
+    imagenes_url_ttl_segundos: int = 3600
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
