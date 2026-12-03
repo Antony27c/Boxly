@@ -56,7 +56,7 @@ describe('TarjetaOrden', () => {
         pagos: [{ id: 1, estado: 'duplicado' }],
       }),
     })
-    expect(screen.queryByText(/A presupuestar|Cobro|Pago duplicado|Sin cobro/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/A presupuestar|Cobro|Pago a devolver|Sin cobro/)).not.toBeInTheDocument()
     expect(container.textContent).not.toMatch(/\$|NaN|undefined/)
     unmount()
 
@@ -301,7 +301,7 @@ describe('TarjetaOrden', () => {
     expect(screen.getByText('A presupuestar')).toBeInTheDocument()
   })
 
-  it('marca la orden con el chip Pago duplicado cuando hay un cobro duplicado', () => {
+  it('marca la orden con el chip Pago a devolver cuando hay un cobro duplicado', () => {
     montar({
       usuario: RECEPCION,
       orden: orden({
@@ -314,7 +314,7 @@ describe('TarjetaOrden', () => {
       }),
     })
 
-    expect(screen.getByText('Pago duplicado')).toBeInTheDocument()
+    expect(screen.getByText('Pago a devolver')).toBeInTheDocument()
     expect(screen.getByText('Pagada')).toBeInTheDocument()
   })
 
@@ -324,6 +324,6 @@ describe('TarjetaOrden', () => {
       orden: orden({ pagos: [{ id: 9, estado: 'aprobado', monto: 185000 }] }),
     })
 
-    expect(screen.queryByText('Pago duplicado')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pago a devolver')).not.toBeInTheDocument()
   })
 })

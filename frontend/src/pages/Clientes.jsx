@@ -41,21 +41,22 @@ export default function Clientes() {
   const { pagina, setPagina, offset, limite, paginas, desde, hasta, total, setTotal } =
     usePaginacion()
 
+  // El total viaja con la página y se fija recién cuando useRecurso acepta la
+  // respuesta: una respuesta lenta y vieja ya no pisa el total de la nueva.
   const cargarClientes = useCallback(
     (t) => {
-      if (modoCompleto) return clientesService.listar(t)
-      return clientesService
-        .listarPaginado({ limit: limite, offset }, t)
-        .then(({ items, total: cantidad }) => {
-          setTotal(cantidad)
-          return items
-        })
+      if (modoCompleto) return clientesService.listar(t).then((items) => ({ items, total: null }))
+      return clientesService.listarPaginado({ limit: limite, offset }, t)
     },
-    [modoCompleto, limite, offset, setTotal],
+    [modoCompleto, limite, offset],
   )
   const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
 
-  const { datos: clientes, cargando, error, recargar } = useRecurso(cargarClientes)
+  const { datos: paginaClientes, cargando, error, recargar } = useRecurso(cargarClientes)
+  const clientes = paginaClientes?.items
+  useEffect(() => {
+    if (paginaClientes?.total != null) setTotal(paginaClientes.total)
+  }, [paginaClientes, setTotal])
   const {
     datos: vehiculos,
     error: errorVehiculos,

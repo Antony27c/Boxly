@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Clientes from '@/pages/Clientes'
@@ -81,6 +81,27 @@ describe('Clientes', () => {
     await waitFor(() =>
       expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20 }, 'tok'),
     )
+  })
+
+  it('una respuesta vieja y lenta no pisa el total de la página actual', async () => {
+    let resolverVieja
+    montar()
+    await screen.findByText('Mostrando 1 a 20 de 45')
+
+    // La página 2 tarda; mientras, se vuelve a la 1, que ya trae otro total.
+    clientes.listarPaginado.mockImplementationOnce(
+      () => new Promise((r) => { resolverVieja = r }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /siguiente/i }))
+    await waitFor(() =>
+      expect(clientes.listarPaginado).toHaveBeenLastCalledWith({ limit: 20, offset: 20 }, 'tok'),
+    )
+    clientes.listarPaginado.mockResolvedValueOnce({ items: PAGINA, total: 30 })
+    fireEvent.click(screen.getByRole('button', { name: /anterior/i }))
+    expect(await screen.findByText('Mostrando 1 a 20 de 30')).toBeInTheDocument()
+
+    await act(async () => resolverVieja({ items: PAGINA.slice(0, 5), total: 45 }))
+    expect(screen.getByText('Mostrando 1 a 20 de 30')).toBeInTheDocument()
   })
 
   it('con búsqueda carga la lista completa', async () => {

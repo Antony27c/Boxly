@@ -62,7 +62,15 @@ export default function PortalOrden() {
   const pagoOnline = taller?.pago_online !== false
 
   const cargar = useCallback((t) => portalService.miOrden(id, t), [id])
-  const { datos: orden, cargando, error, recargar } = useRecurso(cargar)
+  // Con la clave, al pasar a otra orden no queda la anterior en pantalla (y
+  // "Pagar" no puede actuar sobre la orden equivocada).
+  const { datos: orden, cargando, error, recargar } = useRecurso(cargar, { clave: id })
+  const [idVisto, setIdVisto] = useState(id)
+  if (idVisto !== id) {
+    setIdVisto(id)
+    setPagando(false)
+    setErrorPago('')
+  }
 
   // Con líneas a cotizar el total es parcial (S3): no se muestran montos en
   // esas líneas para que el cliente no lea un $0 como precio final.

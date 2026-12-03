@@ -19,8 +19,6 @@ function renderTarjeta(props = {}) {
         onEditar={vi.fn()}
         onAlternarEstado={vi.fn()}
         onEliminar={vi.fn()}
-        onRestablecer={vi.fn()}
-        onCerrarSesiones={vi.fn()}
         {...props}
       />
     </ul>,
@@ -82,27 +80,15 @@ describe('TarjetaUsuario', () => {
     expect(within(tarjeta).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('el superadmin ve Restablecer contraseña y Cerrar sesiones, y llaman a sus callbacks', () => {
-    const onRestablecer = vi.fn()
-    const onCerrarSesiones = vi.fn()
-    renderTarjeta({ esSuperadmin: true, onRestablecer, onCerrarSesiones })
-    fireEvent.click(screen.getByRole('button', { name: 'Restablecer contraseña' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesiones' }))
-    expect(onRestablecer).toHaveBeenCalledOnce()
-    expect(onCerrarSesiones).toHaveBeenCalledOnce()
-  })
-
-  it('sin ser superadmin no aparecen las acciones de cuenta', () => {
+  it('no tiene las acciones de cuenta del superadmin (están en la ficha del taller)', () => {
     renderTarjeta()
     expect(screen.queryByRole('button', { name: 'Restablecer contraseña' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesiones' })).not.toBeInTheDocument()
   })
 
-  it('la tarjeta propia no tiene Desactivar ni Cerrar sesiones, pero sí Restablecer', () => {
-    renderTarjeta({ esPropio: true, esSuperadmin: true })
+  it('la tarjeta propia no tiene Desactivar', () => {
+    renderTarjeta({ esPropio: true })
     expect(screen.queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cerrar sesiones' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Restablecer contraseña' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
 

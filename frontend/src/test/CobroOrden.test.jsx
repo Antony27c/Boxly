@@ -339,8 +339,26 @@ describe('Pago online duplicado', () => {
   it('muestra el aviso de devolución con monto, fecha y referencia', () => {
     mostrar({ ...base, pagada: true, pagos: [duplicado] })
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago. Referencia del pago: 1319283712.',
+      'Pago a devolver: esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago. Referencia del pago: 1319283712.',
     )
+  })
+
+  it('un link viejo pagado por otro monto queda como pago a devolver con el motivo', () => {
+    mostrar({
+      ...base,
+      pagada: false,
+      costo_final: '200000.00',
+      cobro_estado: 'aprobado',
+      pagos: [duplicado],
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Pago a devolver: esta orden recibió un pago online de $ 185.000 el 23/11/2026, 18:30 por un monto distinto del cobro vigente ($ 200.000). Devolvelo desde tu cuenta de Mercado Pago.',
+    )
+  })
+
+  it('un pago que llegó después de anular el cobro lo dice', () => {
+    mostrar({ ...base, pagada: false, costo_final: null, cobro_estado: null, pagos: [duplicado] })
+    expect(screen.getByRole('alert')).toHaveTextContent('después de anular el cobro')
   })
 
   it('sin pagos duplicados no muestra el aviso', () => {

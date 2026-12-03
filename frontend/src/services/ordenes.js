@@ -1,4 +1,4 @@
-import { api, urlArchivo } from '@/lib/api'
+import { api, tieneCodigo, urlArchivo } from '@/lib/api'
 import { diaServidor, formatearFechaHora } from '@/lib/fechas'
 import { formatearMontoAR, parsearMontoAR } from '@/lib/montos'
 
@@ -95,23 +95,58 @@ export function textoPagada(medio) {
   return local ? `Pagada en el taller (${local.texto.toLowerCase()})` : 'Pagada'
 }
 
-/* Pago duplicado (Q1): un cobro online aprobado que llegó cuando la orden ya
-   estaba paga — la plata está cobrada dos veces y el taller la devuelve a
-   mano por Mercado Pago. El backend los expone en orden.pagos (PagoResponse);
-   si el campo no viene, la lista queda vacía y no se muestra nada. */
+/* Código del 409 del backend al reemitir un cobro ya emitido. */
+export const COBRO_EMITIDO = 'cobro_emitido'
+
+export function esCobroYaEmitido(problema) {
+  return tieneCodigo(problema, COBRO_EMITIDO)
+}
+
+/* Mensaje de un error al emitir o aprobar el cobro: el 409 de cobro emitido
+   dice qué hacer y el 422 (sin monto o con un monto que el servidor no
+   acepta) no muestra el texto técnico de la validación. */
+export function mensajeErrorCobro(problema) {
+  if (esCobroYaEmitido(problema)) {
+    return 'Este cobro ya está emitido y el cliente puede tener el link de pago. Para cambiar el monto, anulalo y emitilo de nuevo.'
+  }
+  if (problema?.status === 422) return 'Indicá un monto a cobrar mayor a 0.'
+  return problema?.message
+}
+
+/* Pago a devolver (Q1): un cobro online que Mercado Pago aprobó pero que no se
+   pudo acreditar a la orden — llegó cuando ya estaba pagada, después de anular
+   el cobro o por un monto distinto del cobro vigente (un link viejo). El
+   backend lo marca 'duplicado' y lo expone en orden.pagos (PagoResponse); si el
+   campo no viene, la lista queda vacía y no se muestra nada. */
 export function pagosDuplicados(orden) {
   const pagos = orden?.pagos
   if (!Array.isArray(pagos)) return []
   return pagos.filter((pago) => pago?.estado === 'duplicado')
 }
 
-// Texto del aviso de devolución: monto, fecha del cobro y la referencia de
-// Mercado Pago cuando viene.
-export function textoPagoDuplicado(pago) {
+export const ETIQUETA_PAGO_A_DEVOLVER = 'Pago a devolver'
+
+/* Por qué no se acreditó, deducido de la orden (la API no manda el motivo;
+   queda en la auditoría): sin orden no se arriesga ninguno. */
+function motivoPagoADevolver(pago, orden) {
+  if (!orden) return 'que no se pudo acreditar'
+  const costo = montoDelServidor(orden.costo_final)
+  const monto = montoDelServidor(pago?.monto)
+  if (orden.pagada) return 'cuando ya estaba pagada'
+  if (costo == null) return 'después de anular el cobro'
+  if (monto != null && monto !== costo) {
+    return `por un monto distinto del cobro vigente ($ ${formatearMontoAR(costo)})`
+  }
+  return 'que no se pudo acreditar'
+}
+
+// Texto del aviso de devolución: monto, fecha del cobro, por qué no se
+// acreditó y la referencia de Mercado Pago cuando viene.
+export function textoPagoDuplicado(pago, orden) {
   const monto = formatearMontoAR(pago?.monto)
   const cuando = formatearFechaHora(pago?.fecha_pago ?? pago?.creado_en)
   const referencia = pago?.payment_id ? ` Referencia del pago: ${pago.payment_id}.` : ''
-  return `Esta orden recibió un pago online${monto ? ` de $ ${monto}` : ''} el ${cuando} cuando ya estaba pagada. Devolvelo desde tu cuenta de Mercado Pago.${referencia}`
+  return `${ETIQUETA_PAGO_A_DEVOLVER}: esta orden recibió un pago online${monto ? ` de $ ${monto}` : ''} el ${cuando} ${motivoPagoADevolver(pago, orden)}. Devolvelo desde tu cuenta de Mercado Pago.${referencia}`
 }
 
 const ROL_ADMIN = ['admin', 'administrador']
@@ -368,4 +403,9 @@ export const ordenesService = {
     if (incluirCosto) cuerpo.costo_estimado = parsearMontoAR(orden.total) ?? 0
     return api.patch(`${RECURSO}/${id}`, cuerpo, token).then(desdeApi)
   },
+
+  // Entrega estimada (día YYYY-MM-DD): `actualizar` no la reenvía. Se manda al
+  // mediodía para que ningún huso la corra de día.
+  fijarEntregaEstimada: (id, dia, token) =>
+    api.patch(`${RECURSO}/${id}`, { fecha_estimada_entrega: `${dia}T12:00:00` }, token).then(desdeApi),
 }

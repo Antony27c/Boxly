@@ -12,10 +12,11 @@ const auditoria = vi.hoisted(() => ({
   exportar: vi.fn(),
 }))
 const apiGet = vi.hoisted(() => vi.fn())
+const apiGetConTotal = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal()
-  return { ...real, api: { ...real.api, get: apiGet } }
+  return { ...real, api: { ...real.api, get: apiGet, getConTotal: apiGetConTotal } }
 })
 vi.mock('@/services/sistema', () => ({ sistemaService: sistema }))
 vi.mock('@/services/auditoria', () => ({ auditoriaService: auditoria }))
@@ -66,6 +67,13 @@ describe('PlataformaSistema (/plataforma/sistema)', () => {
       { id: 1, nombre: 'Taller Norte', estado: 'activo' },
       { id: 2, nombre: 'Taller Sur', estado: 'suspendido' },
     ])
+    apiGetConTotal.mockResolvedValue({
+      items: [
+        { id: 1, nombre: 'Taller Norte', estado: 'activo' },
+        { id: 2, nombre: 'Taller Sur', estado: 'suspendido' },
+      ],
+      total: 2,
+    })
   })
 
   it('muestra la salud de la plataforma: sistema, conteos, talleres e integraciones', async () => {
@@ -91,7 +99,7 @@ describe('PlataformaSistema (/plataforma/sistema)', () => {
     montar()
 
     await waitFor(() =>
-      expect(apiGet).toHaveBeenCalledWith('/api/v1/plataforma/talleres?limit=100', 'tok'),
+      expect(apiGetConTotal).toHaveBeenCalledWith('/api/v1/plataforma/talleres?limit=50', 'tok'),
     )
     expect(auditoria.listar).toHaveBeenCalledWith(
       'plataforma',

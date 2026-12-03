@@ -10,6 +10,7 @@ import useRecurso from '@/hooks/useRecurso'
 import useTaller from '@/hooks/useTaller'
 import { formatearFechaHora } from '@/lib/fechas'
 import { pagosService } from '@/services/portal'
+import { pesos } from '@/utils/formato'
 
 const ESTADOS = {
   aprobado: {
@@ -32,11 +33,17 @@ const ESTADOS = {
     color: 'border-amber/50 bg-amber/10 text-amber-deep',
     icono: '…',
   },
+  // Mercado Pago cobró pero el pago no se acreditó a la orden (ya estaba
+  // pagada, se anuló el cobro o era un link viejo por otro monto).
+  duplicado: {
+    titulo: 'Recibimos el pago, pero no se aplicó a la orden',
+    texto: 'El cobro de la orden ya estaba pagado o había cambiado. El taller lo revisa y te devuelve el dinero.',
+    color: 'border-amber/50 bg-amber/10 text-amber-deep',
+    icono: '!',
+  },
 }
 
-function pesos(valor) {
-  return Number(valor ?? 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
-}
+const SIN_LINK_DE_PAGO = 'Mercado Pago no devolvió el link de pago. Probá de nuevo en unos minutos.'
 
 export default function ResultadoPago() {
   const { token } = useAuth()
@@ -69,15 +76,18 @@ export default function ResultadoPago() {
   )
   const { datos: pago, cargando, error, recargar } = useRecurso(cargar)
 
+  // `accion` devuelve true si navegó a Mercado Pago: el botón queda
+  // deshabilitado para que un segundo clic no pida otro link.
   async function ejecutar(accion) {
     setProcesando(true)
     setErrorAccion('')
+    let navega = false
     try {
-      await accion()
+      navega = (await accion()) === true
     } catch (problema) {
       setErrorAccion(problema.message)
     } finally {
-      setProcesando(false)
+      if (!navega) setProcesando(false)
     }
   }
 
@@ -90,7 +100,9 @@ export default function ResultadoPago() {
   const reintentar = () =>
     ejecutar(async () => {
       const { url_pago } = await pagosService.crear(pago.orden_id, token)
+      if (!url_pago) throw new Error(SIN_LINK_DE_PAGO)
       window.location.assign(url_pago)
+      return true
     })
 
   if (cargando && !pago) return <Loader texto="Confirmando el pago…" />
@@ -103,7 +115,13 @@ export default function ResultadoPago() {
       {error ? (
         <div className="space-y-4">
           <Alert>{error}</Alert>
-          <Link to="/portal" className="text-sm text-amber-texto hover:underline">
+          {/* Un corte de red al confirmar no deja el pago sin salida. */}
+          {pagoId && (
+            <Button variante="secundario" cargando={cargando} onClick={recargar}>
+              Reintentar
+            </Button>
+          )}
+          <Link to="/portal" className="block text-sm text-amber-texto hover:underline">
             Volver a mis órdenes
           </Link>
         </div>

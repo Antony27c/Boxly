@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '@/lib/api'
 import { clientesService } from '@/services/clientes'
 import { vehiculosService } from '@/services/vehiculos'
 import { MENSAJE_FORMATO_PATENTE, PATENTE, normalizarPatente } from './formato'
@@ -115,8 +114,7 @@ export default function usePatenteIngreso({ abierto, inicial, token, limpiarErro
       setBusqueda('buscando')
       setErrorBusqueda('')
       try {
-        const params = new URLSearchParams({ q: limpia, limit: '10' })
-        const lista = await api.get(`/api/v1/vehiculos?${params}`, token)
+        const lista = await vehiculosService.buscar(limpia, token)
         if (numero !== consultaPatente.current) return
         const exacto = (lista ?? []).find((v) => normalizarPatente(v.patente) === limpia) ?? null
         if (exacto) {

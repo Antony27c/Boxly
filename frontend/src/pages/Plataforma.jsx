@@ -92,17 +92,17 @@ export default function Plataforma() {
     return () => clearTimeout(temporizador)
   }, [busqueda, reiniciar])
 
+  // El total viaja con la página y se fija recién cuando useRecurso acepta la
+  // respuesta: una respuesta lenta y vieja ya no pisa el total de la nueva.
   const cargarTalleres = useCallback(
-    (t) =>
-      plataformaService
-        .listarTalleres({ limit: limite, offset, q: termino, estado }, t)
-        .then(({ items, total: cantidad }) => {
-          setTotal(cantidad)
-          return items
-        }),
-    [limite, offset, termino, estado, setTotal],
+    (t) => plataformaService.listarTalleres({ limit: limite, offset, q: termino, estado }, t),
+    [limite, offset, termino, estado],
   )
-  const { datos: talleres, cargando, error, recargar } = useRecurso(cargarTalleres)
+  const { datos: paginaTalleres, cargando, error, recargar } = useRecurso(cargarTalleres)
+  const talleres = paginaTalleres?.items
+  useEffect(() => {
+    if (paginaTalleres?.total != null) setTotal(paginaTalleres.total)
+  }, [paginaTalleres, setTotal])
 
   // Saca de la URL los parámetros del alta desde solicitud (si están).
   function limpiarParametrosAlta() {

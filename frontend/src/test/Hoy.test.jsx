@@ -236,7 +236,7 @@ describe('Hoy — recepción y administración', () => {
     expect(screen.queryByRole('heading', { name: /Cobros por aprobar/ })).not.toBeInTheDocument()
   })
 
-  it('marca con "Pago duplicado" la orden con un pago online de más', async () => {
+  it('marca con "Pago a devolver" la orden con un pago online de más', async () => {
     ordenes.listar.mockResolvedValue([
       { ...ORDEN_LISTA, pagos: [{ id: 1, estado: 'duplicado', monto: '50000.00' }] },
       { ...ORDEN_SIN_MECANICO, tiene_pago_duplicado: true },
@@ -246,12 +246,12 @@ describe('Hoy — recepción y administración', () => {
 
     const bloqueListos = (await screen.findByRole('heading', { name: /Listos para entregar/ })).closest('section')
     const duplicada = within(bloqueListos).getByText('AA111BB').closest('li')
-    expect(within(duplicada).getByText('Pago duplicado')).toBeInTheDocument()
+    expect(within(duplicada).getByText('Pago a devolver')).toBeInTheDocument()
     const normal = within(bloqueListos).getByText('EE555FF').closest('li')
-    expect(within(normal).queryByText('Pago duplicado')).not.toBeInTheDocument()
+    expect(within(normal).queryByText('Pago a devolver')).not.toBeInTheDocument()
 
     const bloqueSin = screen.getByRole('heading', { name: /Sin mecánico asignado/ }).closest('section')
-    expect(within(bloqueSin).getByText('Pago duplicado')).toBeInTheDocument()
+    expect(within(bloqueSin).getByText('Pago a devolver')).toBeInTheDocument()
   })
 
   it('si falla una carga muestra el error y el resto del día', async () => {

@@ -17,6 +17,10 @@ export const vehiculosService = {
 
   obtener: (id, token) => api.get(`${RECURSO}/${id}`, token),
 
+  // Búsqueda del servidor (patente, marca, modelo), hasta `limite` resultados.
+  buscar: (q, token, limite = 10) =>
+    api.get(`${RECURSO}?${new URLSearchParams({ q, limit: String(limite) })}`, token),
+
   crear: (vehiculo, token) => api.post(RECURSO, normalizar(vehiculo), token),
 
   actualizar: (id, vehiculo, token) =>
