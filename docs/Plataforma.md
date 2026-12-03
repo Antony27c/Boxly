@@ -37,19 +37,19 @@ sus clientes (Ley 25.326) y Boxly es el **encargado del tratamiento**. Regla de 
   (las claves van en null o vacías) y no carga precios, presupuesto ni propone o
   emite cobros (403). Lo vigilan `tests/test_mecanico_sin_dinero.py` y
   `tests/test_mecanico_sin_dinero_rutas.py`.
-- Routers vacíos: `/plataforma` (P1), `/soporte` (P2), `/terminos` (P8);
-  `EnmascaradoSoporteMiddleware` vacío en `app/core/enmascarado.py` (P2).
-- Frontend: menú del superadmin = Talleres (`/plataforma`) y Sistema
-  (`/plataforma/sistema`); el admin del taller tiene "Panel del taller" (`/admin`).
-  Páginas vacías `Plataforma`, `PlataformaTaller`, `PlataformaSistema`, `Terminos`;
-  `GuardiaTerminos` y `SoporteProvider` vacíos ya montados en `App.jsx`.
+- Los routers `/plataforma` (P1), `/soporte` (P2) y `/terminos` (P8) y el
+  `EnmascaradoSoporteMiddleware` (`app/core/enmascarado.py`, P2) ya están implementados.
+- Frontend: menú del superadmin = Talleres (`/plataforma`), Planes, Solicitudes, Encuestas
+  y Sistema (`/plataforma/sistema`); el admin del taller tiene "Panel del taller"
+  (`/admin`). `GuardiaTerminos`, `GuardiaClave` y `SoporteProvider` están montados en
+  `App.jsx`.
 
 ## P1. Talleres y personal (superadmin)
 
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
 | GET | `/api/v1/plataforma/talleres` | `list[TallerResumen]` paginado (`X-Total-Count`), filtros `estado`, `q` (nombre) |
-| POST | `/api/v1/plataforma/talleres` | body `{nombre, admin: {nombre, apellido, email}}` → `201 {taller: TallerResumen, admin_email}`. Crea el taller, su `configuracion_taller` (nombre) y su primer administrador con contraseña temporal (12 caracteres, letras y números) que va **solo por correo** al administrador, con cambio obligatorio en el primer ingreso (ver "Claves temporales"). Email repetido: 409. Si el correo no sale: 502 y no se crea nada. |
+| POST | `/api/v1/plataforma/talleres` | body `{nombre, admin: {nombre, apellido, email}, acceso?}` (`acceso` = tipo de acceso, `docs/Oferta.md`; sin él, demo de Pro por 14 días) → `201 {taller: TallerResumen, admin_email}`. Crea el taller, su `configuracion_taller` (nombre) y su primer administrador con contraseña temporal (12 caracteres, letras y números) que va **solo por correo** al administrador, con cambio obligatorio en el primer ingreso (ver "Claves temporales"). Email repetido: 409. Si el correo no sale: 502 y no se crea nada. |
 | GET | `/api/v1/plataforma/talleres/{id}` | `TallerDetalle` = `TallerResumen` + `personal: [{id, nombre, apellido, email, rol, activo, ultimo_ingreso}]` (sin cuentas de clientes) + `accesos_soporte: [AccesoSoporteResponse]` (últimos 20) |
 | PUT | `/api/v1/plataforma/talleres/{id}` | `{nombre}` → `TallerResumen` |
 | POST | `/api/v1/plataforma/talleres/{id}/suspender` | → `TallerResumen` (estado `suspendido`, `suspendido_en`). El taller 1 también se puede suspender. |

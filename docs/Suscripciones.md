@@ -22,8 +22,10 @@ Campos nuevos en `talleres`: `plan_codigo` (FK `planes`, default `esencial`),
 `tipo_acceso` (`pago|demo|piloto`, default `pago`; la demo de Pro por 14 días y los
 pilotos los otorga el superadmin según `docs/Oferta.md`),
 `suscripcion_vence_en` (date: pagado hasta ese día inclusive), `cobro_automatico`
-(bool), `mp_preapproval_id` (str|null). El alta de taller sigue usando el plan por
-defecto con 30 días (la conversión demo/pago es de C2/C6, `docs/Oferta.md`).
+(bool), `mp_preapproval_id` (str|null), `plan_proximo_codigo` (FK `planes`|null: el plan
+elegido que rige con el próximo pago). El alta de taller recibe un `acceso` (`docs/Oferta.md`):
+sin él, el taller nace en demo de Pro por 14 días; el piloto y el pago piden plan y
+vencimiento.
 
 Estado (lo calcula `app/core/suscripcion.py::estado_suscripcion(vence_en, hoy)`):
 
@@ -33,6 +35,11 @@ Estado (lo calcula `app/core/suscripcion.py::estado_suscripcion(vence_en, hoy)`)
 | 1 a 7 | `gracia` | normal + aviso |
 | 8 a 30 | `solo_lectura` | el personal y los clientes solo pueden leer |
 | ≥ 31 | `suspendida` | solo el administrador entra, y solo a `/suscripcion*`, `/auth*`, `/terminos*` |
+
+Esa tabla es la de `pago` y `piloto`. Una **demo** no tiene gracia: vencida, `solo_lectura`
+durante 3 días y después `suspendida` (`estado_suscripcion(..., tipo_acceso)`; el detalle, en
+`docs/Oferta.md`). Mientras está en solo lectura o suspendida, el administrador igual puede dar
+de baja personal (ver "Baja de personal con el taller bloqueado").
 
 Además sigue existiendo la suspensión manual del superadmin (`talleres.estado`).
 
