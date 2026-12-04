@@ -218,8 +218,27 @@ def test_en_produccion_sin_correo_configurado_el_alta_falla(api, datos, correo, 
     assert _usuario_db("nuevo@x.com") is None
 
 
-def test_en_desarrollo_sin_correo_la_temporal_queda_en_el_log(api, datos, correo, caplog):
+def test_en_desarrollo_sin_correo_la_temporal_queda_en_el_log(api, datos, correo, caplog, monkeypatch):
+    monkeypatch.setattr(type(get_settings()), "es_dev_explicito", property(lambda _: True))
     correo.return_value = ResultadoEnvio("omitido", "Asunto", "El servidor de correo no está configurado")
     assert _alta(api, datos).status_code == 201
     temporal = correo.await_args.args[2]
     assert temporal in caplog.text
+
+
+def test_sin_environment_explicito_la_temporal_no_va_al_log(api, datos, correo, caplog, monkeypatch):
+    # Un staging sin ENVIRONMENT cae en el "dev" por defecto: no alcanza para loguear la clave.
+    monkeypatch.setattr(type(get_settings()), "es_dev_explicito", property(lambda _: False))
+    correo.return_value = ResultadoEnvio("omitido", "Asunto", "El servidor de correo no está configurado")
+    assert _alta(api, datos).status_code == 502
+    assert _usuario_db("nuevo@x.com") is None
+    assert "contraseña temporal" not in caplog.text
+
+
+def test_environment_dev_por_defecto_no_es_explicito(monkeypatch):
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    por_defecto = type(get_settings())(_env_file=None)
+    assert por_defecto.environment == "dev"
+    assert not por_defecto.es_dev_explicito
+    monkeypatch.setenv("ENVIRONMENT", "dev")
+    assert type(get_settings())(_env_file=None).es_dev_explicito
