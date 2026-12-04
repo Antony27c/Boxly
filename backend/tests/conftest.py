@@ -1,6 +1,12 @@
 import os
 import sqlite3
 import tempfile
+import time
+
+# La app calcula "hoy" en hora argentina; los tests también, aunque la máquina esté en UTC.
+os.environ["TZ"] = "America/Argentina/Buenos_Aires"
+if hasattr(time, "tzset"):
+    time.tzset()
 
 import bcrypt
 import pytest
