@@ -1,7 +1,15 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.models.usuario import RolUsuario
 
@@ -73,6 +81,39 @@ class CambioPasswordRequest(BaseModel):
         if value.isdigit() or value.isalpha():
             raise ValueError("La contraseña debe combinar letras y números")
         return value
+
+
+# Columnas String(80): sin espacios de los costados y de 1 a 80 caracteres.
+_NombrePropio = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class PerfilUpdate(BaseModel):
+    """Datos que cada persona edita de su propio perfil. Cualquier otro campo
+    (correo, rol, activo...) se rechaza: el correo tiene su propio flujo con confirmación."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: Optional[_NombrePropio] = None
+    apellido: Optional[_NombrePropio] = None
+
+    @model_validator(mode="after")
+    def alguno_presente(self) -> "PerfilUpdate":
+        if self.nombre is None and self.apellido is None:
+            raise ValueError("Enviá el nombre, el apellido o ambos")
+        return self
+
+
+class CambioEmailSolicitud(BaseModel):
+    """Paso 1 del cambio de correo: el correo nuevo y la contraseña actual."""
+
+    email_nuevo: EmailStr = Field(max_length=120)
+    password_actual: str = Field(min_length=1, max_length=72)
+
+
+class CambioEmailConfirmacion(BaseModel):
+    """Paso 2: el token del enlace que llegó al correo nuevo."""
+
+    token: str = Field(min_length=10, max_length=2048)
 
 
 class TokenResponse(BaseModel):

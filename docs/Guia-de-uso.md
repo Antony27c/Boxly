@@ -46,7 +46,8 @@ aparece, probablemente no es tu rol: hablalo con el administrador.
    nuevo, Boxly por **correo**. Al entrar con ella, Boxly te muestra "Elegí tu
    contraseña" y **no te deja seguir** hasta que elijas una propia (mínimo 8
    caracteres, con letras y números). Después podés cambiarla cuando quieras en
-   **Configuración → Contraseña**: al guardarla se cierran tus otras sesiones.
+   **Mi perfil → Contraseña** (menú de arriba a la derecha): al guardarla se cierran tus otras sesiones.
+   Todos los campos de contraseña tienen un **ojito** para ver lo que escribís.
 3. Si sos **administrador** y es la primera vez que entrás, Boxly te lleva
    primero a leer y aceptar los **Términos y privacidad**. Es una sola vez por
    versión: aceptás con un botón y ya podés usar todo.
@@ -313,7 +314,7 @@ Cuando Mercado Pago aprueba el pago, el estado se actualiza solo. Si una pantall
 ## 6. Cliente: el portal
 
 - Entrás con tu correo y la contraseña que elegiste al activar tu cuenta con el
-  enlace que te mandó el taller. Podés cambiarla en **Configuración → Contraseña**.
+  enlace que te mandó el taller. Podés cambiarla en **Mi perfil → Contraseña**.
 - **Mis órdenes**: cada tarjeta muestra la etapa actual, la entrega estimada y
   el total. "Ver seguimiento" te muestra el recorrido completo del trabajo:
   cada etapa, con la descripción y las fotos que subió el taller.
@@ -325,7 +326,27 @@ Cuando Mercado Pago aprueba el pago, el estado se actualiza solo. Si una pantall
   rechaza podés reintentar. Cuando se acredita, el taller te entrega el auto.
   Si no, pagás en el taller como siempre.
 
-## 7. Preguntas frecuentes
+## 7. Mi perfil (todos los roles)
+
+Desde el menú de arriba a la derecha (o la barra lateral), **Mi perfil** lo tiene
+cualquier persona con sesión: superadmin, administrador, recepción, mecánico y cliente.
+
+- **Datos personales:** editás tu nombre y apellido (hasta 80 caracteres). El rol no se
+  edita acá.
+- **Correo:** escribís el correo nuevo y tu contraseña actual. Te mandamos un enlace
+  al correo **nuevo**, que vale 60 minutos y se usa una sola vez; también avisamos al
+  correo de siempre por si no fuiste vos. Hasta que abras el enlace seguís entrando con
+  el correo viejo. Al confirmarlo se cierran todas tus sesiones y entrás de nuevo con el
+  correo nuevo. Si sos cliente del portal, el taller pasa a ver ese correo en tu ficha. Si
+  el correo nuevo ya tiene cuenta en Boxly no se cambia nada (por seguridad la pantalla
+  responde igual y no dice cuál tiene).
+- **Contraseña:** como siempre, con el ojito para verla.
+- **Sesiones:** "Cerrar sesión en todos los dispositivos" cierra todas tus sesiones,
+  **también la de este dispositivo**: vas a tener que entrar de nuevo.
+- La apariencia (tema) y la accesibilidad quedan en **Configuración**, también para todos
+  los roles.
+
+## 8. Preguntas frecuentes
 
 **¿Boxly puede ver los datos de mis clientes?**
 No. Boxly, la empresa, no ve nombres, teléfonos, patentes, órdenes ni pagos de

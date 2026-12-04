@@ -6,6 +6,8 @@ export const ROLES_MOSTRADOR = [...ROLES_ADMIN, 'recepcion', 'recepcionista']
 export const ROLES_MECANICO = ['mecanico', 'mecánico']
 export const ROLES_TALLER = [...ROLES_MOSTRADOR, ...ROLES_MECANICO]
 export const ROLES_CLIENTE = ['cliente']
+// Todos los que tienen sesión: el perfil y la configuración personal son de cualquier rol.
+export const ROLES_TODOS = [...ROLES_SUPERADMIN, ...ROLES_TALLER, ...ROLES_CLIENTE]
 
 // Etiqueta legible del rol para mostrar a las personas ("Recepción", no "recepcion").
 export function etiquetaRol(rol) {

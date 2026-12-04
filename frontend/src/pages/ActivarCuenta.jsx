@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
-import Field from '@/components/ui/Field'
+import CampoClave from '@/components/ui/CampoClave'
 import Loader from '@/components/ui/Loader'
 import Logo from '@/components/ui/Logo'
 import { useAuth } from '@/context/AuthContext'
@@ -135,9 +135,8 @@ export default function ActivarCuenta() {
 
             {errorApi && <Alert>{errorApi}</Alert>}
 
-            <Field
+            <CampoClave
               label="Contraseña"
-              type="password"
               autoComplete="new-password"
               icono="llave"
               value={password}
@@ -146,9 +145,8 @@ export default function ActivarCuenta() {
               disabled={enviando}
               ayuda="Mínimo 8 caracteres, combinando letras y números."
             />
-            <Field
+            <CampoClave
               label="Repetí la contraseña"
-              type="password"
               autoComplete="new-password"
               icono="llave"
               value={repetida}

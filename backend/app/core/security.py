@@ -95,3 +95,29 @@ def decode_invitation_token(token: str) -> dict[str, Any]:
     if payload.get("proposito") != PROPOSITO_ACTIVACION:
         raise ValueError("Token inválido o expirado")
     return payload
+
+
+PROPOSITO_CAMBIO_EMAIL = "cambiar_email"
+CAMBIO_EMAIL_MINUTOS = 60
+
+
+def create_email_change_token(user_id: int, email_nuevo: str, token_version: int) -> str:
+    """Enlace de un solo propósito para confirmar un correo nuevo. Lleva el usuario,
+    el correo nuevo y su ``token_version``: confirmar sube la versión, así que el mismo
+    enlace (o cualquier otro pedido antes) no se puede usar dos veces."""
+    settings = get_settings()
+    payload = {
+        "sub": str(user_id),
+        "email_nuevo": email_nuevo.lower(),
+        "tv": token_version,
+        "proposito": PROPOSITO_CAMBIO_EMAIL,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=CAMBIO_EMAIL_MINUTOS),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def decode_email_change_token(token: str) -> dict[str, Any]:
+    payload = _decode(token)
+    if payload.get("proposito") != PROPOSITO_CAMBIO_EMAIL:
+        raise ValueError("Token inválido o expirado")
+    return payload

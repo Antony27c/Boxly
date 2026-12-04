@@ -4,14 +4,17 @@ from fastapi import APIRouter, Body, Request
 
 from app.api.v1.users import service
 from app.core.dependencies import CurrentUser, DbSession
-from app.core.rate_limit import limiter
+from app.core.rate_limit import clave_por_usuario, limiter
 from app.models.usuario import Usuario
 from app.schemas.usuario import (
     ActivacionInfo,
     ActivacionRequest,
+    CambioEmailConfirmacion,
+    CambioEmailSolicitud,
     CambioPasswordRequest,
     LoginRequest,
     MessageResponse,
+    PerfilUpdate,
     TokenResponse,
     UsuarioResponse,
 )
@@ -37,6 +40,46 @@ def login(request: Request, data: LoginRequest, db: DbSession) -> TokenResponse:
 )
 def me(current_user: CurrentUser) -> Usuario:
     return current_user
+
+
+@router.patch(
+    "/me",
+    response_model=UsuarioResponse,
+    summary="Editar el perfil propio",
+)
+def actualizar_me(data: PerfilUpdate, current_user: CurrentUser, db: DbSession) -> Usuario:
+    """Nombre y apellido de quien está autenticado (cualquier rol). Nada más: el correo
+    se cambia con /auth/cambiar-email. En modo soporte no entra (es de solo lectura)."""
+    return service.actualizar_perfil(db, current_user, data)
+
+
+@router.post(
+    "/cambiar-email/solicitar",
+    response_model=MessageResponse,
+    summary="Pedir el cambio de correo (paso 1)",
+)
+@limiter.limit("10/hour")
+@limiter.limit("3/hour", key_func=clave_por_usuario)
+def solicitar_cambio_email(
+    request: Request, data: CambioEmailSolicitud, current_user: CurrentUser, db: DbSession
+) -> MessageResponse:
+    """Con la contraseña actual, manda un enlace al correo nuevo. Hasta confirmarlo, el
+    correo viejo sigue siendo el válido. La respuesta no dice si el correo ya tiene cuenta."""
+    return service.solicitar_cambio_email(db, current_user, data)
+
+
+@router.post(
+    "/cambiar-email/confirmar",
+    response_model=MessageResponse,
+    summary="Confirmar el cambio de correo (paso 2)",
+)
+@limiter.limit("10/minute")
+def confirmar_cambio_email(
+    request: Request, data: CambioEmailConfirmacion, db: DbSession
+) -> MessageResponse:
+    """Con el enlace del correo nuevo (no pide sesión: se abre desde el correo). Cambia el
+    correo y cierra todas las sesiones."""
+    return service.confirmar_cambio_email(db, data)
 
 
 @router.post(

@@ -11,7 +11,7 @@ function iniciales(usuario) {
 
 /**
  * Menú de usuario (botón hamburguesa) arriba a la derecha: quién está conectado,
- * tema claro/oscuro, Configuración, Ayuda y Cerrar sesión.
+ * tema claro/oscuro, Mi perfil, Configuración, Ayuda y Cerrar sesión.
  */
 export default function MenuUsuario({ usuario, rol, onCerrarSesion }) {
   const [abierto, setAbierto] = useState(false)
@@ -95,6 +95,10 @@ export default function MenuUsuario({ usuario, rol, onCerrarSesion }) {
           </div>
 
           <div className="border-t border-graphite-700 pt-2">
+            <Link to="/perfil" role="menuitem" className={claseItem}>
+              <Icono nombre="clientes" className="h-5 w-5 text-muted" />
+              Mi perfil
+            </Link>
             <Link to="/configuracion" role="menuitem" className={claseItem}>
               <Icono nombre="ajustes" className="h-5 w-5 text-muted" />
               Configuración

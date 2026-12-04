@@ -428,3 +428,91 @@ async def enviar_password_temporal(
         fecha=_fecha(),
     )
     return await _enviar(email, asunto, html, "alta de taller" if taller_nuevo else "restablecimiento")
+
+
+AVISO_CUENTA_TEMPLATE = """
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: #2563eb; color: white; padding: 20px; text-align: center;
+                    border-radius: 8px 8px 0 0;">
+            <h1>🔧 Boxly Taller Mecánico</h1>
+        </div>
+        <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px;">
+            <h2>{titulo}</h2>
+            <p>{saludo}</p>
+            {cuerpo}
+            <p style="text-align: center; margin-top: 30px; color: #666; font-size: 12px;">
+                Boxly Taller Mecánico - {fecha}
+            </p>
+        </div>
+    </div>
+</body>
+</html>
+"""
+
+
+async def _enviar_aviso_cuenta(
+    email: str, nombre: str, asunto: str, titulo: str, cuerpo: str, motivo: str
+) -> ResultadoEnvio:
+    """Correo de seguridad de la cuenta. ``cuerpo`` es HTML ya escapado por quien llama."""
+    saludo = f"Hola <strong>{escape(nombre)}</strong>," if nombre else "Hola,"
+    html = AVISO_CUENTA_TEMPLATE.format(titulo=titulo, saludo=saludo, cuerpo=cuerpo, fecha=_fecha())
+    return await _enviar(email, asunto, html, motivo)
+
+
+async def enviar_confirmacion_cambio_email(
+    email_nuevo: str, nombre: str, enlace: str, minutos: int
+) -> ResultadoEnvio:
+    """Al correo NUEVO: el enlace de un solo uso para confirmar que es suyo."""
+    cuerpo = (
+        "<p>Pediste usar este correo para entrar a tu cuenta de Boxly. "
+        "Confirmalo para completar el cambio:</p>"
+        '<p style="text-align: center; margin: 30px 0;">'
+        f'<a href="{escape(enlace, quote=True)}" style="background: #2563eb; color: white; '
+        'padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: bold;">'
+        "Confirmar mi correo</a></p>"
+        '<p style="font-size: 13px; color: #666;">'
+        f"Si el botón no funciona, copiá este enlace en tu navegador:<br>{escape(enlace)}</p>"
+        '<p style="font-size: 13px; color: #666;">'
+        f"El enlace vale {minutos} minutos y se usa una sola vez. Al confirmarlo se cierran "
+        "tus sesiones abiertas y vas a entrar con este correo. Si no lo pediste, ignoralo: "
+        "no se cambia nada.</p>"
+    )
+    return await _enviar_aviso_cuenta(
+        email_nuevo, nombre, "Confirmá tu correo nuevo de Boxly", "Confirmá tu correo nuevo",
+        cuerpo, "confirmación de correo",
+    )
+
+
+async def enviar_aviso_cambio_email(email_viejo: str, nombre: str, email_nuevo: str) -> ResultadoEnvio:
+    """Al correo VIEJO: se pidió cambiarlo, por si no fue la persona."""
+    cuerpo = (
+        f"<p>Alguien pidió cambiar el correo de tu cuenta de Boxly a <strong>{escape(email_nuevo)}</strong>. "
+        "El cambio recién vale cuando se confirme desde ese correo; hasta entonces seguís "
+        "entrando con este.</p>"
+        "<p>Si fuiste vos, no tenés que hacer nada acá. Si no fuiste, cambiá tu contraseña "
+        "ahora y avisale a tu administrador.</p>"
+    )
+    return await _enviar_aviso_cuenta(
+        email_viejo, nombre, "Pidieron cambiar el correo de tu cuenta de Boxly",
+        "Pidieron cambiar tu correo", cuerpo, "aviso de cambio de correo",
+    )
+
+
+async def enviar_aviso_email_en_uso(email: str) -> ResultadoEnvio:
+    """Al correo pedido cuando ya tiene cuenta: así quien lo pidió no se entera de
+    qué correos existen (la respuesta de la API es la misma) y el dueño sí."""
+    cuerpo = (
+        "<p>Alguien intentó usar este correo para otra cuenta de Boxly, pero ya tiene una. "
+        "No se cambió nada.</p>"
+        "<p>Si fuiste vos, seguí entrando con tu cuenta de siempre. Si no, ignorá este correo.</p>"
+    )
+    return await _enviar_aviso_cuenta(
+        email, "", "Intentaron usar tu correo en Boxly", "Intento de uso de tu correo",
+        cuerpo, "aviso de correo en uso",
+    )

@@ -83,7 +83,23 @@ persona saltearía el consentimiento del acceso de soporte (P2). Por eso:
   con sesión, también los clientes): pide la actual (`400` si no coincide o si la nueva es
   igual), exige 8 a 72 caracteres con letras y números (`422`), sube `token_version` (cierra
   las otras sesiones), limpia la marca y devuelve `TokenResponse` con un token nuevo. Desde la
-  UI: Configuración → Contraseña.
+  UI: Mi perfil → Contraseña.
+- `PATCH /api/v1/auth/me` `{nombre?, apellido?}` (cualquier rol, también el superadmin): solo el
+  usuario autenticado, con strip y 1 a 80 caracteres; otro campo da `422`. Con `X-Taller-Soporte` es
+  un `403` `soporte_solo_lectura` (el modo soporte es de solo lectura) y con clave temporal, el
+  `403` de cambio obligatorio. Queda en la auditoría como cualquier PATCH.
+- Cambio de correo propio (cualquier rol): `POST /auth/cambiar-email/solicitar` `{email_nuevo,
+  password_actual}` (`400` si la clave no coincide o es el mismo correo; 10/hora por IP y 3/hora
+  por usuario) manda un enlace `FRONTEND_URL/confirmar-email#token=…` al correo nuevo (JWT con
+  propósito, 60 minutos, atado al usuario, al correo nuevo y a su `token_version`) y un aviso al
+  viejo. Si el correo nuevo ya tiene cuenta la respuesta es idéntica (mismo texto y misma cantidad
+  de envíos) y el aviso va a ese dueño, así no se enumeran cuentas. Si el correo no sale: `502`
+  (en desarrollo sin correo configurado, el enlace queda en el log). `POST /auth/cambiar-email/confirmar`
+  `{token}` (público, 10/min por IP): vuelve a chequear que el correo siga libre (`409`), cambia el
+  correo y sube `token_version` (cierra todas las sesiones y vuelve inútil el mismo enlace o
+  cualquier otro anterior); vencido, de otro propósito, ya usado o de un usuario desactivado da
+  `400`. Para el cliente del portal también se actualiza `Cliente.email` (dentro de su taller): el
+  taller lo usa para avisarle de sus órdenes y no puede quedar distinto del que confirmó.
 
 Reglas en `/api/v1/users` (para el administrador del taller): gestiona todo el personal
 de su taller, incluidos otros administradores; no puede crear ni asignar `superadmin`
