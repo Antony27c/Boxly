@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { haySesionVencida, olvidarSesionVencida } from '@/lib/sesion'
 import { inicioSegunRol } from '@/routes/navegacion'
 import { validarLogin } from '@/utils/validation'
+import CampoClave from '@/components/ui/CampoClave'
 import Field from '@/components/ui/Field'
 import Button from '@/components/ui/Button'
 import Alert from '@/components/ui/Alert'
@@ -115,10 +116,9 @@ export default function Login() {
               disabled={enviando}
             />
 
-            <Field
+            <CampoClave
               label="Contraseña"
               name="password"
-              type="password"
               autoComplete="current-password"
               placeholder="••••••••"
               icono="llave"
