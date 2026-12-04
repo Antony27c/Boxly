@@ -8,11 +8,7 @@ import { ZonaSoloLectura } from '@/context/SoloLecturaContext'
 
 const auth = vi.hoisted(() => ({
   usuario: { id: 1, nombre: 'Ana', apellido: 'Gómez', email: 'ana@taller.com', rol: 'recepcion' },
-  actualizarSesion: vi.fn((datos) => datos.usuario),
 }))
-
-const servicioAuth = vi.hoisted(() => ({ cambiarPassword: vi.fn() }))
-vi.mock('@/services/auth', () => ({ authService: servicioAuth }))
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
@@ -20,7 +16,6 @@ vi.mock('@/context/AuthContext', () => ({
     usuario: auth.usuario,
     autenticado: true,
     cargandoSesion: false,
-    actualizarSesion: auth.actualizarSesion,
   }),
 }))
 
@@ -125,45 +120,21 @@ describe('Configuracion', () => {
     expect(await screen.findByText(/primeros pasos vuelven a mostrarse/i)).toBeInTheDocument()
   })
 
-  it('Mi cuenta muestra los datos del usuario en solo lectura', () => {
+  it('los datos de la cuenta y la contraseña ya no están acá: viven en Mi perfil', () => {
     montar()
 
-    expect(screen.getByText('Ana')).toBeInTheDocument()
-    expect(screen.getByText('Gómez')).toBeInTheDocument()
-    expect(screen.getByText('ana@taller.com')).toBeInTheDocument()
-    expect(screen.getByText('Recepción')).toBeInTheDocument()
-    expect(screen.queryByText(/pedile al administrador del taller/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Mi cuenta')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/perfil')
   })
 
-  it('cambia la clave propia y guarda la sesión nueva', async () => {
-    const sesion = { access_token: 'nuevo', usuario: { ...auth.usuario } }
-    servicioAuth.cambiarPassword.mockResolvedValue(sesion)
+  it('el superadmin también llega a la apariencia y la accesibilidad', () => {
+    auth.usuario = { id: 9, nombre: 'Super', apellido: 'Admin', email: 'super@boxly.com', rol: 'superadmin' }
     montar()
 
-    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Vieja1234' } })
-    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'Nueva5678' } })
-    fireEvent.change(screen.getByLabelText('Repetí la contraseña nueva'), { target: { value: 'Nueva5678' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-
-    expect(await screen.findByText(/Contraseña cambiada/)).toBeInTheDocument()
-    expect(servicioAuth.cambiarPassword).toHaveBeenCalledWith(
-      { password_actual: 'Vieja1234', password_nueva: 'Nueva5678' },
-      'tok',
-    )
-    expect(auth.actualizarSesion).toHaveBeenCalledWith(sesion)
-  })
-
-  it('valida la clave nueva antes de llamar al servidor', () => {
-    servicioAuth.cambiarPassword.mockReset()
-    montar()
-    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Vieja1234' } })
-    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'sololetras' } })
-    fireEvent.change(screen.getByLabelText('Repetí la contraseña nueva'), { target: { value: 'otra' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
-
-    expect(screen.getByText('La contraseña debe combinar letras y números.')).toBeInTheDocument()
-    expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
-    expect(servicioAuth.cambiarPassword).not.toHaveBeenCalled()
+    expect(screen.getByRole('radio', { name: /Oscuro/ })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Reducir animaciones' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Primeros pasos/ })).not.toBeInTheDocument()
   })
 })
 
