@@ -49,11 +49,6 @@ export default function Horarios() {
           <Alert>{h.errorMecanicos}</Alert>
         </div>
       )}
-      {h.errorClientes && (
-        <div className="mt-4">
-          <Alert>{h.errorClientes}</Alert>
-        </div>
-      )}
       {esMostrador && mecanicos?.length === 0 && (
         <div className="mt-6">
           <Vacio

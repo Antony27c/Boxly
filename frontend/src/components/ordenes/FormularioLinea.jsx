@@ -9,7 +9,7 @@ import Select from '@/components/ui/Select'
    useDetallesOrden (`nuevaLinea`). */
 export default function FormularioLinea({ nuevaLinea, esMecanico, bloqueo }) {
   const { datos, errores, guardando, cambiar, agregar, textoRepuesto, setTextoRepuesto } = nuevaLinea
-  const { opcionesRepuesto, repuestoElegido } = nuevaLinea
+  const { buscarRepuestos, elegirRepuesto, repuestoElegido } = nuevaLinea
 
   return (
     <form onSubmit={agregar} noValidate className="space-y-4 border-t border-graphite-700 pt-4">
@@ -31,10 +31,10 @@ export default function FormularioLinea({ nuevaLinea, esMecanico, bloqueo }) {
             value={textoRepuesto}
             onChange={(texto) => {
               setTextoRepuesto(texto)
-              if (datos.repuesto_id) cambiar('repuesto_id', '')
+              if (datos.repuesto_id) elegirRepuesto(null)
             }}
-            onElegir={(opcion) => cambiar('repuesto_id', opcion.valor)}
-            opciones={opcionesRepuesto}
+            onElegir={(opcion) => elegirRepuesto(opcion.repuesto)}
+            buscar={buscarRepuestos}
             error={errores.repuesto_id}
             disabled={guardando}
             placeholder="Buscá por nombre o código"

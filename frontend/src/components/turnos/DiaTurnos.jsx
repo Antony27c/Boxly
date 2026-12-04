@@ -14,8 +14,6 @@ export default function DiaTurnos({
   nombre,
   hoy,
   turnos,
-  clientesPorId,
-  vehiculosPorId,
   puedeAgendar,
   onAgendar,
   onRecibir,
@@ -45,8 +43,8 @@ export default function DiaTurnos({
           <FichaTurno
             key={turno.id}
             turno={turno}
-            cliente={clientesPorId.get(turno.cliente_id)}
-            vehiculo={vehiculosPorId.get(turno.vehiculo_id)}
+            cliente={turno.cliente}
+            vehiculo={turno.vehiculo}
             puedeRecibirse={puedeRecibirse(turno, hoy)}
             onRecibir={onRecibir}
             onEditar={onEditar}

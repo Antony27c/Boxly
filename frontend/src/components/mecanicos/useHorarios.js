@@ -3,7 +3,6 @@ import { useAuth } from '@/context/AuthContext'
 import useRecurso from '@/hooks/useRecurso'
 import { hoyAR } from '@/lib/fechas'
 import { ROLES_ADMIN, ROLES_MOSTRADOR } from '@/routes/navegacion'
-import { clientesService } from '@/services/clientes'
 import { DIAS_SEMANA, mecanicosService } from '@/services/mecanicos'
 import { lunesDe, sumarDias } from '@/utils/fechas'
 
@@ -36,7 +35,6 @@ export default function useHorarios() {
     (t) => (esMostrador ? mecanicosService.listar(t) : Promise.resolve(null)),
     [esMostrador],
   )
-  const cargarClientes = useCallback((t) => clientesService.listar(t), [])
 
   const { datos: mecanicos, error: errorMecanicos } = useRecurso(cargarMecanicos)
 
@@ -52,9 +50,6 @@ export default function useHorarios() {
   )
 
   const { datos: calendario, cargando, error, recargar } = useRecurso(cargarCalendario)
-  const { datos: clientes, error: errorClientes } = useRecurso(cargarClientes)
-
-  const clientesPorId = useMemo(() => new Map((clientes ?? []).map((c) => [c.id, c])), [clientes])
 
   const horarios = useMemo(() => calendario?.horarios ?? [], [calendario])
   const franjasPorDia = useMemo(() => {
@@ -121,8 +116,6 @@ export default function useHorarios() {
     cargando,
     error,
     recargar,
-    errorClientes,
-    clientesPorId,
     horarios,
     franjasPorDia,
     turnosPorDia,

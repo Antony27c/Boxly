@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
+// La app calcula "hoy" en hora argentina; los tests también, aunque la máquina esté en UTC.
+process.env.TZ = 'America/Argentina/Buenos_Aires'
+
 const PROXY_API =
   process.env.VITE_PROXY_API ?? process.env.BOXLY_API_PROXY ?? 'http://localhost:8000'
 

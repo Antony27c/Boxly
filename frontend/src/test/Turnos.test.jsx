@@ -12,15 +12,18 @@ const turnos = vi.hoisted(() => ({
   cambiarEstado: vi.fn(),
   eliminar: vi.fn(),
 }))
-const clientes = vi.hoisted(() => ({ listar: vi.fn() }))
-const vehiculos = vi.hoisted(() => ({ listar: vi.fn() }))
+const clientes = vi.hoisted(() => ({ listar: vi.fn(), obtener: vi.fn(), buscarOpciones: vi.fn() }))
+const vehiculos = vi.hoisted(() => ({ listar: vi.fn(), listarPaginado: vi.fn(), obtener: vi.fn() }))
 
 vi.mock('@/services/turnos', () => ({
   turnosService: turnos,
   ESTADOS_TURNO: ['pendiente', 'confirmado', 'en_taller', 'completado', 'cancelado'],
   HORARIOS: ['08:00', '10:00', '12:00', '14:00', '16:00'],
 }))
-vi.mock('@/services/clientes', () => ({ clientesService: clientes }))
+vi.mock('@/services/clientes', async (importOriginal) => ({
+  ...(await importOriginal()),
+  clientesService: clientes,
+}))
 vi.mock('@/services/vehiculos', () => ({ vehiculosService: vehiculos }))
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
@@ -39,12 +42,14 @@ function montar() {
   )
 }
 
+const CLIENTE = { id: 3, nombre: 'Juan', apellido: 'Pérez' }
+const VEHICULO = { id: 5, patente: 'AB123CD', marca: 'Ford', modelo: 'Focus', cliente_id: 3 }
+
 describe('Turnos', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     turnos.listar.mockResolvedValue([])
-    clientes.listar.mockResolvedValue([])
-    vehiculos.listar.mockResolvedValue([])
+    vehiculos.listarPaginado.mockResolvedValue({ items: [], total: 0 })
   })
 
   it('pide solo la semana visible y recarga al cambiar de semana', async () => {
@@ -71,16 +76,13 @@ describe('Turnos', () => {
   describe('con turnos en la semana', () => {
     const lunes = lunesDe(hoyAR())
     const TURNOS = [
-      { id: 1, fecha: lunes, hora: '10:00', servicio: 'Service', estado: 'pendiente', cliente_id: 3, vehiculo_id: 5 },
-      { id: 2, fecha: sumarDias(lunes, 1), hora: '08:00', servicio: 'Frenos', estado: 'cancelado', cliente_id: 3, vehiculo_id: 5 },
+      { id: 1, fecha: lunes, hora: '10:00', servicio: 'Service', estado: 'pendiente', cliente_id: 3, vehiculo_id: 5, cliente: CLIENTE, vehiculo: VEHICULO },
+      { id: 2, fecha: sumarDias(lunes, 1), hora: '08:00', servicio: 'Frenos', estado: 'cancelado', cliente_id: 3, vehiculo_id: 5, cliente: CLIENTE, vehiculo: VEHICULO },
     ]
 
     beforeEach(() => {
       turnos.listar.mockResolvedValue(TURNOS)
-      clientes.listar.mockResolvedValue([{ id: 3, nombre: 'Juan', apellido: 'Pérez' }])
-      vehiculos.listar.mockResolvedValue([
-        { id: 5, patente: 'AB123CD', marca: 'Ford', modelo: 'Focus', cliente_id: 3 },
-      ])
+      vehiculos.listarPaginado.mockResolvedValue({ items: [VEHICULO], total: 1 })
     })
 
     it('muestra los turnos del día, el contador sin cancelados y filtra por estado', async () => {
@@ -126,6 +128,19 @@ describe('Turnos', () => {
       await screen.findByText('Service')
       fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0])
       expect(await screen.findByRole('heading', { name: 'Editar turno' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Cliente')).toHaveValue('Pérez, Juan')
+      await waitFor(() =>
+        expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ cliente_id: 3, limit: 50 }, 'tok'),
+      )
+      expect(await screen.findByRole('option', { name: /AB123CD/ })).toBeInTheDocument()
+    })
+
+    it('muestra cliente y vehículo sin bajar las listas completas', async () => {
+      montar()
+      expect((await screen.findAllByText('Pérez, Juan')).length).toBeGreaterThan(0)
+      expect(clientes.listar).not.toHaveBeenCalled()
+      expect(vehiculos.listar).not.toHaveBeenCalled()
+      expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ limit: 1 }, 'tok')
     })
 
     it('Nuevo turno abre el formulario vacío', async () => {

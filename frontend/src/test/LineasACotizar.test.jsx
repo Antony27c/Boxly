@@ -13,7 +13,7 @@ const ordenes = vi.hoisted(() => ({
   cotizarDetalle: vi.fn(),
   quitarDetalle: vi.fn(),
 }))
-const repuestos = vi.hoisted(() => ({ listar: vi.fn() }))
+const repuestos = vi.hoisted(() => ({ listar: vi.fn(), listarPaginado: vi.fn() }))
 const sesion = vi.hoisted(() => ({ usuario: { id: 9, nombre: 'Mario', apellido: 'Pérez', rol: 'mecanico' } }))
 
 vi.mock('@/services/ordenes', async (importOriginal) => {
@@ -100,7 +100,10 @@ describe('Líneas a cotizar en el detalle de la orden', () => {
 
   it('el mecánico elige el repuesto y la cantidad, ve el stock y no el precio', async () => {
     ordenes.detalles.mockResolvedValue([])
-    repuestos.listar.mockResolvedValue([{ id: 4, codigo: 'PF-01', nombre: 'Pastillas de freno', stock: 6 }])
+    repuestos.listarPaginado.mockResolvedValue({
+      items: [{ id: 4, codigo: 'PF-01', nombre: 'Pastillas de freno', stock: 6 }],
+      total: 1,
+    })
     const { container } = render(<DetallesOrden orden={ORDEN} />)
 
     fireEvent.change(await screen.findByLabelText('Tipo de línea'), { target: { value: 'repuesto' } })
@@ -109,6 +112,8 @@ describe('Líneas a cotizar en el detalle de la orden', () => {
     fireEvent.change(campo, { target: { value: 'Pastillas' } })
     const opcion = await screen.findByRole('option', { name: /Pastillas de freno/ })
     expect(opcion).toHaveTextContent('PF-01 · stock 6')
+    expect(repuestos.listarPaginado).toHaveBeenCalledWith({ q: 'Pastillas', solo_activos: true, limit: 10 }, 'tok')
+    expect(repuestos.listar).not.toHaveBeenCalled()
     fireEvent.click(opcion)
     expect(await screen.findByText('Stock disponible: 6')).toBeInTheDocument()
 
