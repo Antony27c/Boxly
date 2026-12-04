@@ -95,11 +95,9 @@ export function textoPagada(medio) {
   return local ? `Pagada en el taller (${local.texto.toLowerCase()})` : 'Pagada'
 }
 
-/* Código del 409 del backend al reemitir un cobro ya emitido. */
-export const COBRO_EMITIDO = 'cobro_emitido'
-
+/* El 409 del backend al reemitir un cobro ya emitido trae el mismo código. */
 export function esCobroYaEmitido(problema) {
-  return tieneCodigo(problema, COBRO_EMITIDO)
+  return tieneCodigo(problema, CODIGO_COBRO_EMITIDO)
 }
 
 /* Mensaje de un error al emitir o aprobar el cobro: el 409 de cobro emitido

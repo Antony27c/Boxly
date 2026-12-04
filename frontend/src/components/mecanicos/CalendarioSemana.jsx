@@ -70,7 +70,7 @@ export default function CalendarioSemana({ semana, hoy, franjasPorDia, turnosPor
                   const cliente = clientesPorId.get(turno.cliente_id)
                   return (
                     <li key={turno.id} className="rounded-box border border-graphite-600 bg-graphite-700 p-2">
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="font-mono text-xs font-semibold text-amber-texto">{turno.hora}</span>
                         <Badge tono={TONOS_TURNO[turno.estado]}>
                           {ETIQUETAS_ESTADO[turno.estado] ?? turno.estado}
