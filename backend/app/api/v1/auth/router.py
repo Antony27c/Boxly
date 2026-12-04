@@ -4,6 +4,7 @@ from fastapi import APIRouter, Body, Request
 
 from app.api.v1.users import service
 from app.core.dependencies import CurrentUser, DbSession
+from app.core.ip import ip_cliente
 from app.core.rate_limit import limiter
 from app.models.usuario import Usuario
 from app.schemas.usuario import (
@@ -27,7 +28,7 @@ router = APIRouter(prefix="/auth", tags=["Autenticación"])
 @limiter.limit("5/minute")
 def login(request: Request, data: LoginRequest, db: DbSession) -> TokenResponse:
     """Autentica con email y contraseña. Devuelve JWT + datos del usuario."""
-    return service.authenticate(db, data)
+    return service.authenticate(db, data, ip_cliente(request))
 
 
 @router.get(
