@@ -94,7 +94,7 @@ export default function useDetallesOrden(orden, onCambio) {
       repuesto_id: repuesto ? repuesto.id : '',
       precio_unitario: repuesto ? formatearMontoAR(repuesto.precio) : '',
     }))
-    if (errores.repuesto_id) setErrores((previo) => ({ ...previo, repuesto_id: undefined }))
+    setErrores((previo) => ({ ...previo, repuesto_id: undefined, precio_unitario: undefined }))
     if (errorApi) setErrorApi('')
   }
 
