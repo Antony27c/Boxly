@@ -15,7 +15,7 @@ const TONOS_TURNO = {
 
 /* Calendario de la semana: navegación entre semanas y, por día, las franjas
    del mecánico y sus turnos con el cliente. */
-export default function CalendarioSemana({ semana, hoy, franjasPorDia, turnosPorDia, clientesPorId }) {
+export default function CalendarioSemana({ semana, hoy, franjasPorDia, turnosPorDia }) {
   return (
     <>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
@@ -67,7 +67,7 @@ export default function CalendarioSemana({ semana, hoy, franjasPorDia, turnosPor
                   </li>
                 )}
                 {turnos.map((turno) => {
-                  const cliente = clientesPorId.get(turno.cliente_id)
+                  const { cliente } = turno
                   return (
                     <li key={turno.id} className="rounded-box border border-graphite-600 bg-graphite-700 p-2">
                       <div className="flex items-center justify-between gap-1">

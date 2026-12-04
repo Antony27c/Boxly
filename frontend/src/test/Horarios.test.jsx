@@ -39,7 +39,7 @@ function calendario() {
       { id: 2, dia_semana: 0, hora_desde: '08:00', hora_hasta: '12:30' },
     ],
     turnos: [
-      { id: 4, cliente_id: 3, estado: 'confirmado', motivo: 'Service', fecha_hora: `${LUNES}T09:00:00` },
+      { id: 4, cliente_id: 3, cliente: { id: 3, nombre: 'Juan', apellido: 'Pérez' }, estado: 'confirmado', motivo: 'Service', fecha_hora: `${LUNES}T09:00:00` },
     ],
     ordenes: [],
   }
@@ -67,6 +67,7 @@ describe('Horarios', () => {
     montar()
 
     expect(await screen.findByText('Horario semanal · Ana Gómez')).toBeInTheDocument()
+    expect(clientes.listar).not.toHaveBeenCalled()
     expect(screen.getByText('8.5 h por semana en 2 franjas')).toBeInTheDocument()
     // El calendario resume las franjas del lunes en orden.
     expect(screen.getByText('08:00–12:30 · 13:00–17:00')).toBeInTheDocument()

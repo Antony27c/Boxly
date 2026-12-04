@@ -63,16 +63,6 @@ export default function Turnos() {
           <Alert tipo="ok">{agenda.aviso}</Alert>
         </div>
       )}
-      {agenda.errorClientes && (
-        <div className="mt-4">
-          <Alert>{agenda.errorClientes}</Alert>
-        </div>
-      )}
-      {agenda.errorVehiculos && (
-        <div className="mt-4">
-          <Alert>{agenda.errorVehiculos}</Alert>
-        </div>
-      )}
 
       {cargando && !turnos ? (
         <Loader texto="Cargando agenda…" />
@@ -96,8 +86,6 @@ export default function Turnos() {
               nombre={DIAS[indice]}
               hoy={hoy}
               turnos={agenda.porDia.get(dia) ?? []}
-              clientesPorId={agenda.clientesPorId}
-              vehiculosPorId={agenda.vehiculosPorId}
               puedeAgendar={dia >= hoy && !sinVehiculos}
               onAgendar={agenda.abrirNuevo}
               onRecibir={recepcion.abrir}
@@ -117,8 +105,6 @@ export default function Turnos() {
         <FormularioTurno
           turno={formulario.turnoInicial}
           esEdicion={Boolean(formulario.enEdicion)}
-          clientes={agenda.clientes ?? []}
-          vehiculos={agenda.vehiculos ?? []}
           turnos={turnos ?? []}
           fechaSugerida={formulario.fechaSugerida}
           onGuardar={formulario.guardar}

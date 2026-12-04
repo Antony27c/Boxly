@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Turnos from '@/pages/Turnos'
@@ -11,8 +11,8 @@ const turnos = vi.hoisted(() => ({
   cambiarEstado: vi.fn(),
   eliminar: vi.fn(),
 }))
-const clientes = vi.hoisted(() => ({ listar: vi.fn() }))
-const vehiculos = vi.hoisted(() => ({ listar: vi.fn() }))
+const clientes = vi.hoisted(() => ({ listar: vi.fn(), obtener: vi.fn(), buscarOpciones: vi.fn() }))
+const vehiculos = vi.hoisted(() => ({ listar: vi.fn(), listarPaginado: vi.fn(), obtener: vi.fn() }))
 const ingreso = vi.hoisted(() => ({ props: null }))
 
 vi.mock('@/services/turnos', () => ({
@@ -20,7 +20,10 @@ vi.mock('@/services/turnos', () => ({
   ESTADOS_TURNO: ['pendiente', 'confirmado', 'en_taller', 'completado', 'cancelado'],
   HORARIOS: ['08:00', '10:00', '12:00', '14:00', '16:00'],
 }))
-vi.mock('@/services/clientes', () => ({ clientesService: clientes }))
+vi.mock('@/services/clientes', async (importOriginal) => ({
+  ...(await importOriginal()),
+  clientesService: clientes,
+}))
 vi.mock('@/services/vehiculos', () => ({ vehiculosService: vehiculos }))
 vi.mock('@/components/ordenes/IngresoRapido', () => ({
   default: (props) => {
@@ -50,6 +53,8 @@ function turnoParcial(id, fecha, estado, hora = '10:00') {
     estado,
     cliente_id: 3,
     vehiculo_id: 5,
+    cliente: CLIENTE,
+    vehiculo: VEHICULO,
     notas: '',
   }
 }
@@ -80,8 +85,9 @@ describe('Turnos · recibir auto', () => {
     turnos.actualizar.mockResolvedValue({})
     turnos.cambiarEstado.mockResolvedValue({})
     turnos.eliminar.mockResolvedValue({})
-    clientes.listar.mockResolvedValue([CLIENTE])
-    vehiculos.listar.mockResolvedValue([VEHICULO])
+    clientes.obtener.mockResolvedValue(CLIENTE)
+    vehiculos.obtener.mockResolvedValue(VEHICULO)
+    vehiculos.listarPaginado.mockResolvedValue({ items: [VEHICULO], total: 1 })
   })
 
   it('muestra Recibir auto solo en turnos de hoy o pasados que se pueden atender', async () => {
@@ -157,13 +163,17 @@ describe('Turnos · recibir auto', () => {
 
     const dialogo = await screen.findByRole('dialog')
     expect(dialogo).toHaveTextContent('Nuevo turno')
+    expect(vehiculos.obtener).toHaveBeenCalledWith('5', 'tok')
+    await waitFor(() => expect(within(dialogo).getByLabelText('Cliente')).toHaveValue('Pérez, Juan'))
+    await waitFor(() => expect(within(dialogo).getByLabelText('Vehículo')).toHaveValue('5'))
+    expect(vehiculos.listar).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(screen.getByTestId('ubicacion')).not.toHaveTextContent('nuevo'),
     )
   })
 
   it('sin vehículos ofrece cargar cliente y vehículo en Clientes', async () => {
-    vehiculos.listar.mockResolvedValue([])
+    vehiculos.listarPaginado.mockResolvedValue({ items: [], total: 0 })
     montar()
 
     fireEvent.click(
