@@ -54,13 +54,7 @@ export default function useDetallesOrden(orden, onCambio) {
   const puedeCotizar = editable && !bloqueo && tieneAcceso(ROLES_MOSTRADOR, usuario?.rol)
 
   const cargarDetalles = useCallback((t) => ordenesService.detalles(orden.id, t), [orden.id])
-  const cargarRepuestos = useCallback(
-    (t) => (editable ? repuestosService.listar(t) : Promise.resolve([])),
-    [editable],
-  )
-
   const { datos: detalles, cargando, error, recargar } = useRecurso(cargarDetalles)
-  const { datos: repuestos, error: errorRepuestos } = useRecurso(cargarRepuestos)
 
   const [datos, setDatos] = useState(VACIO)
   const [errores, setErrores] = useState({})
@@ -68,30 +62,41 @@ export default function useDetallesOrden(orden, onCambio) {
   const [guardando, setGuardando] = useState(false)
   const [quitando, setQuitando] = useState(null)
   const [textoRepuesto, setTextoRepuesto] = useState('')
+  const [repuestoElegido, setRepuestoElegido] = useState(null)
   const [cotizando, setCotizando] = useState(null)
   const [precioCotizar, setPrecioCotizar] = useState('')
   const [guardandoCotizar, setGuardandoCotizar] = useState(null)
 
-  const opcionesRepuesto = useMemo(
-    () =>
-      (repuestos ?? []).map((repuesto) => ({
-        valor: repuesto.id,
-        texto: repuesto.nombre,
-        detalle: [
-          repuesto.codigo,
-          verPrecios ? pesos(repuesto.precio) : null,
-          `stock ${repuesto.stock ?? 0}`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      })),
-    [repuestos, verPrecios],
+  // Busca en el servidor (?q=) solo los repuestos activos que coinciden.
+  const buscarRepuestos = useCallback(
+    (q) =>
+      repuestosService.listarPaginado({ q, solo_activos: true, limit: 10 }, token).then(({ items }) =>
+        items.map((repuesto) => ({
+          valor: repuesto.id,
+          texto: repuesto.nombre,
+          detalle: [
+            repuesto.codigo,
+            verPrecios ? pesos(repuesto.precio) : null,
+            `stock ${repuesto.stock ?? 0}`,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          repuesto,
+        })),
+      ),
+    [token, verPrecios],
   )
 
-  const repuestoElegido = useMemo(
-    () => (repuestos ?? []).find((item) => item.id === Number(datos.repuesto_id)),
-    [repuestos, datos.repuesto_id],
-  )
+  function elegirRepuesto(repuesto) {
+    setRepuestoElegido(repuesto)
+    setDatos((previo) => ({
+      ...previo,
+      repuesto_id: repuesto ? repuesto.id : '',
+      precio_unitario: repuesto ? formatearMontoAR(repuesto.precio) : '',
+    }))
+    if (errores.repuesto_id) setErrores((previo) => ({ ...previo, repuesto_id: undefined }))
+    if (errorApi) setErrorApi('')
+  }
 
   // Mismo cálculo que precarga el cobro y que el total del portal (backend):
   // las líneas a cotizar no suman.
@@ -99,14 +104,7 @@ export default function useDetallesOrden(orden, onCambio) {
   const lineasACotizar = useMemo(() => (detalles ?? []).filter(lineaACotizar).length, [detalles])
 
   function cambiar(campo, valor) {
-    setDatos((previo) => {
-      const siguiente = { ...previo, [campo]: valor }
-      if (campo === 'repuesto_id') {
-        const repuesto = (repuestos ?? []).find((item) => item.id === Number(valor))
-        siguiente.precio_unitario = repuesto ? formatearMontoAR(repuesto.precio) : ''
-      }
-      return siguiente
-    })
+    setDatos((previo) => ({ ...previo, [campo]: valor }))
     if (errores[campo]) setErrores((previo) => ({ ...previo, [campo]: undefined }))
     if (errorApi) setErrorApi('')
   }
@@ -168,6 +166,7 @@ export default function useDetallesOrden(orden, onCambio) {
       )
       setDatos(VACIO)
       setTextoRepuesto('')
+      setRepuestoElegido(null)
       await recargar()
       onCambio?.()
     } catch (problema) {
@@ -231,7 +230,6 @@ export default function useDetallesOrden(orden, onCambio) {
     error,
     recargar,
     errorApi,
-    errorRepuestos,
     totalLineas,
     lineasACotizar,
     quitar,
@@ -244,7 +242,8 @@ export default function useDetallesOrden(orden, onCambio) {
       agregar,
       textoRepuesto,
       setTextoRepuesto,
-      opcionesRepuesto,
+      buscarRepuestos,
+      elegirRepuesto,
       repuestoElegido,
     },
     cotizacion: {
