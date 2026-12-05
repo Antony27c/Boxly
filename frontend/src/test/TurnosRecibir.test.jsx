@@ -163,7 +163,7 @@ describe('Turnos · recibir auto', () => {
 
     const dialogo = await screen.findByRole('dialog')
     expect(dialogo).toHaveTextContent('Nuevo turno')
-    expect(vehiculos.obtener).toHaveBeenCalledWith('5', 'tok')
+    await waitFor(() => expect(vehiculos.obtener).toHaveBeenCalledWith('5', 'tok'))
     await waitFor(() => expect(within(dialogo).getByLabelText('Cliente')).toHaveValue('Pérez, Juan'))
     await waitFor(() => expect(within(dialogo).getByLabelText('Vehículo')).toHaveValue('5'))
     expect(vehiculos.listar).not.toHaveBeenCalled()

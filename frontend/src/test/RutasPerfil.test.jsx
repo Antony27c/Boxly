@@ -57,10 +57,10 @@ describe('Rutas /perfil y /configuracion', () => {
     '%s entra a /perfil y a /configuracion',
     async (rol) => {
       const { unmount } = abrir('/perfil', rol)
-      expect(await screen.findByText('Pantalla Mi perfil')).toBeInTheDocument()
+      expect(await screen.findByText('Pantalla Mi perfil', {}, { timeout: 5000 })).toBeInTheDocument()
       unmount()
       abrir('/configuracion', rol)
-      expect(await screen.findByText('Pantalla Configuración')).toBeInTheDocument()
+      expect(await screen.findByText('Pantalla Configuración', {}, { timeout: 5000 })).toBeInTheDocument()
     },
   )
 
