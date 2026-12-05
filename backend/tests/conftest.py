@@ -56,6 +56,8 @@ for _clave in ("SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM_EMAIL"):
 # Rate limit apagado por defecto en tests; los tests que lo ejercitan lo
 # activan explícitamente (ver tests/test_auth_seguridad.py).
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+# Como en CI: sin ENVIRONMENT=dev explícito la temporal no va al log y el alta da 502.
+os.environ["ENVIRONMENT"] = "dev"
 
 # bcrypt con el costo por defecto (12 rondas) tarda ~0,4 s por hash y casi
 # todas las fixtures crean usuarios: era la mayor parte del tiempo de la suite.

@@ -11,7 +11,12 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.email import ResultadoEnvio
-from app.core.rate_limit import configurar_rate_limit, intentos_login, limiter
+from app.core.rate_limit import (
+    configurar_rate_limit,
+    intentos_cambio_password,
+    intentos_login,
+    limiter,
+)
 from app.core.security import create_access_token, create_invitation_token, hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
@@ -160,18 +165,35 @@ def _desde(ip: str) -> TestClient:
     return TestClient(app, client=(ip, 50000))
 
 
-def test_el_login_se_frena_por_email_aunque_cambie_la_ip(datos, limiter_activo):
-    # Cada intento sale de otra IP: el límite por IP no alcanza a frenarlo.
-    for n in range(intentos_login.MAXIMO):
-        assert _login(_desde(f"10.0.0.{n}"), "admin@x.com", "mala-clave1").status_code == 401
-    r = _login(_desde("10.0.1.1"), "admin@x.com", CLAVE)
-    assert r.status_code == 429
-    assert "este correo" in r.json()["detail"]
-    # Otra cuenta no queda afectada.
+def _otro_usuario(email="otro@x.com"):
     with SessionLocal() as db:
-        db.add(Usuario(nombre="Otro", apellido="Admin", email="otro@x.com",
+        db.add(Usuario(nombre="Otro", apellido="Admin", email=email,
                        password_hash=hash_password(CLAVE), rol=RolUsuario.recepcion))
         db.commit()
+
+
+def test_el_login_se_frena_por_email_desde_la_misma_ip(datos, limiter_activo):
+    # Por HTTP el sexto intento desde la misma IP ya lo corta slowapi (5/minuto),
+    # así que el contador por (correo, IP) se prueba directo.
+    for _ in range(intentos_login.MAXIMO):
+        intentos_login.registrar_fallo("Admin@x.com", "10.0.0.1")
+    assert intentos_login.bloqueado("admin@x.com", "10.0.0.1")
+    assert not intentos_login.bloqueado("admin@x.com", "10.0.0.2")
+    assert not intentos_login.bloqueado("otro@x.com", "10.0.0.1")
+
+
+def test_cinco_claves_malas_desde_otra_ip_no_traban_la_cuenta(datos, limiter_activo):
+    for _ in range(intentos_login.MAXIMO):
+        _login(_desde("10.0.0.9"), "admin@x.com", "mala-clave1")
+    assert _login(_desde("10.0.1.1"), "admin@x.com", CLAVE).status_code == 200
+
+
+def test_el_tope_por_cuenta_frena_la_fuerza_bruta_repartida(datos, limiter_activo):
+    # Cada intento sale de otra IP: ni el límite por IP ni el de (correo, IP) lo frenan.
+    for n in range(intentos_login.MAXIMO_POR_CUENTA):
+        assert _login(_desde(f"10.0.9.{n}"), "admin@x.com", "mala-clave1").status_code == 401
+    assert _login(_desde("10.0.1.1"), "admin@x.com", CLAVE).status_code == 429
+    _otro_usuario()
     assert _login(_desde("10.0.1.2"), "otro@x.com", CLAVE).status_code == 200
 
 
@@ -185,17 +207,46 @@ def test_un_login_correcto_limpia_los_intentos(datos, limiter_activo):
 
 def test_un_correo_inexistente_tambien_se_frena(datos, limiter_activo):
     # Si no se frenara, el 429 delataría qué correos existen.
-    for n in range(intentos_login.MAXIMO):
+    for n in range(intentos_login.MAXIMO_POR_CUENTA):
         _login(_desde(f"10.0.5.{n}"), "nadie@x.com", "mala-clave1")
     assert _login(_desde("10.0.6.1"), "nadie@x.com", "mala-clave1").status_code == 429
 
 
 def test_los_intentos_comparten_el_almacenamiento_del_limiter(datos, limiter_activo):
     # Con REDIS_URL es Redis (compartido entre workers); limiter.reset() limpia ambos.
-    for n in range(intentos_login.MAXIMO):
+    for n in range(intentos_login.MAXIMO_POR_CUENTA):
         _login(_desde(f"10.0.7.{n}"), "admin@x.com", "mala-clave1")
     limiter.reset()
     assert _login(_desde("10.0.8.1"), "admin@x.com", CLAVE).status_code == 200
+
+
+def _cambiar(ip, token, actual, nueva="OtraClave99"):
+    return _desde(ip).post(
+        "/api/v1/auth/cambiar-password",
+        json={"password_actual": actual, "password_nueva": nueva},
+        headers={"Authorization": "Bearer " + token},
+    )
+
+
+def test_cambiar_password_se_frena_por_usuario_aunque_cambie_la_ip(datos, limiter_activo):
+    token = create_access_token(datos["admin"])
+    for n in range(intentos_cambio_password.maximo):
+        assert _cambiar(f"10.1.0.{n}", token, "mala-clave1").status_code == 400
+    r = _cambiar("10.1.1.1", token, CLAVE)
+    assert r.status_code == 429
+    assert "contraseña actual" in r.json()["detail"]
+    assert _login(_desde("10.1.1.2"), "admin@x.com", CLAVE).status_code == 200
+
+
+def test_un_cambio_correcto_limpia_los_intentos(datos, limiter_activo):
+    token = create_access_token(datos["admin"])
+    for n in range(intentos_cambio_password.maximo - 1):
+        _cambiar(f"10.1.2.{n}", token, "mala-clave1")
+    r = _cambiar("10.1.3.1", token, CLAVE)
+    assert r.status_code == 200
+    token = r.json()["access_token"]
+    for n in range(intentos_cambio_password.maximo - 1):
+        assert _cambiar(f"10.1.4.{n}", token, "mala-clave1").status_code == 400
 
 
 # --- 5. Scripts -------------------------------------------------------------------

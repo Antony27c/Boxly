@@ -99,6 +99,12 @@ class Settings(BaseSettings):
         return self.environment == "prod"
 
     @property
+    def es_dev_explicito(self) -> bool:
+        """ENVIRONMENT=dev puesto a mano (env o .env), no el valor por defecto:
+        un staging sin la variable no cuenta como desarrollo."""
+        return self.environment == "dev" and "environment" in self.model_fields_set
+
+    @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
