@@ -16,6 +16,8 @@ export const CODIGOS_ERROR = {
   tallerSuspendido: 'taller_suspendido',
   soporteSoloLectura: 'soporte_solo_lectura',
   soporteSinAcceso: 'soporte_sin_acceso',
+  soporteSinDescargas: 'soporte_sin_descargas',
+  cambioPasswordObligatorio: 'cambio_password_obligatorio',
 }
 
 export class ApiError extends Error {

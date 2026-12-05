@@ -87,6 +87,12 @@ export default function LineaDeTiempo({ historial = [], imagenes = [], onVerFoto
               <ul className="mt-3 flex flex-wrap gap-2">
                 {etapa.fotos.map((foto) => (
                   <li key={foto.id}>
+                    {/* En modo soporte el servidor manda la URL en null. */}
+                    {!foto.url ? (
+                      <span className="flex h-16 w-16 items-center justify-center rounded-box border border-graphite-700 p-1 text-center text-[10px] text-muted">
+                        Foto oculta en soporte
+                      </span>
+                    ) : (
                     <a
                       href={foto.url}
                       target="_blank"
@@ -106,6 +112,7 @@ export default function LineaDeTiempo({ historial = [], imagenes = [], onVerFoto
                         className="h-full w-full object-cover"
                       />
                     </a>
+                    )}
                   </li>
                 ))}
               </ul>
