@@ -176,10 +176,11 @@ def cerrar_sesion(db: Session, user: Usuario) -> None:
     repository.update(db, user, {"token_version": user.token_version + 1})
 
 
-def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) -> TokenResponse:
-    """Cambio de la clave propia (personal y clientes). Pide la actual, sube
-    token_version (las otras sesiones se cierran), limpia el cambio obligatorio
-    y devuelve un token nuevo para la sesión que hizo el cambio."""
+def _verificar_password_actual(user: Usuario, password: str) -> None:
+    """Pide la contraseña actual para las acciones sensibles de la cuenta (cambiar
+    la clave, cambiar el correo). Es el mismo secreto, así que todas comparten el
+    contador por usuario: con un token robado no se suman intentos probando por
+    cada ruta. Una clave correcta limpia el contador."""
     clave = str(user.id)
     if intentos_cambio_password.bloqueado(clave):
         raise HTTPException(
@@ -189,12 +190,20 @@ def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) ->
                 f"Probá de nuevo en {intentos_cambio_password.VENTANA_MINUTOS} minutos."
             ),
         )
-    if not verify_password(data.password_actual, user.password_hash):
+    if not verify_password(password, user.password_hash):
         intentos_cambio_password.registrar_fallo(clave)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La contraseña actual no es correcta.",
         )
+    intentos_cambio_password.limpiar(clave)
+
+
+def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) -> TokenResponse:
+    """Cambio de la clave propia (personal y clientes). Pide la actual, sube
+    token_version (las otras sesiones se cierran), limpia el cambio obligatorio
+    y devuelve un token nuevo para la sesión que hizo el cambio."""
+    _verificar_password_actual(user, data.password_actual)
     if data.password_nueva == data.password_actual:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -209,7 +218,6 @@ def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) ->
             "debe_cambiar_password": False,
         },
     )
-    intentos_cambio_password.limpiar(clave)
     return _sesion(user)
 
 
@@ -244,11 +252,7 @@ def solicitar_cambio_email(
     sale (a ese dueño) avisa del intento: así quien pide no puede averiguar qué
     correos existen, ni por el mensaje ni por la demora (en ambos casos salen
     dos correos). Si el correo no sale, 502 igual en los dos casos."""
-    if not verify_password(data.password_actual, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La contraseña actual no es correcta.",
-        )
+    _verificar_password_actual(user, data.password_actual)
     nuevo = data.email_nuevo.lower().strip()
     if nuevo == user.email:
         raise HTTPException(
@@ -268,8 +272,8 @@ def solicitar_cambio_email(
             enviar_confirmacion_cambio_email,
             nuevo, f"{user.nombre} {user.apellido}", enlace, CAMBIO_EMAIL_MINUTOS,
         )
-    if envio.resultado == "omitido" and not get_settings().es_produccion:
-        # Desarrollo sin correo configurado: el enlace queda en el log para probar el flujo.
+    if envio.resultado == "omitido" and get_settings().es_dev_explicito:
+        # ENVIRONMENT=dev explícito y sin correo configurado: el enlace queda en el log para probar el flujo.
         logger.warning(
             "Correo sin configurar (dev): cambio de correo de %s a %s: %s", user.email, nuevo, enlace
         )

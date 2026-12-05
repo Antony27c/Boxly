@@ -271,11 +271,21 @@ def test_solicitar_sin_proveedor_en_produccion_da_502(api, datos, monkeypatch):
     assert _usuario_id(datos["ids"]["recep"]).email == "recep@x.com"
 
 
-def test_solicitar_sin_proveedor_en_desarrollo_loguea_el_enlace(api, datos, caplog):
+def test_solicitar_sin_proveedor_en_desarrollo_loguea_el_enlace(api, datos, caplog, monkeypatch):
+    monkeypatch.setattr(type(get_settings()), "es_dev_explicito", property(lambda _: True))
     with caplog.at_level("WARNING"):
         r = _solicitar(api, datos["h"]["recep"])
     assert r.status_code == 200
     assert "/confirmar-email#token=" in caplog.text
+
+
+def test_sin_environment_explicito_el_enlace_no_va_al_log(api, datos, caplog, monkeypatch):
+    # Un staging sin ENVIRONMENT cae en el "dev" por defecto: no alcanza para loguear el enlace.
+    monkeypatch.setattr(type(get_settings()), "es_dev_explicito", property(lambda _: False))
+    with caplog.at_level("WARNING"):
+        r = _solicitar(api, datos["h"]["recep"])
+    assert r.status_code == 502
+    assert "#token=" not in caplog.text
 
 
 def test_si_falla_el_envio_al_correo_nuevo_da_502_sin_cambios(api, datos, correo):
