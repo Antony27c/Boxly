@@ -140,7 +140,7 @@ describe('Turnos', () => {
       expect((await screen.findAllByText('Pérez, Juan')).length).toBeGreaterThan(0)
       expect(clientes.listar).not.toHaveBeenCalled()
       expect(vehiculos.listar).not.toHaveBeenCalled()
-      expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ limit: 1 }, 'tok')
+      await waitFor(() => expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ limit: 1 }, 'tok'))
     })
 
     it('Nuevo turno abre el formulario vacío', async () => {

@@ -26,6 +26,7 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 
 from app.core.ip import ip_cliente
+from app.core.security import decode_access_token
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,18 @@ def _storage_uri() -> str:
 def clave_por_ip(request: Request) -> str:
     """Clave del límite: la IP de la conexión (app.core.ip), nunca X-Forwarded-For."""
     return ip_cliente(request) or "sin-ip"
+
+
+def clave_por_usuario(request: Request) -> str:
+    """Clave del límite por persona: el usuario del JWT (para rutas autenticadas,
+    donde la IP sola se esquiva cambiando de red). Sin token válido, cae a la IP."""
+    autorizacion = request.headers.get("authorization", "").split()
+    if len(autorizacion) == 2 and autorizacion[0].lower() == "bearer":
+        try:
+            return f"usuario:{decode_access_token(autorizacion[1])['sub']}"
+        except (ValueError, KeyError):
+            pass
+    return clave_por_ip(request)
 
 
 # Nace apagado: lo activa configurar_rate_limit() según la variable de entorno.

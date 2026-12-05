@@ -94,7 +94,7 @@ describe('PrimerosPasos', () => {
     await waitFor(() => expect(usuarios.listar).toHaveBeenCalled())
     await waitFor(() => expect(container).toBeEmptyDOMElement())
     // Para saber si hay vehículos alcanza con una página de uno.
-    expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ limit: 1 }, 'tok')
+    await waitFor(() => expect(vehiculos.listarPaginado).toHaveBeenCalledWith({ limit: 1 }, 'tok'))
   })
 
   it('"Ya lo configuré" oculta la checklist y lo recuerda', async () => {

@@ -452,7 +452,7 @@ export const PREGUNTAS = [
     respuesta: [
       'En Usuarios, "Nuevo usuario": nombre, apellido, correo, rol (Administrador, Recepcionista o Mecánico) y contraseña. El usuario entra con su correo y esa contraseña.',
       'Desde la tarjeta de cada usuario podés "Editar" (cambiar datos, rol o poner "Nueva contraseña" —vacía la dejás como está), "Desactivar"/"Activar" y "Eliminar".',
-      'La "Nueva contraseña" que le ponés a otra persona es temporal: al entrar, Boxly le pide que elija una propia antes de seguir. Tu propia contraseña la cambiás en Configuración.',
+      'La "Nueva contraseña" que le ponés a otra persona es temporal: al entrar, Boxly le pide que elija una propia antes de seguir. Tu propia contraseña la cambiás en Mi perfil.',
     ],
     enlace: { a: '/usuarios', texto: 'Usuarios' },
   },
@@ -594,8 +594,26 @@ export const PREGUNTAS = [
     categoria: 'cuenta',
     pregunta: '¿Cómo cambio mi contraseña?',
     respuesta: [
-      'En Configuración, sección "Contraseña": escribí la actual y la nueva dos veces (mínimo 8 caracteres, combinando letras y números). Sirve para el personal y para los clientes del portal.',
+      'En Mi perfil (menú de arriba a la derecha), sección "Contraseña": escribí la actual y la nueva dos veces (mínimo 8 caracteres, combinando letras y números). Sirve para todos los roles. Cada campo tiene un ojito para ver lo que escribís.',
       'Al guardarla, Boxly cierra tus otras sesiones abiertas (otros dispositivos o pestañas); en la que estás seguís adentro.',
+    ],
+  },
+  {
+    id: 'cambiar-datos-perfil',
+    categoria: 'cuenta',
+    pregunta: '¿Cómo cambio mi nombre o mi correo?',
+    respuesta: [
+      'Entrá a Mi perfil, desde el menú de arriba a la derecha (lo tienen todos los roles). En "Datos personales" editás tu nombre y apellido y guardás.',
+      'Para cambiar el correo, en la sección "Correo" escribí el nuevo y tu contraseña actual. Te mandamos un enlace al correo nuevo, que vale 60 minutos y se usa una sola vez: al abrirlo se confirma el cambio y se cierran tus sesiones, así que entrás de nuevo con el correo nuevo. Hasta que lo confirmes, seguís entrando con el correo de siempre, y avisamos también a ese correo por si no fuiste vos.',
+      'Si sos cliente del portal, el taller pasa a ver ese mismo correo en tu ficha. Si el correo nuevo ya tiene cuenta en Boxly no se cambia nada (por seguridad no te decimos cuál tiene).',
+    ],
+  },
+  {
+    id: 'cerrar-todas-las-sesiones',
+    categoria: 'cuenta',
+    pregunta: '¿Cómo cierro mi sesión en todos los dispositivos?',
+    respuesta: [
+      'En Mi perfil, sección "Sesiones", tocá "Cerrar sesión en todos los dispositivos". Se cierran todas tus sesiones abiertas, también la de este dispositivo: vas a tener que entrar de nuevo. Es lo que conviene hacer si usaste Boxly en una computadora o un celular que no son tuyos.',
     ],
   },
   {

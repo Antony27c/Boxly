@@ -249,6 +249,22 @@ def test_un_cambio_correcto_limpia_los_intentos(datos, limiter_activo):
         assert _cambiar(f"10.1.4.{n}", token, "mala-clave1").status_code == 400
 
 
+def test_pedir_el_cambio_de_correo_comparte_el_contador_de_la_clave_actual(datos, limiter_activo):
+    # Un token robado no suma intentos probando la clave por cada ruta: cambiar-password
+    # y cambiar-email/solicitar cuentan contra el mismo tope por usuario.
+    token = create_access_token(datos["admin"])
+    headers = {"Authorization": "Bearer " + token}
+    for n in range(intentos_cambio_password.maximo):
+        assert _cambiar(f"10.1.5.{n}", token, "mala-clave1").status_code == 400
+    r = _desde("10.1.6.1").post(
+        "/api/v1/auth/cambiar-email/solicitar",
+        json={"email_nuevo": "nuevo@x.com", "password_actual": CLAVE},
+        headers=headers,
+    )
+    assert r.status_code == 429
+    assert "contraseña actual" in r.json()["detail"]
+
+
 # --- 5. Scripts -------------------------------------------------------------------
 
 

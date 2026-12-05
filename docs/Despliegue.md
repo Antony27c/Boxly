@@ -7,7 +7,7 @@ las notas de configuración que conviene entender antes de tocar el servidor.
 
 La auditoría guarda la IP de cada escritura, y hay límites por IP: el login, el cambio
 de clave y la activación de cuenta (5 por minuto cada uno, `slowapi`) y el formulario de contacto
-de la landing (5 por hora). El login suma un límite por correo (5 fallos en 15 minutos). Con
+de la landing (5 por hora). El login suma límites de fallos en 15 minutos: 5 por correo y por IP, y 20 por correo en total; cambiar la clave y pedir el cambio de correo comparten 5 contraseñas actuales incorrectas por usuario. Sin correo configurado, la clave temporal y el enlace de cambio de correo solo van al log con `ENVIRONMENT=dev` escrito explícitamente. Con
 `REDIS_URL` los contadores se comparten entre los workers de gunicorn; sin ella cada worker
 cuenta en su memoria. Todos sacan
 la IP de una sola función, `app/core/ip.py`, que devuelve la IP **de la conexión**

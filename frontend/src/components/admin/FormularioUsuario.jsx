@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
+import CampoClave from '@/components/ui/CampoClave'
 import Field from '@/components/ui/Field'
 import Select from '@/components/ui/Select'
 import { nombreRol, rolesAsignables } from '@/services/usuarios'
@@ -113,9 +114,8 @@ export default function FormularioUsuario({ usuario, ultimoAdmin = false, onGuar
           }
           opciones={opcionesRol}
         />
-        <Field
+        <CampoClave
           label={esNuevo ? 'Contraseña' : 'Nueva contraseña'}
-          type="password"
           autoComplete="new-password"
           className="sm:col-span-2"
           value={datos.password}

@@ -99,6 +99,12 @@ export function AuthProvider({ children }) {
     return datos.usuario
   }, [])
 
+  /* Datos nuevos del usuario con la misma sesión (p. ej. después de editar el perfil). */
+  const actualizarUsuario = useCallback((datos) => {
+    localStorage.setItem(CLAVE_USUARIO, JSON.stringify(datos))
+    setUsuario(datos)
+  }, [])
+
   const login = useCallback(
     async ({ email, password }) => actualizarSesion(await authService.login({ email, password })),
     [actualizarSesion],
@@ -156,8 +162,9 @@ export function AuthProvider({ children }) {
       login,
       logout,
       actualizarSesion,
+      actualizarUsuario,
     }),
-    [token, usuario, cargandoSesion, login, logout, actualizarSesion],
+    [token, usuario, cargandoSesion, login, logout, actualizarSesion, actualizarUsuario],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

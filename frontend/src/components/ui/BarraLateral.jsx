@@ -85,6 +85,10 @@ export default function BarraLateral({ usuario, rol, inicio, principales, mas, o
 
       <div className="space-y-0.5 border-t border-graphite-700 px-3 py-3">
         <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Cuenta</p>
+        <NavLink to="/perfil" className={claseItem}>
+          <Icono nombre="clientes" className="h-5 w-5" />
+          Mi perfil
+        </NavLink>
         <NavLink to="/configuracion" className={claseItem}>
           <Icono nombre="ajustes" className="h-5 w-5" />
           Configuración

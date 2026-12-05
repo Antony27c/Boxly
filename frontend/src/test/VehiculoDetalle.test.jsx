@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LibretaService from '@/components/vehiculos/LibretaService'
@@ -120,8 +120,11 @@ describe('VehiculoDetalle', () => {
     expect(screen.getByText('República Argentina')).toHaveAttribute('aria-hidden', 'true')
     expect(await screen.findAllByRole('img', { name: /^Sello de service/ })).toHaveLength(2)
     expect(screen.getByRole('img', { name: /Testigo SERVICE apagado/ })).toBeInTheDocument()
-    expect(turnos.listar).toHaveBeenCalledWith({ desde: HOY, cliente_id: VEHICULO.cliente_id }, 'tok')
-    expect(clientes.obtener).toHaveBeenCalledWith(VEHICULO.cliente_id, 'tok')
+    // Los turnos y el dueño se piden recién cuando llega el vehículo: se espera la llamada.
+    await waitFor(() => {
+      expect(turnos.listar).toHaveBeenCalledWith({ desde: HOY, cliente_id: VEHICULO.cliente_id }, 'tok')
+      expect(clientes.obtener).toHaveBeenCalledWith(VEHICULO.cliente_id, 'tok')
+    })
     expect(clientes.listar).not.toHaveBeenCalled()
   })
 

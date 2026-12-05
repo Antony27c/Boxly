@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
-import Field from '@/components/ui/Field'
+import CampoClave from '@/components/ui/CampoClave'
 import { useAuth } from '@/context/AuthContext'
 import { authService } from '@/services/auth'
 
@@ -23,7 +23,7 @@ function validarCambioClave({ actual, nueva, repetida }) {
 
 /* Cambio de la clave propia (personal y clientes). Al terminar, el servidor
    cierra las otras sesiones y devuelve un token nuevo, que queda guardado. */
-export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contraseña' }) {
+export default function FormCambioClave({ onListo, onCancelar, textoBoton = 'Cambiar contraseña' }) {
   const { token, actualizarSesion } = useAuth()
   const [datos, setDatos] = useState(VACIO)
   const [errores, setErrores] = useState({})
@@ -63,9 +63,8 @@ export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contras
     // data-lectura: cambiar la clave propia sigue andando con el taller en solo lectura.
     <form onSubmit={enviar} noValidate className="space-y-4" data-lectura>
       {errorApi && <Alert>{errorApi}</Alert>}
-      <Field
+      <CampoClave
         label="Contraseña actual"
-        type="password"
         autoComplete="current-password"
         icono="llave"
         value={datos.actual}
@@ -73,9 +72,8 @@ export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contras
         error={errores.actual}
         disabled={enviando}
       />
-      <Field
+      <CampoClave
         label="Contraseña nueva"
-        type="password"
         autoComplete="new-password"
         icono="llave"
         value={datos.nueva}
@@ -84,9 +82,8 @@ export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contras
         disabled={enviando}
         ayuda="Mínimo 8 caracteres, combinando letras y números."
       />
-      <Field
+      <CampoClave
         label="Repetí la contraseña nueva"
-        type="password"
         autoComplete="new-password"
         icono="llave"
         value={datos.repetida}
@@ -94,9 +91,16 @@ export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contras
         error={errores.repetida}
         disabled={enviando}
       />
-      <Button type="submit" cargando={enviando}>
-        {enviando ? 'Guardando…' : textoBoton}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" cargando={enviando}>
+          {enviando ? 'Guardando…' : textoBoton}
+        </Button>
+        {onCancelar && (
+          <Button variante="fantasma" onClick={onCancelar} disabled={enviando} data-lectura>
+            Cancelar
+          </Button>
+        )}
+      </div>
     </form>
   )
 }

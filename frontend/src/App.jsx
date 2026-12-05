@@ -5,12 +5,20 @@ import { TemaProvider } from '@/context/TemaContext'
 import { ToastProvider } from '@/context/ToastContext'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import GuardiaClave from '@/routes/GuardiaClave'
-import { ROLES_ADMIN, ROLES_CLIENTE, ROLES_MOSTRADOR, ROLES_SUPERADMIN, ROLES_TALLER } from '@/routes/navegacion'
+import {
+  ROLES_ADMIN,
+  ROLES_CLIENTE,
+  ROLES_MOSTRADOR,
+  ROLES_SUPERADMIN,
+  ROLES_TALLER,
+  ROLES_TODOS,
+} from '@/routes/navegacion'
 import Login from '@/pages/Login'
 import Raiz from '@/routes/Raiz'
 import NoEncontrado from '@/pages/NoEncontrado'
 import Landing from '@/pages/Landing'
 import Privacidad from '@/pages/Privacidad'
+import ConfirmarEmail from '@/pages/ConfirmarEmail'
 import Loader from '@/components/ui/Loader'
 import { SoporteProvider } from '@/context/SoporteContext'
 
@@ -37,6 +45,7 @@ const MODULOS_PRIVADOS = {
   ResultadoPago: () => import('@/pages/ResultadoPago'),
   Ayuda: () => import('@/pages/Ayuda'),
   Configuracion: () => import('@/pages/Configuracion'),
+  Perfil: () => import('@/pages/Perfil'),
   CambiarClave: () => import('@/pages/CambiarClave'),
   Admin: () => import('@/pages/Admin'),
   Plataforma: () => import('@/pages/Plataforma'),
@@ -85,6 +94,7 @@ const Portal = diferida('Portal')
 const ResultadoPago = diferida('ResultadoPago')
 const Ayuda = diferida('Ayuda')
 const Configuracion = diferida('Configuracion')
+const Perfil = diferida('Perfil')
 const Admin = diferida('Admin')
 const Plataforma = diferida('Plataforma')
 const PlataformaTaller = diferida('PlataformaTaller')
@@ -111,6 +121,8 @@ export default function App() {
           <Route path="/boxly" element={<Landing />} />
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/activar" element={<ActivarCuenta />} />
+          {/* Se abre desde el correo nuevo, con o sin sesión (el enlace trae su propio token). */}
+          <Route path="/confirmar-email" element={<ConfirmarEmail />} />
 
           {/* Cambio de contraseña: cualquier usuario con sesión, y el único lugar
               al que puede ir quien tiene una temporal (GuardiaClave). */}
@@ -190,11 +202,18 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* Ayuda y Configuración: cualquier usuario con sesión (personal o cliente). */}
+          {/* Mi perfil y Configuración: cualquier usuario con sesión, también el superadmin. */}
+          <Route element={<ProtectedRoute roles={ROLES_TODOS} />}>
+            <Route element={<AppLayout />}>
+              <Route path="/perfil" element={<Perfil />} />
+              <Route path="/configuracion" element={<Configuracion />} />
+            </Route>
+          </Route>
+
+          {/* Ayuda: el personal y los clientes. */}
           <Route element={<ProtectedRoute roles={[...ROLES_TALLER, ...ROLES_CLIENTE]} />}>
             <Route element={<AppLayout />}>
               <Route path="/ayuda" element={<Ayuda />} />
-              <Route path="/configuracion" element={<Configuracion />} />
             </Route>
           </Route>
 

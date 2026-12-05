@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import { clasesBoton } from '@/components/ui/ButtonClases'
 import EncabezadoPagina from '@/components/ui/EncabezadoPagina'
@@ -15,8 +14,7 @@ import {
   leerPreferencias,
 } from '@/lib/preferencias'
 import AccesoSoporte from '@/components/soporte/AccesoSoporte'
-import FormCambioClave from '@/components/cuenta/FormCambioClave'
-import { ROLES_ADMIN, etiquetaRol } from '@/routes/navegacion'
+import { ROLES_ADMIN } from '@/routes/navegacion'
 import pkg from '../../package.json'
 
 const CLAVE_PRIMEROS_PASOS = 'boxly.primerosPasos.oculto'
@@ -132,7 +130,16 @@ export default function Configuracion() {
 
   return (
     <div className="animate-bay-in space-y-5">
-      <EncabezadoPagina titulo="Configuración" descripcion="Preferencias de tu cuenta y de la aplicación." />
+      <EncabezadoPagina
+        titulo="Configuración"
+        descripcion="Apariencia y accesibilidad de la aplicación en este dispositivo."
+        acciones={
+          <Link to="/perfil" className={clasesBoton('secundario')}>
+            <Icono nombre="clientes" className="h-4 w-4" />
+            Mi perfil
+          </Link>
+        }
+      />
 
       <section className={CLASE_TARJETA} aria-labelledby="config-apariencia">
         <h2 id="config-apariencia" className="flex items-center gap-2 font-semibold">
@@ -218,46 +225,6 @@ export default function Configuracion() {
               })}
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className={CLASE_TARJETA} aria-labelledby="config-cuenta">
-        <h2 id="config-cuenta" className="flex items-center gap-2 font-semibold">
-          <Icono nombre="clientes" className="h-5 w-5 text-amber-texto" />
-          Mi cuenta
-        </h2>
-        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Nombre</dt>
-            <dd className="mt-1 text-sm text-ink">{usuario?.nombre ?? '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Apellido</dt>
-            <dd className="mt-1 text-sm text-ink">{usuario?.apellido ?? '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Correo</dt>
-            <dd className="mt-1 break-all text-sm text-ink">{usuario?.email ?? '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Rol</dt>
-            <dd className="mt-1">
-              <Badge tono="ambar">{etiquetaRol(usuario?.rol)}</Badge>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className={CLASE_TARJETA} aria-labelledby="config-clave">
-        <h2 id="config-clave" className="flex items-center gap-2 font-semibold">
-          <Icono nombre="llave" className="h-5 w-5 text-amber-texto" />
-          Contraseña
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          Al cambiarla se cierran tus otras sesiones abiertas; esta sigue activa.
-        </p>
-        <div className="mt-4 max-w-sm">
-          <FormCambioClave onListo={() => avisar('Contraseña cambiada. Cerramos tus otras sesiones.')} />
         </div>
       </section>
 

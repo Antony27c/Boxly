@@ -245,9 +245,9 @@ describe('Ayuda', () => {
 })
 
 describe('Ayuda: contraseñas', () => {
-  it('explica el cambio de clave propia en Configuración y la pantalla de cambio obligatorio', () => {
+  it('explica el cambio de clave propia en Mi perfil y la pantalla de cambio obligatorio', () => {
     const porId = Object.fromEntries(PREGUNTAS.map((p) => [p.id, p.respuesta.join(' ')]))
-    expect(porId['cambiar-contrasena']).toMatch(/Configuración, sección "Contraseña"/)
+    expect(porId['cambiar-contrasena']).toMatch(/Mi perfil.*sección "Contraseña"/)
     expect(porId['cambiar-contrasena']).toMatch(/cierra tus otras sesiones/)
     expect(porId.contrasena).toMatch(/pedile al administrador/)
     expect(porId.contrasena).toMatch(/"Elegí tu contraseña"/)
