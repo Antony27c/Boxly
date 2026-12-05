@@ -15,7 +15,7 @@ export default function useParametrosTurnos({
   hoy,
   turnos,
   cargando,
-  vehiculosPorId,
+  preseleccionado,
   formularioAbierto,
   abrirFormulario,
   turnoARecibir,
@@ -33,7 +33,7 @@ export default function useParametrosTurnos({
     !yaAbierto &&
     vehiculoPreseleccionado &&
     !formularioAbierto &&
-    vehiculosPorId.has(Number(vehiculoPreseleccionado))
+    String(preseleccionado?.id) === vehiculoPreseleccionado
   ) {
     setYaAbierto(true)
     abrirFormulario(hoy)

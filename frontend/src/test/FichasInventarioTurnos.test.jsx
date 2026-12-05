@@ -14,7 +14,7 @@ const repuestos = vi.hoisted(() => ({
 }))
 const turnos = vi.hoisted(() => ({ listar: vi.fn() }))
 const clientes = vi.hoisted(() => ({ listar: vi.fn() }))
-const vehiculos = vi.hoisted(() => ({ listar: vi.fn() }))
+const vehiculos = vi.hoisted(() => ({ listar: vi.fn(), listarPaginado: vi.fn() }))
 const mecanicos = vi.hoisted(() => ({ listar: vi.fn(), calendario: vi.fn() }))
 const sesion = vi.hoisted(() => ({ rol: 'administrador' }))
 
@@ -56,6 +56,10 @@ function acentoDe(titulo) {
 }
 
 const LUNES = lunesDe(aISO(new Date()))
+const NOMBRES = {
+  cliente: { id: 3, nombre: 'Juan', apellido: 'Pérez' },
+  vehiculo: { id: 5, patente: 'AB123CD', marca: 'Ford', modelo: 'Focus' },
+}
 
 describe('Fichas de inventario, turnos y horarios', () => {
   beforeEach(() => {
@@ -63,6 +67,7 @@ describe('Fichas de inventario, turnos y horarios', () => {
     sesion.rol = 'administrador'
     clientes.listar.mockResolvedValue([{ id: 3, nombre: 'Juan', apellido: 'Pérez' }])
     vehiculos.listar.mockResolvedValue([{ id: 5, cliente_id: 3, patente: 'AB123CD', marca: 'Ford', modelo: 'Focus' }])
+    vehiculos.listarPaginado.mockResolvedValue({ items: [], total: 1 })
   })
 
   it('inventario: el repuesto es el título y el acento sigue al stock', async () => {
@@ -86,8 +91,8 @@ describe('Fichas de inventario, turnos y horarios', () => {
 
   it('turnos: hora y servicio como título, estado arriba y acento por estado', async () => {
     turnos.listar.mockResolvedValue([
-      { id: 1, fecha: LUNES, hora: '08:00', servicio: 'Service', estado: 'cancelado', cliente_id: 3, vehiculo_id: 5, notas: '' },
-      { id: 2, fecha: LUNES, hora: '10:00', servicio: 'Frenos', estado: 'completado', cliente_id: 3, vehiculo_id: 5, notas: '' },
+      { id: 1, fecha: LUNES, hora: '08:00', servicio: 'Service', estado: 'cancelado', cliente_id: 3, vehiculo_id: 5, notas: '', ...NOMBRES },
+      { id: 2, fecha: LUNES, hora: '10:00', servicio: 'Frenos', estado: 'completado', cliente_id: 3, vehiculo_id: 5, notas: '', ...NOMBRES },
     ])
     montar(Turnos)
 

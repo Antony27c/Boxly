@@ -3,11 +3,9 @@ import { useAvisosStock } from '@/components/inventario/AvisosStock'
 import useRecurso from '@/hooks/useRecurso'
 import { hoyAR } from '@/lib/fechas'
 import { ROLES_ADMIN, ROLES_MOSTRADOR, tieneAcceso } from '@/routes/navegacion'
-import { clientesService } from '@/services/clientes'
 import { estadoCobro, ordenesService } from '@/services/ordenes'
 import { repuestosService } from '@/services/repuestos'
 import { turnosService } from '@/services/turnos'
-import { vehiculosService } from '@/services/vehiculos'
 
 const CERRADAS = ['Entregado', 'Cancelado']
 
@@ -19,8 +17,6 @@ export default function useHoy(usuario) {
 
   const cargarOrdenes = useCallback((t) => ordenesService.listar(t, { alcance: 'vigentes' }), [])
   const cargarTurnos = useCallback((t) => turnosService.listar({ desde: hoy, hasta: hoy }, t), [hoy])
-  const cargarClientes = useCallback((t) => clientesService.listar(t), [])
-  const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
   const cargarStock = useCallback(
     (t) => (repuestosService.stockBajo ? repuestosService.stockBajo(t) : Promise.resolve([])),
     [],
@@ -28,8 +24,6 @@ export default function useHoy(usuario) {
 
   const ordenes = useRecurso(cargarOrdenes)
   const turnos = useRecurso(cargarTurnos)
-  const clientes = useRecurso(cargarClientes)
-  const vehiculos = useRecurso(cargarVehiculos)
   const stock = useRecurso(cargarStock)
   // Los avisos no frenan el resto del día: cargan aparte y se muestran cuando llegan.
   const avisos = useAvisosStock(tieneAcceso(ROLES_MOSTRADOR, rol) && Boolean(repuestosService.avisos))
@@ -50,22 +44,11 @@ export default function useHoy(usuario) {
     }
   }, [ordenes.datos, turnos.datos, stock.datos, hoy, esAdmin])
 
-  const clientesPorId = useMemo(
-    () => new Map((clientes.datos ?? []).map((c) => [c.id, c])),
-    [clientes.datos],
-  )
-  const vehiculosPorId = useMemo(
-    () => new Map((vehiculos.datos ?? []).map((v) => [v.id, v])),
-    [vehiculos.datos],
-  )
-
-  const recursos = [ordenes, turnos, clientes, vehiculos, stock]
+  const recursos = [ordenes, turnos, stock]
   return {
     rol,
     esAdmin,
     datos,
-    clientesPorId,
-    vehiculosPorId,
     avisos,
     esperando: recursos.some((recurso) => recurso.cargando),
     errores: recursos.map((recurso) => recurso.error).filter(Boolean),

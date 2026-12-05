@@ -97,6 +97,8 @@ const TURNO_HOY = {
   servicio: 'Service',
   cliente_id: 1,
   vehiculo_id: 2,
+  cliente: { id: 1, nombre: 'Ana', apellido: 'Perez' },
+  vehiculo: { id: 2, patente: 'AA111BB', marca: 'Peugeot', modelo: '208' },
 }
 
 const TURNO_CANCELADO = { ...TURNO_HOY, id: 8, estado: 'cancelado', hora: '12:00' }
@@ -127,6 +129,11 @@ describe('Hoy — recepción y administración', () => {
 
     await waitFor(() =>
       expect(turnos.listar).toHaveBeenCalledWith({ desde: HOY, hasta: HOY }, 'tok'),
+    )
+    expect(clientes.listar).not.toHaveBeenCalled()
+    expect(vehiculos.listar).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(turnos.listar).toHaveBeenCalled(),
     )
 
     // El turno cancelado y el de otro día no aparecen; queda solo el de hoy.
@@ -184,7 +191,6 @@ describe('Hoy — recepción y administración', () => {
 
   it('las filas son fichas: modelo resaltado, marca chica, patente, hora y cliente con iniciales', async () => {
     ordenes.listar.mockResolvedValue([ORDEN_LISTA, { ...ORDEN_SIN_MECANICO, vehiculo_patente: '' }])
-    vehiculos.listar.mockResolvedValue([{ id: 2, patente: 'AA111BB', marca: 'Peugeot', modelo: '208' }])
     montar()
 
     // Orden lista: el modelo es el título, la marca va arriba en dorado y la barra es verde.

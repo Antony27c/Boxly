@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.turno import Turno
 
@@ -39,6 +39,11 @@ def list_turnos(
     stmt = (
         select(Turno)
         .where(*condiciones)
+        .options(
+            selectinload(Turno.cliente),
+            selectinload(Turno.vehiculo),
+            selectinload(Turno.mecanico),
+        )
         .order_by(Turno.fecha_hora, Turno.id)
     )
     if limit is not None:

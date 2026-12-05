@@ -7,7 +7,7 @@ import { FilaOrden, FilaRepuesto, FilaTurno } from './Filas'
 /* Grilla del día de recepción y administración: avisos de stock, turnos,
    listos, sin mecánico, cobros por aprobar (admin) y stock bajo. */
 export default function BloquesDelDia({ dia }) {
-  const { datos, rol, esAdmin, avisos, clientesPorId, vehiculosPorId } = dia
+  const { datos, rol, esAdmin, avisos } = dia
   return (
     <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* Avisos de stock mínimo sin leer: arriba de todo y a lo ancho, son para atender ya. */}
@@ -31,8 +31,8 @@ export default function BloquesDelDia({ dia }) {
           <FilaTurno
             key={turno.id}
             turno={turno}
-            cliente={clientesPorId.get(turno.cliente_id)}
-            vehiculo={vehiculosPorId.get(turno.vehiculo_id)}
+            cliente={turno.cliente}
+            vehiculo={turno.vehiculo}
           />
         ))}
       </Bloque>

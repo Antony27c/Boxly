@@ -11,7 +11,7 @@ const HOY = aISO(new Date())
 const MANANA = sumarDias(HOY, 1)
 
 const vehiculos = vi.hoisted(() => ({ obtener: vi.fn(), historial: vi.fn() }))
-const clientes = vi.hoisted(() => ({ listar: vi.fn() }))
+const clientes = vi.hoisted(() => ({ listar: vi.fn(), obtener: vi.fn() }))
 const turnos = vi.hoisted(() => ({ listar: vi.fn() }))
 
 vi.mock('@/services/vehiculos', () => ({ vehiculosService: vehiculos }))
@@ -100,7 +100,7 @@ describe('VehiculoDetalle', () => {
     vi.clearAllMocks()
     vehiculos.obtener.mockResolvedValue(VEHICULO)
     vehiculos.historial.mockResolvedValue(HISTORIAL)
-    clientes.listar.mockResolvedValue([{ id: 1, nombre: 'Ana', apellido: 'Perez', telefono: '123' }])
+    clientes.obtener.mockResolvedValue({ id: 1, nombre: 'Ana', apellido: 'Perez', telefono: '123' })
     turnos.listar.mockResolvedValue([])
   })
 
@@ -120,7 +120,9 @@ describe('VehiculoDetalle', () => {
     expect(screen.getByText('República Argentina')).toHaveAttribute('aria-hidden', 'true')
     expect(await screen.findAllByRole('img', { name: /^Sello de service/ })).toHaveLength(2)
     expect(screen.getByRole('img', { name: /Testigo SERVICE apagado/ })).toBeInTheDocument()
-    expect(turnos.listar).toHaveBeenCalledWith({ desde: HOY }, 'tok')
+    expect(turnos.listar).toHaveBeenCalledWith({ desde: HOY, cliente_id: VEHICULO.cliente_id }, 'tok')
+    expect(clientes.obtener).toHaveBeenCalledWith(VEHICULO.cliente_id, 'tok')
+    expect(clientes.listar).not.toHaveBeenCalled()
   })
 
   it('el encabezado es una ficha: modelo como título, marca de antetítulo, chips y dueño', async () => {

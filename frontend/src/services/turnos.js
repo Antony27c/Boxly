@@ -34,10 +34,11 @@ function desdeApi(item) {
 export const turnosService = {
   // { desde, hasta } en YYYY-MM-DD acotan la semana visible; si el backend
   // todavía no filtra, la página igual descarta lo que cae fuera en el cliente.
-  listar: ({ desde, hasta } = {}, token) => {
+  listar: ({ desde, hasta, cliente_id } = {}, token) => {
     const params = new URLSearchParams()
     if (desde) params.set('desde', desde)
     if (hasta) params.set('hasta', hasta)
+    if (cliente_id) params.set('cliente_id', cliente_id)
     const query = params.toString()
     return api.get(query ? `${RECURSO}?${query}` : RECURSO, token).then((lista) => lista.map(desdeApi))
   },

@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import useRecurso from '@/hooks/useRecurso'
 import { hoyAR } from '@/lib/fechas'
-import { clientesService } from '@/services/clientes'
 import { HORARIOS, turnosService } from '@/services/turnos'
 import { vehiculosService } from '@/services/vehiculos'
 import { lunesDe, sumarDias } from '@/utils/fechas'
@@ -37,12 +36,17 @@ export default function useTurnos() {
     (t) => turnosService.listar({ desde: inicioSemana, hasta: sumarDias(inicioSemana, 5) }, t),
     [inicioSemana],
   )
-  const cargarClientes = useCallback((t) => clientesService.listar(t), [])
-  const cargarVehiculos = useCallback((t) => vehiculosService.listar(t), [])
+  // Alcanza con saber si hay algún vehículo cargado para habilitar "Nuevo turno".
+  const cargarHayVehiculos = useCallback((t) => vehiculosService.listarPaginado({ limit: 1 }, t), [])
+  const idPreseleccionado = parametros.get('vehiculo')
+  const cargarPreseleccionado = useCallback(
+    (t) => (idPreseleccionado ? vehiculosService.obtener(idPreseleccionado, t) : Promise.resolve(null)),
+    [idPreseleccionado],
+  )
 
   const { datos: turnos, cargando, error, recargar } = useRecurso(cargarTurnos)
-  const { datos: clientes, error: errorClientes } = useRecurso(cargarClientes)
-  const { datos: vehiculos, error: errorVehiculos } = useRecurso(cargarVehiculos)
+  const { datos: hayVehiculos } = useRecurso(cargarHayVehiculos)
+  const { datos: preseleccionado } = useRecurso(cargarPreseleccionado)
 
   const dias = useMemo(
     () => Array.from({ length: 6 }, (_, indice) => sumarDias(inicioSemana, indice)),
@@ -66,15 +70,6 @@ export default function useTurnos() {
     return mapa
   }, [visibles, dias])
 
-  const clientesPorId = useMemo(
-    () => new Map((clientes ?? []).map((cliente) => [cliente.id, cliente])),
-    [clientes],
-  )
-  const vehiculosPorId = useMemo(
-    () => new Map((vehiculos ?? []).map((vehiculo) => [vehiculo.id, vehiculo])),
-    [vehiculos],
-  )
-
   const abrirFormulario = useCallback((fecha) => {
     setEnEdicion(null)
     setFechaSugerida(fecha)
@@ -88,7 +83,7 @@ export default function useTurnos() {
     hoy,
     turnos,
     cargando,
-    vehiculosPorId,
+    preseleccionado,
     formularioAbierto,
     abrirFormulario,
     turnoARecibir,
@@ -141,29 +136,20 @@ export default function useTurnos() {
 
   const turnoInicial = enEdicion
     ? enEdicion
-    : vehiculoPreseleccionado && vehiculosPorId.has(Number(vehiculoPreseleccionado))
-      ? {
-          cliente_id: vehiculosPorId.get(Number(vehiculoPreseleccionado)).cliente_id,
-          vehiculo_id: Number(vehiculoPreseleccionado),
-        }
+    : vehiculoPreseleccionado && String(preseleccionado?.id) === vehiculoPreseleccionado
+      ? { cliente_id: preseleccionado.cliente_id, vehiculo_id: preseleccionado.id }
       : null
 
   return {
     hoy,
     dias,
     porDia,
-    clientesPorId,
-    vehiculosPorId,
     turnos,
-    clientes,
-    vehiculos,
     cargando,
     error,
-    errorClientes,
-    errorVehiculos,
     recargar,
     aviso,
-    sinVehiculos: vehiculos?.length === 0,
+    sinVehiculos: hayVehiculos?.total === 0,
     ocupados: ocupadosEnSemana.length,
     capacidad: dias.length * HORARIOS.length,
     semana: {

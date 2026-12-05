@@ -29,7 +29,6 @@ export default function DetallesOrden({ orden, onCambio }) {
   return (
     <div className="space-y-5">
       {lineas.errorApi && <Alert>{lineas.errorApi}</Alert>}
-      {lineas.errorRepuestos && <Alert>{lineas.errorRepuestos}</Alert>}
 
       {(detalles ?? []).length === 0 ? (
         <p className="text-sm text-muted">

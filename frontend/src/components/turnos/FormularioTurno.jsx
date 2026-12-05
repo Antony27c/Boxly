@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import AutocompleteCliente from '@/components/clientes/AutocompleteCliente'
 import Alert from '@/components/ui/Alert'
 import Autocomplete from '@/components/ui/Autocomplete'
 import Button from '@/components/ui/Button'
 import Field from '@/components/ui/Field'
 import Select from '@/components/ui/Select'
 import Textarea from '@/components/ui/Textarea'
+import useRecurso from '@/hooks/useRecurso'
 import { SERVICIOS_SUGERIDOS } from '@/services/serviciosTurno'
 import { ESTADOS_TURNO, HORARIOS } from '@/services/turnos'
+import { vehiculosService } from '@/services/vehiculos'
 import { ETIQUETAS_ESTADO } from '@/utils/etiquetas'
 import { hoyAR } from '@/lib/fechas'
 import { validarTurno } from '@/utils/validation'
@@ -14,8 +17,6 @@ import { validarTurno } from '@/utils/validation'
 export default function FormularioTurno({
   turno,
   esEdicion = false,
-  clientes = [],
-  vehiculos = [],
   turnos = [],
   fechaSugerida,
   onGuardar,
@@ -34,25 +35,16 @@ export default function FormularioTurno({
   const [errores, setErrores] = useState({})
   const [errorApi, setErrorApi] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [textoCliente, setTextoCliente] = useState(() => {
-    const cliente = clientes.find((item) => item.id === Number(datos.cliente_id))
-    return cliente ? `${cliente.apellido}, ${cliente.nombre}` : ''
-  })
-
-  const opcionesCliente = useMemo(
-    () =>
-      clientes.map((cliente) => ({
-        valor: cliente.id,
-        texto: `${cliente.apellido}, ${cliente.nombre}`,
-        detalle: cliente.telefono ? `Tel. ${cliente.telefono}` : undefined,
-      })),
-    [clientes],
+  // Solo los vehículos del cliente elegido, pedidos al servidor.
+  const cargarVehiculos = useCallback(
+    (t) =>
+      datos.cliente_id
+        ? vehiculosService.listarPaginado({ cliente_id: datos.cliente_id, limit: 50 }, t)
+        : Promise.resolve(null),
+    [datos.cliente_id],
   )
-
-  const vehiculosDelCliente = useMemo(
-    () => vehiculos.filter((v) => v.cliente_id === Number(datos.cliente_id)),
-    [vehiculos, datos.cliente_id],
-  )
+  const { datos: deCliente } = useRecurso(cargarVehiculos, { clave: datos.cliente_id })
+  const vehiculosDelCliente = deCliente?.items ?? []
 
   const ocupados = useMemo(
     () =>
@@ -107,19 +99,12 @@ export default function FormularioTurno({
       {errorApi && <Alert>{errorApi}</Alert>}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Autocomplete
-          label="Cliente"
-          value={textoCliente}
-          onChange={(texto) => {
-            setTextoCliente(texto)
-            if (datos.cliente_id) cambiar('cliente_id', '')
-          }}
-          onElegir={(opcion) => cambiar('cliente_id', opcion.valor)}
-          opciones={opcionesCliente}
+        <AutocompleteCliente
+          clienteId={datos.cliente_id}
+          textoInicial={turno?.cliente ? `${turno.cliente.apellido}, ${turno.cliente.nombre}` : ''}
+          onElegir={(cliente) => cambiar('cliente_id', cliente ? cliente.id : '')}
           error={errores.cliente_id}
           disabled={guardando}
-          placeholder="Buscá por apellido o nombre"
-          sinResultados="No hay clientes con ese nombre."
         />
         <Select
           label="Vehículo"
@@ -128,7 +113,7 @@ export default function FormularioTurno({
           error={errores.vehiculo_id}
           disabled={guardando || !datos.cliente_id}
           ayuda={
-            datos.cliente_id && vehiculosDelCliente.length === 0
+            deCliente?.total === 0
               ? 'Este cliente todavía no tiene vehículos cargados.'
               : undefined
           }
