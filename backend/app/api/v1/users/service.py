@@ -18,7 +18,7 @@ from app.core.email import (
     enviar_confirmacion_cambio_email,
 )
 from app.core.errores import LIMITE_PERSONAL, ErrorConCodigo
-from app.core.rate_limit import intentos_login
+from app.core.rate_limit import intentos_cambio_password, intentos_login
 from app.core.security import (
     CAMBIO_EMAIL_MINUTOS,
     create_access_token,
@@ -126,8 +126,8 @@ def crear_cuenta_con_dni(db: Session, cliente: Cliente) -> Usuario | None:
     )
 
 
-def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
-    if intentos_login.bloqueado(data.email):
+def authenticate(db: Session, data: LoginRequest, ip: str | None = None) -> TokenResponse:
+    if intentos_login.bloqueado(data.email, ip):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
@@ -152,7 +152,7 @@ def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
     hash_a_verificar = user.password_hash if user is not None else _HASH_DUMMY
     password_ok = verify_password(data.password, hash_a_verificar)
     if user is None or not password_ok:
-        intentos_login.registrar_fallo(data.email)
+        intentos_login.registrar_fallo(data.email, ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email o contraseña incorrectos",
@@ -163,7 +163,7 @@ def authenticate(db: Session, data: LoginRequest) -> TokenResponse:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Usuario deshabilitado",
         )
-    intentos_login.limpiar(data.email)
+    intentos_login.limpiar(data.email, ip)
     return _sesion(user)
 
 
@@ -180,7 +180,17 @@ def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) ->
     """Cambio de la clave propia (personal y clientes). Pide la actual, sube
     token_version (las otras sesiones se cierran), limpia el cambio obligatorio
     y devuelve un token nuevo para la sesión que hizo el cambio."""
+    clave = str(user.id)
+    if intentos_cambio_password.bloqueado(clave):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Demasiados intentos con la contraseña actual. "
+                f"Probá de nuevo en {intentos_cambio_password.VENTANA_MINUTOS} minutos."
+            ),
+        )
     if not verify_password(data.password_actual, user.password_hash):
+        intentos_cambio_password.registrar_fallo(clave)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La contraseña actual no es correcta.",
@@ -199,6 +209,7 @@ def cambiar_password(db: Session, user: Usuario, data: CambioPasswordRequest) ->
             "debe_cambiar_password": False,
         },
     )
+    intentos_cambio_password.limpiar(clave)
     return _sesion(user)
 
 

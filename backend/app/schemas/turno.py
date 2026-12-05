@@ -68,9 +68,38 @@ class TurnoEstadoUpdate(BaseModel):
     estado: EstadoTurno
 
 
+class ClienteTurno(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    apellido: str
+    telefono: Optional[str] = None
+
+
+class VehiculoTurno(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    patente: str
+    marca: Optional[str] = None
+    modelo: Optional[str] = None
+
+
+class MecanicoTurno(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    apellido: str
+
+
 class TurnoResponse(TurnoBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     estado: str
     registrado_por_id: int
+    cliente: Optional[ClienteTurno] = None
+    vehiculo: Optional[VehiculoTurno] = None
+    mecanico: Optional[MecanicoTurno] = None

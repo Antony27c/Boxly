@@ -16,6 +16,8 @@ export const CODIGOS_ERROR = {
   tallerSuspendido: 'taller_suspendido',
   soporteSoloLectura: 'soporte_solo_lectura',
   soporteSinAcceso: 'soporte_sin_acceso',
+  soporteSinDescargas: 'soporte_sin_descargas',
+  cambioPasswordObligatorio: 'cambio_password_obligatorio',
 }
 
 export class ApiError extends Error {
@@ -175,6 +177,5 @@ export const api = {
 export const authApi = {
   login: ({ email, password }) => api.post('/api/v1/auth/login', { email, password }),
   perfil: (token) => api.get('/api/v1/auth/me', token),
-  activacionInfo: (token) => api.get(`/api/v1/auth/activacion?token=${encodeURIComponent(token)}`),
   activar: (datos) => api.post('/api/v1/auth/activacion', datos),
 }

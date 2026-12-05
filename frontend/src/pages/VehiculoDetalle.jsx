@@ -62,20 +62,27 @@ export default function VehiculoDetalle() {
 
   const cargarVehiculo = useCallback((t) => vehiculosService.obtener(id, t), [id])
   const cargarHistorial = useCallback((t) => vehiculosService.historial(id, t), [id])
-  const cargarClientes = useCallback((t) => clientesService.listar(t), [])
-  const cargarTurnos = useCallback((t) => turnosService.listar({ desde: hoy }, t), [hoy])
-
   const { datos: vehiculo, cargando, error, recargar } = useRecurso(cargarVehiculo)
+  const clienteId = vehiculo?.cliente_id
+  const cargarCliente = useCallback(
+    (t) => (clienteId ? clientesService.obtener(clienteId, t) : Promise.resolve(null)),
+    [clienteId],
+  )
+  const cargarTurnos = useCallback(
+    (t) => (clienteId ? turnosService.listar({ desde: hoy, cliente_id: clienteId }, t) : Promise.resolve([])),
+    [hoy, clienteId],
+  )
+
   const {
     datos: historial,
     cargando: cargandoHistorial,
     error: errorHistorial,
   } = useRecurso(cargarHistorial)
   const {
-    datos: clientes,
-    cargando: cargandoClientes,
-    error: errorClientes,
-  } = useRecurso(cargarClientes)
+    datos: cliente,
+    cargando: cargandoCliente,
+    error: errorCliente,
+  } = useRecurso(cargarCliente, { clave: clienteId })
   // Si los turnos no cargan (p. ej. sin permiso), el testigo queda apagado.
   const { datos: turnos } = useRecurso(cargarTurnos)
 
@@ -97,7 +104,6 @@ export default function VehiculoDetalle() {
     )
   }
 
-  const cliente = (clientes ?? []).find((item) => item.id === vehiculo.cliente_id)
   // Los km se muestran solo si el dato existe (en el vehículo o en su última orden).
   const kilometraje =
     vehiculo.kilometraje ?? vehiculo.km ?? (historial ?? []).find((orden) => orden.kilometraje)?.kilometraje
@@ -132,7 +138,7 @@ export default function VehiculoDetalle() {
         <FichaPersona
           etiqueta="Dueño"
           persona={cliente}
-          texto={textoDueno({ cliente, cargando: cargandoClientes, error: errorClientes })}
+          texto={textoDueno({ cliente, cargando: cargandoCliente, error: errorCliente })}
           destacado={Boolean(cliente)}
           className="sm:px-6"
           aside={
@@ -172,11 +178,11 @@ export default function VehiculoDetalle() {
         </Panel>
 
         <Panel titulo="Titular">
-          {errorClientes ? (
+          {errorCliente ? (
             <div className="mt-4">
-              <Alert>{errorClientes}</Alert>
+              <Alert>{errorCliente}</Alert>
             </div>
-          ) : cargandoClientes ? (
+          ) : cargandoCliente ? (
             <p className="mt-4 text-sm text-muted">Cargando…</p>
           ) : cliente ? (
             <dl className="mt-4 space-y-2 text-sm">

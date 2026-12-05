@@ -3,7 +3,7 @@ from typing import List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.fechas import limites_dias_utc
 from app.core.suscripcion import hoy
@@ -173,7 +173,7 @@ class MecanicosService:
             Turno.mecanico_id == mecanico_id,
             Turno.fecha_hora >= inicio,
             Turno.fecha_hora < fin,
-        ).order_by(Turno.fecha_hora)
+        ).options(selectinload(Turno.cliente)).order_by(Turno.fecha_hora)
         turnos = list(db.scalars(stmt_turnos).all())
 
         # Contrato S7: órdenes abiertas en el rango (ingresaron antes del fin y siguen
@@ -226,6 +226,11 @@ class MecanicosService:
                     "motivo": t.motivo,
                     "notas": t.notas,
                     "registrado_por_id": t.registrado_por_id,
+                    "cliente": (
+                        {"id": t.cliente.id, "nombre": t.cliente.nombre, "apellido": t.cliente.apellido}
+                        if t.cliente
+                        else None
+                    ),
                 }
                 for t in turnos
             ],

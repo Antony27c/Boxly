@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { authService } from '@/services/auth'
-import { setUnauthorizedHandler } from '../lib/api'
+import { CODIGOS_ERROR, alErrorDeAcceso, setUnauthorizedHandler, tieneCodigo } from '../lib/api'
 import { limpiarSesion, marcarSesionVencida, olvidarSesionVencida } from '@/lib/sesion'
 
 const CLAVE_TOKEN = 'boxly_token'
@@ -124,6 +124,23 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(sesionVencida)
   }, [sesionVencida])
+
+  /* Si el servidor pide cambiar la clave temporal y el usuario guardado no lo
+     sabía (por ejemplo, un reset hecho con la sesión abierta), se marca para
+     que GuardiaClave lleve a /cambiar-clave en vez de mostrar 403 sueltos. */
+  useEffect(
+    () =>
+      alErrorDeAcceso((error) => {
+        if (!tieneCodigo(error, CODIGOS_ERROR.cambioPasswordObligatorio)) return
+        setUsuario((previo) => {
+          if (!previo || previo.debe_cambiar_password) return previo
+          const marcado = { ...previo, debe_cambiar_password: true }
+          localStorage.setItem(CLAVE_USUARIO, JSON.stringify(marcado))
+          return marcado
+        })
+      }),
+    [],
+  )
 
   useEffect(() => {
     if (!token) return

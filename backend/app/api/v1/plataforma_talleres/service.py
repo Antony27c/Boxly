@@ -155,13 +155,14 @@ def detalle(db: Session, taller_id: int) -> TallerDetalle:
 def _mandar_temporal(email: str, nombre: str, temporal: str, *, taller_nuevo: str | None = None) -> None:
     """La temporal va solo por correo. Si no sale, 502 y no se cambia nada.
 
-    Excepción de desarrollo: sin correo configurado y fuera de producción la
-    temporal queda en el log del servidor, para poder probar altas y resets en
-    local. En producción un correo sin configurar es un 502 como cualquier otro."""
+    Excepción de desarrollo: sin correo configurado y con ENVIRONMENT=dev puesto
+    a mano la temporal queda en el log del servidor, para poder probar altas y
+    resets en local. En cualquier otro entorno (prod, staging sin la variable) un
+    correo sin configurar es un 502 como cualquier otro."""
     envio = anyio.from_thread.run(
         partial(enviar_password_temporal, email, nombre, temporal, taller_nuevo=taller_nuevo)
     )
-    if envio.resultado == "omitido" and not get_settings().es_produccion:
+    if envio.resultado == "omitido" and get_settings().es_dev_explicito:
         logger.warning("Correo sin configurar (dev): contraseña temporal de %s: %s", email, temporal)
         return
     if envio.resultado != "enviado":
