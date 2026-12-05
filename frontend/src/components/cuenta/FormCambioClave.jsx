@@ -23,7 +23,7 @@ function validarCambioClave({ actual, nueva, repetida }) {
 
 /* Cambio de la clave propia (personal y clientes). Al terminar, el servidor
    cierra las otras sesiones y devuelve un token nuevo, que queda guardado. */
-export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contraseña' }) {
+export default function FormCambioClave({ onListo, onCancelar, textoBoton = 'Cambiar contraseña' }) {
   const { token, actualizarSesion } = useAuth()
   const [datos, setDatos] = useState(VACIO)
   const [errores, setErrores] = useState({})
@@ -91,9 +91,16 @@ export default function FormCambioClave({ onListo, textoBoton = 'Cambiar contras
         error={errores.repetida}
         disabled={enviando}
       />
-      <Button type="submit" cargando={enviando}>
-        {enviando ? 'Guardando…' : textoBoton}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" cargando={enviando}>
+          {enviando ? 'Guardando…' : textoBoton}
+        </Button>
+        {onCancelar && (
+          <Button variante="fantasma" onClick={onCancelar} disabled={enviando} data-lectura>
+            Cancelar
+          </Button>
+        )}
+      </div>
     </form>
   )
 }

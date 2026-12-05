@@ -12,7 +12,7 @@ const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /* Cambio de correo en dos pasos: acá se pide (con la contraseña actual) y el
    servidor manda un enlace al correo NUEVO. Hasta que se confirme desde ahí, el
    correo de siempre sigue siendo el válido. */
-export default function FormCambioEmail({ onListo }) {
+export default function FormCambioEmail({ onListo, onCancelar }) {
   const { token, usuario } = useAuth()
   const [datos, setDatos] = useState(VACIO)
   const [errores, setErrores] = useState({})
@@ -79,9 +79,16 @@ export default function FormCambioEmail({ onListo }) {
         error={errores.password}
         disabled={enviando}
       />
-      <Button type="submit" cargando={enviando}>
-        {enviando ? 'Enviando…' : 'Enviar enlace de confirmación'}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" cargando={enviando}>
+          {enviando ? 'Enviando…' : 'Enviar enlace de confirmación'}
+        </Button>
+        {onCancelar && (
+          <Button variante="fantasma" onClick={onCancelar} disabled={enviando} data-lectura>
+            Cancelar
+          </Button>
+        )}
+      </div>
     </form>
   )
 }

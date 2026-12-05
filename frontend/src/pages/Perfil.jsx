@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import FormCambioClave from '@/components/cuenta/FormCambioClave'
 import FormCambioEmail from '@/components/cuenta/FormCambioEmail'
+import FormularioPlegable from '@/components/cuenta/FormularioPlegable'
 import FormDatosPersonales from '@/components/cuenta/FormDatosPersonales'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -71,16 +72,36 @@ export default function Perfil() {
           <span className="text-muted">Correo actual: </span>
           <strong className="break-all font-medium text-ink">{usuario?.email ?? '—'}</strong>
         </p>
-        <FormCambioEmail />
+        <FormularioPlegable
+          textoBoton="Cambiar correo"
+          tituloAdvertencia="Cambiar el correo"
+          advertencia="Te vamos a mandar un enlace al correo nuevo. Hasta que lo confirmes, el correo actual sigue valiendo. Al confirmarlo se cierran todas tus sesiones, y vas a tener que entrar de nuevo con el correo nuevo. Para empezar te pedimos tu contraseña actual."
+        >
+          {({ plegar }) => <FormCambioEmail onCancelar={plegar} />}
+        </FormularioPlegable>
       </Seccion>
 
       <Seccion
         id="perfil-clave"
         icono="llave"
         titulo="Contraseña"
-        descripcion="Al cambiarla se cierran tus otras sesiones abiertas; esta sigue activa."
+        descripcion="Elegí una contraseña nueva. Al cambiarla se cierran tus otras sesiones abiertas; esta sigue activa."
       >
-        <FormCambioClave onListo={() => avisar('Contraseña cambiada. Cerramos tus otras sesiones.')} />
+        <FormularioPlegable
+          textoBoton="Cambiar contraseña"
+          tituloAdvertencia="Cambiar la contraseña"
+          advertencia="Te vamos a pedir tu contraseña actual. Al guardar la nueva se cierran tus sesiones en los otros dispositivos; esta sigue activa. La contraseña nueva tiene que cumplir las reglas: de 8 a 72 caracteres, combinando letras y números."
+        >
+          {({ plegar }) => (
+            <FormCambioClave
+              onCancelar={plegar}
+              onListo={() => {
+                plegar()
+                avisar('Contraseña cambiada. Cerramos tus otras sesiones.')
+              }}
+            />
+          )}
+        </FormularioPlegable>
       </Seccion>
 
       <Seccion

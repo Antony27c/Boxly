@@ -47,6 +47,15 @@ describe('Cambio de clave obligatorio', () => {
     expect(screen.queryByText('Pantalla Clientes')).not.toBeInTheDocument()
   })
 
+  it('muestra el formulario directo, sin plegar ni advertencia', () => {
+    auth.usuario = { ...ADMIN, debe_cambiar_password: true }
+    montar('/cambiar-clave')
+    expect(screen.getByLabelText('Contraseña actual')).toBeInTheDocument()
+    expect(screen.getByLabelText('Contraseña nueva')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument()
+  })
+
   it('sin la marca la guardia deja pasar', () => {
     auth.usuario = { ...ADMIN, debe_cambiar_password: false }
     montar('/clientes')

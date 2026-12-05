@@ -41,6 +41,13 @@ function montar() {
   )
 }
 
+function abrir(boton) {
+  fireEvent.click(screen.getByRole('button', { name: boton }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+}
+const abrirClave = () => abrir('Cambiar contraseña')
+const abrirCorreo = () => abrir('Cambiar correo')
+
 describe('Perfil: todos los roles lo ven completo', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -61,8 +68,8 @@ describe('Perfil: todos los roles lo ven completo', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue('Ana')
     expect(screen.getByLabelText('Apellido')).toHaveValue('Gómez')
     expect(screen.getByText('ana@taller.com')).toBeInTheDocument()
-    expect(screen.getByLabelText('Correo nuevo')).toBeInTheDocument()
-    expect(screen.getByLabelText('Contraseña nueva')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar correo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión en todos los dispositivos' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Apariencia y accesibilidad/ })).toHaveAttribute('href', '/configuracion')
   })
@@ -128,6 +135,7 @@ describe('Perfil: cambio de correo', () => {
   it('pide el cambio con la contraseña actual y muestra la respuesta del servidor', async () => {
     servicio.solicitarCambioEmail.mockResolvedValue({ detail: 'Si el correo puede usarse, te enviamos un enlace.' })
     montar()
+    abrirCorreo()
     completar(' nuevo@taller.com ', 'Clave1234')
 
     expect(await screen.findByText(/te enviamos un enlace/)).toBeInTheDocument()
@@ -142,6 +150,7 @@ describe('Perfil: cambio de correo', () => {
 
   it('rechaza un correo inválido, el mismo correo y la falta de contraseña', () => {
     montar()
+    abrirCorreo()
     completar('no-es-correo', '')
     expect(screen.getByText('Ingresá un correo válido.')).toBeInTheDocument()
     expect(screen.getByText('Ingresá tu contraseña actual.')).toBeInTheDocument()
@@ -155,6 +164,7 @@ describe('Perfil: cambio de correo', () => {
   it('muestra el error del servidor (contraseña incorrecta, 502…)', async () => {
     servicio.solicitarCambioEmail.mockRejectedValue(new Error('La contraseña actual no es correcta.'))
     montar()
+    abrirCorreo()
     completar('nuevo@taller.com', 'Equivocada1')
     expect(await screen.findByText('La contraseña actual no es correcta.')).toBeInTheDocument()
   })
@@ -170,12 +180,13 @@ describe('Perfil: contraseña y sesiones', () => {
     const sesion = { access_token: 'nuevo', usuario: { ...ANA } }
     servicio.cambiarPassword.mockResolvedValue(sesion)
     montar()
+    abrirClave()
 
     const formulario = screen.getByLabelText('Contraseña nueva').closest('form')
     fireEvent.change(within(formulario).getByLabelText('Contraseña actual'), { target: { value: 'Vieja1234' } })
     fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'Nueva5678' } })
     fireEvent.change(screen.getByLabelText('Repetí la contraseña nueva'), { target: { value: 'Nueva5678' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    fireEvent.click(within(formulario).getByRole('button', { name: 'Cambiar contraseña' }))
 
     expect(await screen.findByText(/Contraseña cambiada/)).toBeInTheDocument()
     expect(servicio.cambiarPassword).toHaveBeenCalledWith(
@@ -187,11 +198,12 @@ describe('Perfil: contraseña y sesiones', () => {
 
   it('valida la clave nueva antes de llamar al servidor', () => {
     montar()
+    abrirClave()
     const formulario = screen.getByLabelText('Contraseña nueva').closest('form')
     fireEvent.change(within(formulario).getByLabelText('Contraseña actual'), { target: { value: 'Vieja1234' } })
     fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'sololetras' } })
     fireEvent.change(screen.getByLabelText('Repetí la contraseña nueva'), { target: { value: 'otra' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    fireEvent.click(within(formulario).getByRole('button', { name: 'Cambiar contraseña' }))
 
     expect(screen.getByText('La contraseña debe combinar letras y números.')).toBeInTheDocument()
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument()
@@ -215,5 +227,99 @@ describe('Perfil: contraseña y sesiones', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión en todos los dispositivos' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(auth.logout).not.toHaveBeenCalled()
+  })
+})
+
+describe('Perfil: formularios sensibles plegados', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.usuario = ANA
+  })
+
+  it('empiezan plegados: sin campos ni errores', () => {
+    montar()
+    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Correo nuevo')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const boton = screen.getByRole('button', { name: 'Cambiar contraseña' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(boton).toHaveAttribute('aria-controls')
+  })
+
+  it('botón, advertencia y Cancelar dejan todo plegado', () => {
+    montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    const dialogo = screen.getByRole('dialog')
+    expect(within(dialogo).getByText(/pedir tu contraseña actual/)).toBeInTheDocument()
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
+  })
+
+  it('Escape cancela la advertencia', () => {
+    montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
+  })
+
+  it('Continuar despliega y enfoca la contraseña actual', () => {
+    montar()
+    abrirClave()
+    expect(screen.getByLabelText('Contraseña actual')).toHaveFocus()
+    expect(screen.getByLabelText('Contraseña nueva')).toBeInTheDocument()
+  })
+
+  it('Cancelar del formulario pliega y limpia campos y errores', () => {
+    montar()
+    abrirClave()
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'algo' } })
+    const formulario = screen.getByLabelText('Contraseña nueva').closest('form')
+    fireEvent.click(within(formulario).getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(screen.getByText('Elegí una contraseña nueva.')).toBeInTheDocument()
+
+    fireEvent.click(within(formulario).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toHaveFocus()
+
+    abrirClave()
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('')
+    expect(screen.queryByText('Elegí una contraseña nueva.')).not.toBeInTheDocument()
+  })
+
+  it('al guardar bien se pliega solo y avisa', async () => {
+    servicio.cambiarPassword.mockResolvedValue({ access_token: 'n', usuario: { ...ANA } })
+    montar()
+    abrirClave()
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Vieja1234' } })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'Nueva5678' } })
+    fireEvent.change(screen.getByLabelText('Repetí la contraseña nueva'), { target: { value: 'Nueva5678' } })
+    fireEvent.click(
+      within(screen.getByLabelText('Contraseña nueva').closest('form')).getByRole('button', {
+        name: 'Cambiar contraseña',
+      }),
+    )
+    expect(await screen.findByText(/Contraseña cambiada/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
+  })
+
+  it('correo: advertencia, Cancelar y Continuar enfocan donde corresponde', () => {
+    montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar correo' }))
+    const dialogo = screen.getByRole('dialog')
+    expect(within(dialogo).getByText(/correo actual sigue valiendo/)).toBeInTheDocument()
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByLabelText('Correo nuevo')).not.toBeInTheDocument()
+
+    abrirCorreo()
+    expect(screen.getByLabelText('Correo nuevo')).toHaveFocus()
+    fireEvent.change(screen.getByLabelText('Correo nuevo'), { target: { value: 'x@y.com' } })
+    const formulario = screen.getByLabelText('Correo nuevo').closest('form')
+    fireEvent.click(within(formulario).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByLabelText('Correo nuevo')).not.toBeInTheDocument()
+    abrirCorreo()
+    expect(screen.getByLabelText('Correo nuevo')).toHaveValue('')
   })
 })
