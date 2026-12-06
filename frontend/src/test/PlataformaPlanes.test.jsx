@@ -34,7 +34,7 @@ vi.mock('@/context/AuthContext', () => ({
 const PLANES = [
   {
     codigo: 'esencial',
-    nombre: 'Esencial',
+    nombre: 'Box',
     precio_mensual: 35000,
     max_personal: 3,
     activo: true,
@@ -42,7 +42,7 @@ const PLANES = [
   },
   {
     codigo: 'pro',
-    nombre: 'Pro',
+    nombre: 'Box Plus',
     precio_mensual: 79000,
     max_personal: 10,
     cupo_facturas_arca: 30,
@@ -52,7 +52,7 @@ const PLANES = [
   },
   {
     codigo: 'profesional',
-    nombre: 'Profesional',
+    nombre: 'Box Total',
     precio_mensual: 169000,
     max_personal: null,
     activo: false,
@@ -89,10 +89,10 @@ describe('PlataformaPlanes', () => {
   it('lista los planes con precio, límite de personal, estado y funciones', async () => {
     montar()
 
-    expect(await screen.findByText('Esencial')).toBeInTheDocument()
+    expect(await screen.findByText('Box')).toBeInTheDocument()
     expect(suscripciones.listarPlanes).toHaveBeenCalledWith('tok')
 
-    const esencial = tarjeta('Esencial')
+    const esencial = tarjeta('Box')
     expect(within(esencial).getByText(/35\.000/)).toBeInTheDocument()
     expect(within(esencial).getByText('3')).toBeInTheDocument()
     expect(within(esencial).getByText('Activo')).toBeInTheDocument()
@@ -100,16 +100,16 @@ describe('PlataformaPlanes', () => {
     expect(within(esencial).getByText('Gestión del taller')).toBeInTheDocument()
     expect(within(esencial).getByText('Mensajes de WhatsApp armados (envío manual)')).toBeInTheDocument()
 
-    const profesional = tarjeta('Profesional')
+    const profesional = tarjeta('Box Total')
     expect(within(profesional).getByText(/169\.000/)).toBeInTheDocument()
     expect(within(profesional).getByText('Sin límite')).toBeInTheDocument()
     expect(within(profesional).getByText('Inactivo')).toBeInTheDocument()
     expect(within(profesional).getByText('Personalización de marca')).toBeInTheDocument()
     expect(within(profesional).getByText('Sin definir')).toBeInTheDocument()
     expect(within(profesional).getByText('Sin pago anual')).toBeInTheDocument()
-    expect(within(tarjeta('Pro')).getByText('15%')).toBeInTheDocument()
-    expect(within(tarjeta('Pro')).getByText('30')).toBeInTheDocument()
-    expect(within(tarjeta('Pro')).getByText('Avisos automáticos por Telegram')).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText('15%')).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText('30')).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText('Avisos automáticos por Telegram')).toBeInTheDocument()
 
     // El aviso de que el precio nuevo rige desde el próximo período.
     expect(
@@ -119,9 +119,9 @@ describe('PlataformaPlanes', () => {
 
   it('edita un plan y manda todos los campos, con las funciones en orden del contrato', async () => {
     montar()
-    await screen.findByText('Pro')
+    await screen.findByText('Box Plus')
 
-    fireEvent.click(within(tarjeta('Pro')).getByRole('button', { name: 'Editar plan' }))
+    fireEvent.click(within(tarjeta('Box Plus')).getByRole('button', { name: 'Editar plan' }))
 
     const dialogo = await screen.findByRole('dialog')
     fireEvent.change(within(dialogo).getByLabelText('Precio mensual'), {
@@ -139,7 +139,7 @@ describe('PlataformaPlanes', () => {
       target: { value: '20' },
     })
 
-    // Pro venía con gestion, whatsapp_manual, whatsapp_automatico y arca:
+    // Box Plus venía con gestion, whatsapp_manual, whatsapp_automatico y arca:
     // se destilda ARCA y se tildan recordatorios y marca propia (en ese
     // orden de clicks, al revés del orden del contrato).
     fireEvent.click(within(dialogo).getByLabelText('Facturación electrónica ARCA'))
@@ -152,7 +152,7 @@ describe('PlataformaPlanes', () => {
       expect(suscripciones.actualizarPlan).toHaveBeenCalledWith(
         'pro',
         {
-          nombre: 'Pro',
+          nombre: 'Box Plus',
           precio_mensual: 89000,
           max_personal: null,
           // Vacío = todavía sin definir.
@@ -178,9 +178,9 @@ describe('PlataformaPlanes', () => {
 
   it('los checkboxes de funciones reflejan lo que tiene el plan', async () => {
     montar()
-    await screen.findByText('Esencial')
+    await screen.findByText('Box')
 
-    fireEvent.click(within(tarjeta('Esencial')).getByRole('button', { name: 'Editar plan' }))
+    fireEvent.click(within(tarjeta('Box')).getByRole('button', { name: 'Editar plan' }))
 
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).getByLabelText('Gestión del taller')).toBeChecked()
@@ -195,9 +195,9 @@ describe('PlataformaPlanes', () => {
 
   it('valida el formulario sin llamar al servicio', async () => {
     montar()
-    await screen.findByText('Pro')
+    await screen.findByText('Box Plus')
 
-    fireEvent.click(within(tarjeta('Pro')).getByRole('button', { name: 'Editar plan' }))
+    fireEvent.click(within(tarjeta('Box Plus')).getByRole('button', { name: 'Editar plan' }))
 
     const dialogo = await screen.findByRole('dialog')
     fireEvent.change(within(dialogo).getByLabelText('Precio mensual'), {
@@ -224,9 +224,9 @@ describe('PlataformaPlanes', () => {
   it('si el servidor falla al editar muestra el error dentro del modal', async () => {
     suscripciones.actualizarPlan.mockRejectedValue(new Error('No se pudo guardar el plan.'))
     montar()
-    await screen.findByText('Pro')
+    await screen.findByText('Box Plus')
 
-    fireEvent.click(within(tarjeta('Pro')).getByRole('button', { name: 'Editar plan' }))
+    fireEvent.click(within(tarjeta('Box Plus')).getByRole('button', { name: 'Editar plan' }))
     const dialogo = await screen.findByRole('dialog')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar plan' }))
 
@@ -242,7 +242,7 @@ describe('PlataformaPlanes', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
-    expect(await screen.findByText('Esencial')).toBeInTheDocument()
+    expect(await screen.findByText('Box')).toBeInTheDocument()
     expect(suscripciones.listarPlanes).toHaveBeenCalledTimes(2)
   })
 })

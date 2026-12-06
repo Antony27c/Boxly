@@ -18,7 +18,7 @@ class TallerAdminCreate(BaseModel):
 class TallerCreate(BaseModel):
     nombre: str = Field(min_length=2, max_length=120)
     admin: TallerAdminCreate
-    # Tipo de acceso (docs/Oferta.md, C2). Sin acceso: demo (Pro, 14 días).
+    # Tipo de acceso (docs/Oferta.md, C2). Sin acceso: demo (Box Plus, 14 días).
     acceso: AccesoTaller = Field(default_factory=AccesoTaller)
 
 

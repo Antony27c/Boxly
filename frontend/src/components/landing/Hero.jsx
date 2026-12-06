@@ -24,7 +24,7 @@ export default function Hero() {
             </a>
           </div>
           <p className="mt-3 text-sm text-muted">
-            14 días del plan Pro, previa aprobación.
+            14 días del plan Box Plus, previa aprobación.
           </p>
         </div>
         <TallerEnVivo />

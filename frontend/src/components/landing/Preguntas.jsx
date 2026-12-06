@@ -18,7 +18,7 @@ const PREGUNTAS = [
   {
     pregunta: '¿Cómo es la demo?',
     respuesta: [
-      'Pedís la demo con el formulario de contacto. Leemos cada solicitud y, si la aprobamos, damos de alta tu taller con el plan Pro durante 14 días, sin cargo.',
+      'Pedís la demo con el formulario de contacto. Leemos cada solicitud y, si la aprobamos, damos de alta tu taller con el plan Box Plus durante 14 días, sin cargo.',
       'No es una prueba abierta: la demo arranca cuando te pasamos el acceso.',
     ],
   },
@@ -32,8 +32,8 @@ const PREGUNTAS = [
   {
     pregunta: '¿Qué diferencia hay entre los planes?',
     respuesta: [
-      'Esencial trae la gestión diaria: clientes, vehículos, turnos, órdenes con fotos, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y mensajes de WhatsApp armados para que los mandes desde tu teléfono.',
-      'Pro suma los avisos automáticos por WhatsApp y Telegram, y la facturación electrónica ARCA con un cupo mensual de facturas. Profesional suma más facturas ARCA por mes, recordatorios automáticos de service y personalización de marca.',
+      'Box trae la gestión diaria: clientes, vehículos, turnos, órdenes con fotos, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y mensajes de WhatsApp armados para que los mandes desde tu teléfono.',
+      'Box Plus suma los avisos automáticos por WhatsApp y Telegram, y la facturación electrónica ARCA con un cupo mensual de facturas. Box Total suma más facturas ARCA por mes, recordatorios automáticos de service y personalización de marca.',
       'Además, cada plan tiene un límite de personas del equipo.',
     ],
   },
@@ -41,7 +41,7 @@ const PREGUNTAS = [
     pregunta: '¿Puedo facturar con ARCA desde Boxly?',
     respuesta: [
       'Sí: emitís la factura electrónica de una reparación con una acción y tu confirmación.',
-      'Viene incluida en los planes Pro y Profesional, con distinto cupo mensual de facturas. En Esencial es un pack aparte que se paga por separado, solo si lo necesitás.',
+      'Viene incluida en los planes Box Plus y Box Total, con distinto cupo mensual de facturas. En Box es un pack aparte que se paga por separado, solo si lo necesitás.',
     ],
   },
   {

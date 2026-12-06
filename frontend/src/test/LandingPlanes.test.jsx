@@ -13,14 +13,14 @@ vi.mock('@/services/publico', () => ({
 const PLANES = [
   {
     codigo: 'esencial',
-    nombre: 'Esencial',
+    nombre: 'Box',
     precio_mensual: '35000.00',
     max_personal: 3,
     funciones: ['gestion', 'whatsapp_manual'],
   },
   {
     codigo: 'pro',
-    nombre: 'Pro',
+    nombre: 'Box Plus',
     precio_mensual: '79000.00',
     max_personal: 10,
     // Cupo de ejemplo para el test: los reales los define el dueño (docs/Oferta.md).
@@ -29,7 +29,7 @@ const PLANES = [
   },
   {
     codigo: 'profesional',
-    nombre: 'Profesional',
+    nombre: 'Box Total',
     precio_mensual: '169000.00',
     max_personal: null,
     cupo_facturas_arca: null,
@@ -84,52 +84,52 @@ describe('Planes de la landing', () => {
   it('muestra cada plan con el precio en pesos, el precio por día y el límite de personal', async () => {
     await montar()
 
-    expect(within(tarjeta('Pro')).getByText(/\$\s?79\.000/)).toBeInTheDocument()
-    expect(within(tarjeta('Profesional')).getByText(/169\.000/)).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText(/\$\s?79\.000/)).toBeInTheDocument()
+    expect(within(tarjeta('Box Total')).getByText(/169\.000/)).toBeInTheDocument()
     // Precio por día: mensual / 30, redondeado a la centena.
-    expect(within(tarjeta('Esencial')).getByText('≈ $ 1.200 por día')).toBeInTheDocument()
-    expect(within(tarjeta('Pro')).getByText('≈ $ 2.600 por día')).toBeInTheDocument()
-    expect(within(tarjeta('Profesional')).getByText('≈ $ 5.600 por día')).toBeInTheDocument()
-    item(tarjeta('Esencial'), 'Hasta 3 personas del equipo')
-    item(tarjeta('Pro'), 'Hasta 10 personas del equipo')
-    item(tarjeta('Profesional'), 'Equipo sin límite')
+    expect(within(tarjeta('Box')).getByText('≈ $ 1.200 por día')).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText('≈ $ 2.600 por día')).toBeInTheDocument()
+    expect(within(tarjeta('Box Total')).getByText('≈ $ 5.600 por día')).toBeInTheDocument()
+    item(tarjeta('Box'), 'Hasta 3 personas del equipo')
+    item(tarjeta('Box Plus'), 'Hasta 10 personas del equipo')
+    item(tarjeta('Box Total'), 'Equipo sin límite')
     expect(screen.queryByText('Consultanos')).not.toBeInTheDocument()
     expect(screen.getByText(/débito automático de Mercado Pago/)).toBeInTheDocument()
     expect(screen.getByText('Precios de referencia, sujetos a cambios.')).toBeInTheDocument()
   })
 
-  it('Pro va destacado con su subtítulo, sin cifras inventadas', async () => {
+  it('Box Plus va destacado con su subtítulo, sin cifras inventadas', async () => {
     await montar()
 
-    const pro = tarjeta('Pro')
+    const pro = tarjeta('Box Plus')
     expect(within(pro).getByText('Recomendado')).toBeInTheDocument()
     expect(pro).toHaveClass('landing-plan--destacado')
     expect(
       within(pro).getByText('Ideal para talleres que facturan y quieren avisar solos a sus clientes'),
     ).toBeInTheDocument()
-    expect(within(pro).getByRole('link', { name: 'Quiero el plan Pro' })).not.toHaveClass(
+    expect(within(pro).getByRole('link', { name: 'Quiero el plan Box Plus' })).not.toHaveClass(
       'landing-boton--secundario',
     )
-    expect(within(tarjeta('Esencial')).queryByText('Recomendado')).not.toBeInTheDocument()
+    expect(within(tarjeta('Box')).queryByText('Recomendado')).not.toBeInTheDocument()
     expect(document.getElementById('planes')).not.toHaveTextContent(/más elegido|% de los talleres/i)
   })
 
   it('cada tarjeta cuenta lo que suma sobre el plan anterior', async () => {
     await montar()
 
-    const esencial = tarjeta('Esencial')
+    const esencial = tarjeta('Box')
     item(esencial, 'Clientes, vehículos y turnos')
     item(esencial, 'Mensajes de WhatsApp armados (envío manual)')
     expect(esencial).not.toHaveTextContent(/ARCA|y además|pack|adicional|aparte/i)
 
-    const pro = tarjeta('Pro')
-    expect(within(pro).getByText('Todo lo de Esencial, y además:')).toBeInTheDocument()
+    const pro = tarjeta('Box Plus')
+    expect(within(pro).getByText('Todo lo de Box, y además:')).toBeInTheDocument()
     item(pro, 'Avisos automáticos por WhatsApp y Telegram')
     item(pro, 'Facturación electrónica ARCA, hasta 30 facturas por mes')
     expect(pro).not.toHaveTextContent('Clientes, vehículos y turnos')
 
-    const profesional = tarjeta('Profesional')
-    expect(within(profesional).getByText('Todo lo de Pro, y además:')).toBeInTheDocument()
+    const profesional = tarjeta('Box Total')
+    expect(within(profesional).getByText('Todo lo de Box Plus, y además:')).toBeInTheDocument()
     // Sin cupo en la API: sin número.
     expect(item(profesional, 'Más facturas ARCA por mes')).not.toHaveTextContent(/\d/)
     item(profesional, 'Recordatorios automáticos de service')
@@ -138,8 +138,8 @@ describe('Planes de la landing', () => {
 
   it('si un plan no contiene al anterior no dice "Todo lo de…"', async () => {
     await montar(PLANES.map((plan) => (plan.codigo === 'pro' ? { ...plan, funciones: ['gestion', 'arca'] } : plan)))
-    expect(tarjeta('Pro')).not.toHaveTextContent('Todo lo de')
-    item(tarjeta('Pro'), 'Gestión del taller')
+    expect(tarjeta('Box Plus')).not.toHaveTextContent('Todo lo de')
+    item(tarjeta('Box Plus'), 'Gestión del taller')
   })
 
   it('la tabla compara todas las funciones, de lo diario a lo avanzado', async () => {
@@ -153,28 +153,28 @@ describe('Planes de la landing', () => {
     expect(posicion('ARCA')).toBeLessThan(posicion('Recordatorios'))
     expect(posicion('Recordatorios')).toBeLessThan(posicion('Personalización de marca'))
 
-    expect(celda(/Personas del equipo/, 'Esencial')).toHaveTextContent('Hasta 3')
-    expect(celda(/Personas del equipo/, 'Profesional')).toHaveTextContent('Sin límite')
-    expect(celda(/Clientes, vehículos/, 'Esencial')).toHaveTextContent('Incluido')
+    expect(celda(/Personas del equipo/, 'Box')).toHaveTextContent('Hasta 3')
+    expect(celda(/Personas del equipo/, 'Box Total')).toHaveTextContent('Sin límite')
+    expect(celda(/Clientes, vehículos/, 'Box')).toHaveTextContent('Incluido')
     for (const funcion of [/Avisos automáticos/, /ARCA/, /Recordatorios/, /Personalización/]) {
-      expect(celda(funcion, 'Esencial')).toHaveTextContent('No incluido')
-      expect(celda(funcion, 'Profesional')).not.toHaveTextContent('No incluido')
+      expect(celda(funcion, 'Box')).toHaveTextContent('No incluido')
+      expect(celda(funcion, 'Box Total')).not.toHaveTextContent('No incluido')
     }
-    expect(celda(/Recordatorios/, 'Pro')).toHaveTextContent('No incluido')
+    expect(celda(/Recordatorios/, 'Box Plus')).toHaveTextContent('No incluido')
   })
 
   it('la tabla muestra los cupos informados de ARCA y avisa cuando falta alguno', async () => {
     await montar()
-    expect(celda(/ARCA/, 'Pro')).toHaveTextContent('Hasta 30 por mes')
-    expect(celda(/ARCA/, 'Profesional')).toHaveTextContent(/^Incluido$/)
+    expect(celda(/ARCA/, 'Box Plus')).toHaveTextContent('Hasta 30 por mes')
+    expect(celda(/ARCA/, 'Box Total')).toHaveTextContent(/^Incluido$/)
     expect(screen.getByText(/Consultanos el cupo mensual antes de contratar/)).toBeInTheDocument()
     expect(screen.getByText(/Los clientes que usan el portal no cuentan como personal/)).toBeInTheDocument()
   })
 
   it('con todos los cupos informados no pide consultar', async () => {
     await montar(PLANES.map((plan) => (plan.codigo === 'profesional' ? { ...plan, cupo_facturas_arca: 1500 } : plan)))
-    item(tarjeta('Profesional'), 'Más facturas ARCA por mes: hasta 1.500 facturas por mes')
-    expect(celda(/ARCA/, 'Profesional')).toHaveTextContent('Hasta 1.500 por mes')
+    item(tarjeta('Box Total'), 'Más facturas ARCA por mes: hasta 1.500 facturas por mes')
+    expect(celda(/ARCA/, 'Box Total')).toHaveTextContent('Hasta 1.500 por mes')
     expect(screen.queryByText(/Consultanos el cupo/)).not.toBeInTheDocument()
   })
 
@@ -182,9 +182,9 @@ describe('Planes de la landing', () => {
     await montar(
       PLANES.map((plan) => ({ ...plan, funciones: undefined, cupo_facturas_arca: undefined })),
     )
-    item(tarjeta('Pro'), 'Avisos automáticos por WhatsApp y Telegram')
-    expect(item(tarjeta('Pro'), 'Facturación electrónica ARCA')).not.toHaveTextContent(/facturas por mes/)
-    expect(celda(/ARCA/, 'Esencial')).toHaveTextContent('No incluido')
+    item(tarjeta('Box Plus'), 'Avisos automáticos por WhatsApp y Telegram')
+    expect(item(tarjeta('Box Plus'), 'Facturación electrónica ARCA')).not.toHaveTextContent(/facturas por mes/)
+    expect(celda(/ARCA/, 'Box')).toHaveTextContent('No incluido')
   })
 
   it('el selector recomienda el primer plan que alcanza y lo destaca', async () => {
@@ -192,22 +192,22 @@ describe('Planes de la landing', () => {
     const selector = within(screen.getByRole('group', { name: 'Elegí tu plan' }))
     const personas = selector.getByRole('slider', { name: /Cuántos trabajan/ })
     expect(personas).toHaveAttribute('aria-valuetext', '4 personas')
-    expect(selector.getByRole('status')).toHaveTextContent(/Te conviene Pro, \$\s?79\.000 por mes/)
+    expect(selector.getByRole('status')).toHaveTextContent(/Te conviene Box Plus, \$\s?79\.000 por mes/)
 
     fireEvent.change(personas, { target: { value: '2' } })
-    expect(selector.getByRole('status')).toHaveTextContent('Te conviene Esencial')
-    expect(within(tarjeta('Esencial')).getByText('Para tu taller')).toBeInTheDocument()
+    expect(selector.getByRole('status')).toHaveTextContent('Te conviene Box')
+    expect(within(tarjeta('Box')).getByText('Para tu taller')).toBeInTheDocument()
     expect(screen.queryByText('Recomendado')).not.toBeInTheDocument()
 
     fireEvent.click(selector.getByRole('checkbox', { name: 'Facturar con ARCA' }))
-    expect(selector.getByRole('status')).toHaveTextContent('Te conviene Pro')
+    expect(selector.getByRole('status')).toHaveTextContent('Te conviene Box Plus')
     fireEvent.click(selector.getByRole('checkbox', { name: 'Usar mi marca' }))
-    expect(tarjeta('Profesional')).toHaveClass('landing-plan--destacado')
+    expect(tarjeta('Box Total')).toHaveClass('landing-plan--destacado')
 
     fireEvent.click(selector.getByRole('checkbox', { name: 'Usar mi marca' }))
     fireEvent.change(personas, { target: { value: '15' } })
     expect(personas).toHaveAttribute('aria-valuetext', '15 o más personas')
-    expect(selector.getByRole('status')).toHaveTextContent('Te conviene Profesional')
+    expect(selector.getByRole('status')).toHaveTextContent('Te conviene Box Total')
   })
 
   it('si ningún plan alcanza lo dice y no destaca ninguno', async () => {
@@ -236,23 +236,23 @@ describe('Planes de la landing', () => {
     const mensual = within(grupo).getByRole('button', { name: 'Mensual' })
     const anual = within(grupo).getByRole('button', { name: 'Anual' })
     expect(mensual).toHaveAttribute('aria-pressed', 'true')
-    expect(within(tarjeta('Pro')).getByText('≈ $ 2.600 por día')).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText('≈ $ 2.600 por día')).toBeInTheDocument()
 
     fireEvent.click(anual)
     expect(anual).toHaveAttribute('aria-pressed', 'true')
     // 79.000 × 12 = 948.000; con 15 % = 805.800; ahorro 142.200.
-    const pro = tarjeta('Pro')
+    const pro = tarjeta('Box Plus')
     expect(within(pro).getByText(/805\.800/)).toBeInTheDocument()
     expect(within(pro).getByText(/por año \(pago anual\)/)).toBeInTheDocument()
     expect(within(pro).getByText(/Ahorrás \$\s?142\.200 \(15% de descuento\)/)).toBeInTheDocument()
-    // Esencial no trae descuento: sigue mensual, sin inventar un precio anual.
-    const esencial = tarjeta('Esencial')
+    // Box no trae descuento: sigue mensual, sin inventar un precio anual.
+    const esencial = tarjeta('Box')
     expect(within(esencial).getByText(/35\.000/)).toBeInTheDocument()
     expect(within(esencial).getByText('Este plan se paga mes a mes.')).toBeInTheDocument()
     expect(esencial).not.toHaveTextContent(/Ahorrás/)
 
     fireEvent.click(mensual)
-    expect(within(tarjeta('Pro')).queryByText(/805\.800/)).not.toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).queryByText(/805\.800/)).not.toBeInTheDocument()
   })
 
   it('si falla la API muestra los planes sin precio y "Consultanos"', async () => {
@@ -261,17 +261,17 @@ describe('Planes de la landing', () => {
 
     expect(await screen.findAllByText('Consultanos')).toHaveLength(3)
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Esencial' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Pro' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Profesional' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Box' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Box Plus' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Box Total' })).toBeInTheDocument()
     expect(screen.queryByText(/por día/)).not.toBeInTheDocument()
   })
 
   it('el detalle tiene H1 y los enlaces de contratación vuelven a Inicio con el plan elegido', async () => {
     await montar()
     expect(screen.getByRole('heading', { level: 1, name: 'Un plan para cada etapa de tu taller' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Quiero el plan Pro' })).toHaveAttribute('href', '/boxly#contacto?plan=pro')
-    expect(screen.getByRole('link', { name: 'Quiero el plan Profesional' })).toHaveAttribute('href', '/boxly#contacto?plan=profesional')
+    expect(screen.getByRole('link', { name: 'Quiero el plan Box Plus' })).toHaveAttribute('href', '/boxly#contacto?plan=pro')
+    expect(screen.getByRole('link', { name: 'Quiero el plan Box Total' })).toHaveAttribute('href', '/boxly#contacto?plan=profesional')
     expect(document.querySelector('.landing-manometro')).not.toBeNull()
   })
 
@@ -286,7 +286,7 @@ describe('Planes de la landing', () => {
       expect(card).toHaveClass('landing-plan--resumen')
       expect(card).not.toHaveClass('landing-revelar')
     }
-    expect(within(tarjeta('Pro')).getByText('Facturación electrónica ARCA, hasta 30 facturas por mes')).toBeInTheDocument()
+    expect(within(tarjeta('Box Plus')).getByText('Facturación electrónica ARCA, hasta 30 facturas por mes')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver todos los detalles de los planes' })).toHaveAttribute('href', '/boxly/planes')
     expect(document.querySelector('.landing-manometro')).toBeNull()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -301,7 +301,7 @@ describe('Planes de la landing', () => {
     document.body.appendChild(contacto)
     render(<Planes resumen />, { wrapper: MemoryRouter })
     await screen.findByText(/35\.000/)
-    const boton = screen.getByRole('link', { name: 'Quiero el plan Pro' })
+    const boton = screen.getByRole('link', { name: 'Quiero el plan Box Plus' })
     expect(boton).toHaveAttribute('href', '#contacto?plan=pro')
     fireEvent.click(boton)
     expect(contacto.scrollIntoView).toHaveBeenCalled()
@@ -327,9 +327,9 @@ describe('Planes de la landing', () => {
     render(<Planes resumen />, { wrapper: MemoryRouter })
     await screen.findByText(/35\.000/)
     fireEvent.click(screen.getByRole('button', { name: 'Anual' }))
-    expect(within(tarjeta('Pro')).getByText(/805\.800/)).toBeInTheDocument()
-    expect(within(tarjeta('Esencial')).getByText('Este plan se paga mes a mes.')).toBeInTheDocument()
-    expect(tarjeta('Profesional')).toBeVisible()
+    expect(within(tarjeta('Box Plus')).getByText(/805\.800/)).toBeInTheDocument()
+    expect(within(tarjeta('Box')).getByText('Este plan se paga mes a mes.')).toBeInTheDocument()
+    expect(tarjeta('Box Total')).toBeVisible()
   })
 
   it('el resumen mantiene tres opciones sin inventar precios si falla la API', async () => {

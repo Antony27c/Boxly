@@ -26,7 +26,7 @@ const ANA = {
   email: 'ana@elrayo.com',
   telefono: '341 555-1234',
   ciudad: 'Rosario',
-  mensaje: 'Me interesa el plan Pro.',
+  mensaje: 'Me interesa el plan Box Plus.',
   estado: 'nueva',
   nota: null,
   creado_en: '2026-11-20T15:30:00Z',
@@ -72,7 +72,7 @@ describe('PlataformaSolicitudes', () => {
     const ana = tarjeta('Ana Gómez')
     expect(within(ana).getByText('Taller El Rayo')).toBeInTheDocument()
     expect(within(ana).getByText('Rosario')).toBeInTheDocument()
-    expect(within(ana).getByText('Me interesa el plan Pro.')).toBeInTheDocument()
+    expect(within(ana).getByText('Me interesa el plan Box Plus.')).toBeInTheDocument()
     expect(within(ana).getByText('Nueva')).toBeInTheDocument()
     expect(within(ana).getByRole('link', { name: 'ana@elrayo.com' })).toHaveAttribute(
       'href',

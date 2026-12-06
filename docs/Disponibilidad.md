@@ -24,7 +24,7 @@ existe: `planes.funciones`, `adicionales_taller`, `talleres.tipo_acceso`
 `SuscripcionResponse` expone `funciones_efectivas` (C2, en curso). Pero
 **ninguna ruta de negocio verifica la función del plan**: hoy los tres planes
 tienen en la práctica todo lo implementado, porque todo entra en `gestion` o
-`whatsapp_manual`, códigos que comparten Esencial, Pro y Profesional. Las
+`whatsapp_manual`, códigos que comparten Box, Box Plus y Box Total. Las
 funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 `recordatorios_service`, `marca_propia`) todavía no están construidas. El
 único límite por plan que se aplica de verdad es `max_personal`
@@ -46,9 +46,9 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 | 10 | Portal del cliente | parcial | solo lectura (`mis-vehiculos`, `mis-ordenes`) + pago online del taller 1 | `test_portal_permisos`, `test_flujo_completo`, `test_activacion` |
 | 11 | Avisos por email | existe | `core/email.py` (SMTP), 4 eventos reales con comprobante | `test_email`, `test_notificaciones`, `test_activacion` |
 | 12 | WhatsApp manual | existe | botón WhatsApp en orden, turno y cliente (`frontend/src/lib/whatsapp.js`, link `wa.me`); sin backend ni integración | `BotonWhatsApp.test.jsx`, `TarjetaCliente.test.jsx`, `test_funciones_plan` (flag) |
-| 13 | WhatsApp automático | no existe | solo código de plan en Pro/Profesional; sin integración | solo `test_funciones_plan` (flag) |
+| 13 | WhatsApp automático | no existe | solo código de plan en Box Plus/Box Total; sin integración | solo `test_funciones_plan` (flag) |
 | 14 | Facturación electrónica ARCA | no existe | solo flag + CRUD de adicional `arca` para superadmin | `test_funciones_plan`, `test_acceso_adicionales` (adicional) |
-| 15 | Recordatorios de service | no existe | solo flag en Profesional; sin km ni scheduler | solo `test_funciones_plan` (flag) |
+| 15 | Recordatorios de service | no existe | solo flag en Box Total; sin km ni scheduler | solo `test_funciones_plan` (flag) |
 | 16 | Personalización de marca | no existe | `ConfiguracionTaller` tiene textos, no logo ni colores | `test_taller` (config) |
 | 17 | Pago online de clientes | parcial | MP completo pero hardcodeado a `TALLER_PRINCIPAL_ID` | `test_pagos_*`, `test_servicios_por_taller` |
 | 18 | Débito automático del abono | existe | preapproval MP de la cuenta de Boxly + webhook idempotente | `test_suscripcion_mp`, `test_acceso_adicionales`, `test_suscripciones` |
@@ -286,8 +286,8 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 ## 13. WhatsApp automático — no existe
 
-- **Solo hay:** el código de plan `whatsapp_automatico` en Pro y
-  Profesional. Sin Twilio, Meta Cloud API ni ninguna integración; el cupo
+- **Solo hay:** el código de plan `whatsapp_automatico` en Box Plus y
+  Box Total. Sin Twilio, Meta Cloud API ni ninguna integración; el cupo
   mensual está pendiente de definir (`docs/Oferta.md` §2).
 - **Tests:** solo `test_funciones_plan.py` (flag).
 - **Landing vs realidad:** la landing lo marca "Próximamente" (correcto),
@@ -297,7 +297,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 ## 14. Facturación electrónica ARCA — no existe
 
-- **Solo hay:** el código de plan `arca` (Pro/Profesional) y la
+- **Solo hay:** el código de plan `arca` (Box Plus/Box Total) y la
   infraestructura del adicional: modelo `AdicionalTaller` + CRUD del
   superadmin `GET/POST/DELETE /plataforma/talleres/{id}/adicionales`
   (`plataforma_suscripciones/adicionales.py`, solo código `"arca"`).
@@ -309,7 +309,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 ## 15. Recordatorios de service — no existe
 
-- **Solo hay:** el código de plan `recordatorios_service` en Profesional.
+- **Solo hay:** el código de plan `recordatorios_service` en Box Total.
 - **No hay:** campo de kilometraje en `Vehiculo` ni en ningún modelo (0
   resultados de `km`/`kilometraje`/`odometro`), ni scheduler ni jobs (la app
   no tiene tareas periódicas). El "Service de 60.000 km" del frontend es
@@ -326,7 +326,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
   `GET/PUT /api/v1/taller`. El portal lee esos datos (el cliente puede ver
   `GET /taller`).
 - **No existe:** logo, colores, dominio propio ni número de WhatsApp propio.
-  El código `marca_propia` solo está en Profesional y nada lo usa.
+  El código `marca_propia` solo está en Box Total y nada lo usa.
 - **Tests:** `test_taller.py` (config); nada de marca.
 - **Landing vs realidad:** "Próximamente" para marca — correcto; el
   `mensaje_portal`/`pie_ticket` existen pero la landing no los anuncia como
@@ -459,7 +459,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 
 ### Lo que la landing actual ya dice bien (verificado)
 
-- Demo de **14 días del plan Pro, previa aprobación** (Hero, Planes,
+- Demo de **14 días del plan Box Plus, previa aprobación** (Hero, Planes,
   Preguntas, PasosDemo) — coincide con `docs/Oferta.md`.
 - Planes diferenciados por funciones con chips "Próximamente" en
   `whatsapp_automatico`, `arca`, `recordatorios_service`, `marca_propia`.

@@ -32,7 +32,7 @@ describe('Landing: formulario de demo', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Pedí una demo' })).toBeInTheDocument()
     expect(screen.getByText('Te contactamos')).toBeInTheDocument()
     expect(screen.getByText('Armamos tu taller')).toBeInTheDocument()
-    expect(screen.getByText('Usás el plan Pro 14 días')).toBeInTheDocument()
+    expect(screen.getByText('Usás el plan Box Plus 14 días')).toBeInTheDocument()
   })
 
   it('valida en el cliente con errores accesibles y no envía', async () => {
@@ -111,13 +111,13 @@ describe('Landing: formulario de demo', () => {
   it('precarga el plan que viene en el hash', () => {
     window.location.hash = '#contacto?plan=profesional'
     render(<Contacto />)
-    expect(screen.getByLabelText('Mensaje (opcional)')).toHaveValue('Me interesa el plan Profesional.')
+    expect(screen.getByLabelText('Mensaje (opcional)')).toHaveValue('Me interesa el plan Box Total.')
   })
 
   it('usa el nombre real de los planes conocidos y capitaliza los desconocidos', () => {
     window.location.hash = '#contacto?plan=esencial'
     const { unmount } = render(<Contacto />)
-    expect(screen.getByLabelText('Mensaje (opcional)')).toHaveValue('Me interesa el plan Esencial.')
+    expect(screen.getByLabelText('Mensaje (opcional)')).toHaveValue('Me interesa el plan Box.')
     unmount()
 
     window.location.hash = '#contacto?plan=plan_especial'
@@ -131,11 +131,11 @@ describe('Landing: formulario de demo', () => {
     window.location.hash = '#contacto?plan=esencial'
     render(<Contacto />)
     const mensaje = screen.getByLabelText('Mensaje (opcional)')
-    expect(mensaje).toHaveValue('Me interesa el plan Esencial.')
+    expect(mensaje).toHaveValue('Me interesa el plan Box.')
 
     window.location.hash = '#contacto?plan=pro'
     fireEvent(window, new HashChangeEvent('hashchange'))
-    expect(mensaje).toHaveValue('Me interesa el plan Pro.')
+    expect(mensaje).toHaveValue('Me interesa el plan Box Plus.')
 
     fireEvent.change(mensaje, { target: { value: 'Somos dos mecánicos.' } })
     window.location.hash = '#contacto?plan=esencial'
@@ -166,7 +166,7 @@ describe('Landing: formulario de demo', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Enviar otra solicitud' }))
 
     expect(screen.getByLabelText('Tu nombre')).toHaveValue('')
-    expect(screen.getByLabelText('Mensaje (opcional)')).toHaveValue('Me interesa el plan Pro.')
+    expect(screen.getByLabelText('Mensaje (opcional)')).toHaveValue('Me interesa el plan Box Plus.')
   })
 
   it('explica el error de red', async () => {

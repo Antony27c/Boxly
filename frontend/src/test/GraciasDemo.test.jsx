@@ -38,7 +38,7 @@ function usuarioCon(rol, token = 'tok') {
 }
 
 const DEMO_VENCIDA = {
-  plan: { codigo: 'pro', nombre: 'Pro', precio_mensual: 79000, max_personal: 10, activo: true },
+  plan: { codigo: 'pro', nombre: 'Box Plus', precio_mensual: 79000, max_personal: 10, activo: true },
   tipo_acceso: 'demo',
   vence_en: '2026-11-20',
   estado: 'solo_lectura',
@@ -50,10 +50,10 @@ const DEMO_VENCIDA = {
 }
 
 const PLANES = [
-  { codigo: 'esencial', nombre: 'Esencial', precio_mensual: 39000, max_personal: 3, funciones: ['gestion', 'whatsapp_manual'] },
+  { codigo: 'esencial', nombre: 'Box', precio_mensual: 39000, max_personal: 3, funciones: ['gestion', 'whatsapp_manual'] },
   {
     codigo: 'pro',
-    nombre: 'Pro',
+    nombre: 'Box Plus',
     precio_mensual: 79000,
     max_personal: 10,
     funciones: ['gestion', 'whatsapp_manual', 'whatsapp_automatico', 'telegram_automatico', 'arca'],
@@ -106,33 +106,33 @@ describe('GraciasDemo', () => {
     expect(screen.getByText(/después el acceso se suspende/)).toBeInTheDocument()
   })
 
-  it('ofrece seguir con Pro destacado y Esencial como opción secundaria', async () => {
+  it('ofrece seguir con Box Plus destacado y Box como opción secundaria', async () => {
     servicioSuscripcion.planes.mockResolvedValue(PLANES)
     montarGracias()
 
-    const seguir = await screen.findByRole('button', { name: 'Seguí con Pro' })
+    const seguir = await screen.findByRole('button', { name: 'Seguí con Box Plus' })
     expect(seguir.closest('[aria-current="true"]')).toHaveTextContent('Mantené todo lo que usaste estos 14 días')
-    expect(screen.getByRole('button', { name: 'Elegir Esencial' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Elegir Box' })).toBeInTheDocument()
   })
 
-  it('"Seguí con Pro" activa el débito automático sin cambiar el plan', async () => {
+  it('"Seguí con Box Plus" activa el débito automático sin cambiar el plan', async () => {
     servicioSuscripcion.planes.mockResolvedValue(PLANES)
     servicioSuscripcion.activarCobro.mockResolvedValue({ init_point: '#mp-demo' })
     montarGracias()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Pro' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
     await waitFor(() => expect(servicioSuscripcion.activarCobro).toHaveBeenCalledWith('tok'))
     expect(servicioSuscripcion.cambiarPlan).not.toHaveBeenCalled()
     await waitFor(() => expect(window.location.hash).toBe('#mp-demo'))
   })
 
-  it('elegir Esencial avisa qué deja de tener antes de confirmar', async () => {
+  it('elegir Box avisa qué deja de tener antes de confirmar', async () => {
     servicioSuscripcion.planes.mockResolvedValue(PLANES)
     montarGracias()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Elegir Esencial' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Elegir Box' }))
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByText('Con Esencial dejás de tener:')).toBeInTheDocument()
+    expect(within(dialogo).getByText('Con Box dejás de tener:')).toBeInTheDocument()
     expect(dialogo).toHaveTextContent('Avisos automáticos por WhatsApp')
     expect(dialogo).toHaveTextContent('Avisos automáticos por Telegram')
     expect(dialogo).toHaveTextContent('Facturación electrónica ARCA')

@@ -48,7 +48,7 @@ function respuestaJson(datos, { status = 200, headers = {} } = {}) {
 const PLANES = [
   {
     codigo: 'esencial',
-    nombre: 'Esencial',
+    nombre: 'Box',
     precio_mensual: 15000,
     max_personal: 3,
     activo: true,
@@ -56,7 +56,7 @@ const PLANES = [
   },
   {
     codigo: 'pro',
-    nombre: 'Pro',
+    nombre: 'Box Plus',
     precio_mensual: 30000,
     max_personal: 10,
     activo: true,
@@ -64,7 +64,7 @@ const PLANES = [
   },
   {
     codigo: 'profesional',
-    nombre: 'Profesional',
+    nombre: 'Box Total',
     precio_mensual: 50000,
     max_personal: null,
     activo: true,
@@ -133,7 +133,7 @@ describe('Suscripcion', () => {
 
     expect(await screen.findByText('Al día hasta el 23/12')).toBeInTheDocument()
     expect(screen.getByText('Al día')).toBeInTheDocument()
-    expect(await screen.findByText('Esencial')).toBeInTheDocument()
+    expect(await screen.findByText('Box')).toBeInTheDocument()
     expect(screen.getAllByText('Plan actual')).toHaveLength(1)
     // Solo los planes que no son el actual ofrecen el cambio.
     expect(screen.getAllByRole('button', { name: 'Pasar a este plan' })).toHaveLength(2)
@@ -151,7 +151,7 @@ describe('Suscripcion', () => {
     expect(within(incluye).getByText('Facturación electrónica ARCA')).toBeInTheDocument()
     expect(incluye).not.toHaveTextContent(/próximamente/i)
 
-    const tarjeta = (await screen.findByRole('heading', { level: 3, name: 'Profesional' })).closest(
+    const tarjeta = (await screen.findByRole('heading', { level: 3, name: 'Box Total' })).closest(
       'div.flex-col',
     )
     expect(within(tarjeta).getByText('Personalización de marca')).toBeInTheDocument()
@@ -197,7 +197,7 @@ describe('Suscripcion', () => {
     )
     montar()
 
-    expect(await screen.findByText('Demo de Pro hasta el 07/12')).toBeInTheDocument()
+    expect(await screen.findByText('Demo de Box Plus hasta el 07/12')).toBeInTheDocument()
     expect(screen.getByText('Demo')).toBeInTheDocument()
     expect(screen.queryByText(/Al día hasta/)).not.toBeInTheDocument()
     const aviso = screen.getByRole('alert')
@@ -206,15 +206,15 @@ describe('Suscripcion', () => {
     expect(aviso).toHaveTextContent('la cuenta se suspende')
   })
 
-  it('Pro lleva la etiqueta "Recomendado"', async () => {
+  it('Box Plus lleva la etiqueta "Recomendado"', async () => {
     montar()
-    const titulo = await screen.findByRole('heading', { name: 'Pro', level: 3 })
+    const titulo = await screen.findByRole('heading', { name: 'Box Plus', level: 3 })
     const tarjeta = titulo.closest('div.flex-col')
     expect(within(tarjeta).getByText('Recomendado')).toBeInTheDocument()
     expect(screen.getAllByText('Recomendado')).toHaveLength(1)
   })
 
-  it('bajar de Pro a Esencial lista lo que se pierde, según las funciones del taller', async () => {
+  it('bajar de Box Plus a Box lista lo que se pierde, según las funciones del taller', async () => {
     servicio.obtener.mockResolvedValue(
       suscripcionCon('al_dia', {
         plan: PLANES[1],
@@ -225,9 +225,9 @@ describe('Suscripcion', () => {
     )
     montar()
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasar a este plan' }))[0]) // Esencial
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasar a este plan' }))[0]) // Box
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByText('Con Esencial dejás de tener:')).toBeInTheDocument()
+    expect(within(dialogo).getByText('Con Box dejás de tener:')).toBeInTheDocument()
     const perdidas = within(dialogo).getAllByRole('listitem').map((li) => li.textContent)
     expect(perdidas).toHaveLength(3)
     expect(perdidas.join(' ')).toMatch(/WhatsApp/)
@@ -247,7 +247,7 @@ describe('Suscripcion', () => {
     )
     montar()
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasar a este plan' }))[0]) // Esencial
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasar a este plan' }))[0]) // Box
     const dialogo = await screen.findByRole('dialog')
     const perdidas = within(dialogo).getAllByRole('listitem').map((li) => li.textContent)
     expect(perdidas).toHaveLength(1)
@@ -256,7 +256,7 @@ describe('Suscripcion', () => {
 
   it('subir de plan no muestra pérdidas', async () => {
     montar()
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasar a este plan' }))[0]) // Pro
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasar a este plan' }))[0]) // Box Plus
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).queryByText(/dejás de tener/)).not.toBeInTheDocument()
   })
@@ -273,39 +273,39 @@ describe('Suscripcion', () => {
         ...extra,
       })
 
-    it('Pro queda destacado con "Seguí con Pro" y Esencial como opción secundaria', async () => {
+    it('Box Plus queda destacado con "Seguí con Box Plus" y Box como opción secundaria', async () => {
       servicio.obtener.mockResolvedValue(DEMO())
       montar()
 
-      const seguir = await screen.findByRole('button', { name: 'Seguí con Pro' })
+      const seguir = await screen.findByRole('button', { name: 'Seguí con Box Plus' })
       const tarjetaPro = seguir.closest('[aria-current="true"]')
       expect(tarjetaPro).toBeInTheDocument()
       expect(within(tarjetaPro).getByText('Recomendado')).toBeInTheDocument()
       expect(within(tarjetaPro).getByText('Mantené todo lo que usaste estos 14 días')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Elegir Esencial' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Elegir Box' })).toBeInTheDocument()
       expect(screen.queryByText('Plan actual')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Pasar a este plan' })).not.toBeInTheDocument()
     })
 
-    it('"Seguí con Pro" activa el cobro sin cambiar el plan', async () => {
+    it('"Seguí con Box Plus" activa el cobro sin cambiar el plan', async () => {
       servicio.obtener.mockResolvedValue(DEMO())
       montar()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Pro' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
       await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalledWith('tok'))
       expect(servicio.cambiarPlan).not.toHaveBeenCalled()
       await waitFor(() => expect(window.location.hash).toBe('#mp-init'))
     })
 
-    it('elegir Esencial muestra lo que deja de tener y, al confirmar, cambia el plan y activa el cobro', async () => {
+    it('elegir Box muestra lo que deja de tener y, al confirmar, cambia el plan y activa el cobro', async () => {
       servicio.obtener.mockResolvedValue(DEMO())
       montar()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Elegir Esencial' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Elegir Box' }))
       const dialogo = await screen.findByRole('dialog')
-      expect(within(dialogo).getByText('Con Esencial dejás de tener:')).toBeInTheDocument()
+      expect(within(dialogo).getByText('Con Box dejás de tener:')).toBeInTheDocument()
       expect(within(dialogo).getAllByRole('listitem')).toHaveLength(2) // WhatsApp automático y ARCA
-      fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir con Esencial' }))
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir con Box' }))
 
       await waitFor(() => expect(servicio.cambiarPlan).toHaveBeenCalledWith('esencial', 'tok'))
       await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalled())
@@ -316,7 +316,7 @@ describe('Suscripcion', () => {
       servicio.activarCobro.mockRejectedValue(Object.assign(new Error('x'), { status: 503 }))
       montar()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Pro' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
       expect(
         (await screen.findAllByText('El débito automático todavía no está habilitado. Escribinos y te ayudamos.')).length,
       ).toBeGreaterThan(0)
@@ -368,7 +368,7 @@ describe('Suscripcion', () => {
     montar()
 
     const botones = await screen.findAllByRole('button', { name: 'Pasar a este plan' })
-    fireEvent.click(botones[0]) // Pro
+    fireEvent.click(botones[0]) // Box Plus
 
     const dialogo = await screen.findByRole('dialog')
     expect(within(dialogo).getByText(/Rige desde tu próximo pago/)).toBeInTheDocument()
@@ -385,7 +385,7 @@ describe('Suscripcion', () => {
     montar()
 
     const botones = await screen.findAllByRole('button', { name: 'Pasar a este plan' })
-    fireEvent.click(botones[1]) // Profesional
+    fireEvent.click(botones[1]) // Box Total
     const dialogo = await screen.findByRole('dialog')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cambiar plan' }))
 
@@ -400,13 +400,13 @@ describe('Suscripcion', () => {
     montar()
 
     const botones = await screen.findAllByRole('button', { name: 'Pasar a este plan' })
-    fireEvent.click(botones[1]) // Pro
+    fireEvent.click(botones[1]) // Box Plus
     const dialogo = await screen.findByRole('dialog')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cambiar plan' }))
 
     expect(
       await within(dialogo).findByText(
-        /Tenés 9 personas activas en el personal y el plan Pro permite hasta 10\. Desactivá/,
+        /Tenés 9 personas activas en el personal y el plan Box Plus permite hasta 10\. Desactivá/,
       ),
     ).toBeInTheDocument()
   })
@@ -418,9 +418,9 @@ describe('Suscripcion', () => {
     montar()
 
     const botones = await screen.findAllByRole('button', { name: 'Pasar a este plan' })
-    fireEvent.click(botones[0]) // Esencial
+    fireEvent.click(botones[0]) // Box
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByText(/tenés 4 personas activas y Esencial permite hasta 3/)).toBeInTheDocument()
+    expect(within(dialogo).getByText(/tenés 4 personas activas y Box permite hasta 3/)).toBeInTheDocument()
     expect(within(dialogo).getByRole('button', { name: 'Cambiar plan' })).toBeDisabled()
     expect(servicio.cambiarPlan).not.toHaveBeenCalled()
   })
@@ -497,7 +497,7 @@ describe('Suscripcion', () => {
     montar()
 
     const botones = await screen.findAllByRole('button', { name: 'Pasar a este plan' })
-    fireEvent.click(botones[0]) // Esencial
+    fireEvent.click(botones[0]) // Box
     const dialogo = await screen.findByRole('dialog')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cambiar plan' }))
 

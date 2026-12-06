@@ -33,7 +33,7 @@ vi.mock('@/context/AuthContext', () => ({
 const PLANES = [
   {
     codigo: 'esencial',
-    nombre: 'Esencial',
+    nombre: 'Box',
     precio_mensual: 35000,
     max_personal: 3,
     activo: true,
@@ -41,7 +41,7 @@ const PLANES = [
   },
   {
     codigo: 'pro',
-    nombre: 'Pro',
+    nombre: 'Box Plus',
     precio_mensual: 79000,
     max_personal: 10,
     activo: true,
@@ -49,7 +49,7 @@ const PLANES = [
   },
   {
     codigo: 'profesional',
-    nombre: 'Profesional',
+    nombre: 'Box Total',
     precio_mensual: 169000,
     max_personal: null,
     activo: true,
@@ -142,7 +142,7 @@ describe('SuscripcionTaller', () => {
     expect(suscripciones.listarPlanes).toHaveBeenCalledWith('tok')
     expect(suscripciones.listarAdicionales).toHaveBeenCalledWith(2, 'tok')
 
-    expect(screen.getByText(/^Pro · /)).toBeInTheDocument()
+    expect(screen.getByText(/^Box Plus · /)).toBeInTheDocument()
     // Tipo de acceso (C3): la demo se distingue del pago común.
     expect(screen.getByText('Acceso')).toBeInTheDocument()
     expect(screen.getByText('Demo')).toBeInTheDocument()

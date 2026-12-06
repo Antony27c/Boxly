@@ -10,8 +10,8 @@ en `docs/Oferta.md`; esta sección describe la mecánica de suscripciones.
 Tabla `planes` (la edita el superadmin): `codigo` (PK, `esencial|pro|profesional`),
 `nombre`, `precio_mensual`, `max_personal` (int o `null` = sin límite), `funciones`
 (lista JSON de códigos de `app/core/funciones.py`), `activo`.
-Valores iniciales (provisorios, docs/Oferta.md): Esencial $35.000 hasta 3; Pro
-$79.000 hasta 10; Profesional $169.000 sin límite. "Personal" = usuarios activos
+Valores iniciales (provisorios, docs/Oferta.md): Box $35.000 hasta 3; Box Plus
+$79.000 hasta 10; Box Total $169.000 sin límite. "Personal" = usuarios activos
 con rol administrador, recepción o mecánico (no cuentan clientes).
 
 `PlanResponse`: `codigo, nombre, precio_mensual, max_personal, activo`.
@@ -19,12 +19,12 @@ con rol administrador, recepción o mecánico (no cuentan clientes).
 ## Suscripción del taller
 
 Campos nuevos en `talleres`: `plan_codigo` (FK `planes`, default `esencial`),
-`tipo_acceso` (`pago|demo|piloto`, default `pago`; la demo de Pro por 14 días y los
+`tipo_acceso` (`pago|demo|piloto`, default `pago`; la demo de Box Plus por 14 días y los
 pilotos los otorga el superadmin según `docs/Oferta.md`),
 `suscripcion_vence_en` (date: pagado hasta ese día inclusive), `cobro_automatico`
 (bool), `mp_preapproval_id` (str|null), `plan_proximo_codigo` (FK `planes`|null: el plan
 elegido que rige con el próximo pago). El alta de taller recibe un `acceso` (`docs/Oferta.md`):
-sin él, el taller nace en demo de Pro por 14 días; el piloto y el pago piden plan y
+sin él, el taller nace en demo de Box Plus por 14 días; el piloto y el pago piden plan y
 vencimiento.
 
 Estado (lo calcula `app/core/suscripcion.py::estado_suscripcion(vence_en, hoy)`):
@@ -98,8 +98,8 @@ sin cambio pendiente).
 
 Baja de personal con el taller bloqueado: el administrador puede listar usuarios
 (`GET /api/v1/users`) y dar de baja personal (`DELETE /api/v1/users/{id}`) aunque el
-taller esté en solo lectura o suspendido. Es la salida de una demo de Pro vencida con más
-personal que Esencial; crear o reactivar sigue bloqueado.
+taller esté en solo lectura o suspendido. Es la salida de una demo de Box Plus vencida con más
+personal que Box; crear o reactivar sigue bloqueado.
 
 Límite de personal en `/api/v1/users` (con un `plan_proximo`, rige el más restrictivo de
 los dos): crear o reactivar personal por encima de

@@ -30,9 +30,9 @@ vi.mock('@/lib/api', () => {
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({}) }))
 
 const PLANES = [
-  { codigo: 'esencial', nombre: 'Esencial', precio_mensual: '35000.00', max_personal: 3 },
-  { codigo: 'pro', nombre: 'Pro', precio_mensual: '79000.00', max_personal: 10 },
-  { codigo: 'profesional', nombre: 'Profesional', precio_mensual: '169000.00', max_personal: null },
+  { codigo: 'esencial', nombre: 'Box', precio_mensual: '35000.00', max_personal: 3 },
+  { codigo: 'pro', nombre: 'Box Plus', precio_mensual: '79000.00', max_personal: 10 },
+  { codigo: 'profesional', nombre: 'Box Total', precio_mensual: '169000.00', max_personal: null },
 ]
 
 // La política del abono se comprueba tanto en los dos formatos de precios
@@ -83,7 +83,7 @@ describe.each([
     for (const abono of textosDelAbono) expect(abono).not.toMatch(/transferencia/i)
     // El taller sí puede cobrarle a su cliente por transferencia en el local.
     expect(texto).toMatch(/efectivo, tarjeta, transferencia u otro/)
-    expect(texto).toMatch(/14 días del plan Pro/)
+    expect(texto).toMatch(/14 días del plan Box Plus/)
     expect(texto).toMatch(/Mercado Pago/)
   })
 })

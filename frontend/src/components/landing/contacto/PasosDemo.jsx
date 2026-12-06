@@ -1,6 +1,6 @@
 import Icono from '@/components/ui/Icono'
 
-// "Qué pasa después" del formulario de demo: la demo es del plan Pro, dura 14 días
+// "Qué pasa después" del formulario de demo: la demo es del plan Box Plus, dura 14 días
 // y se otorga a las solicitudes aprobadas (docs/Oferta.md).
 const PASOS = [
   {
@@ -15,7 +15,7 @@ const PASOS = [
   },
   {
     icono: 'check',
-    titulo: 'Usás el plan Pro 14 días',
+    titulo: 'Usás el plan Box Plus 14 días',
     texto: 'Lo probás con tu equipo en el día a día y, al terminar, elegís el plan que te sirva.',
   },
 ]

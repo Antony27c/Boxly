@@ -1,7 +1,7 @@
 """Tipo de acceso del taller: demo, piloto o pago (docs/Oferta.md, C2).
 
 Cada tipo resuelve el plan y el vencimiento con su propia regla (``REGLAS``):
-la demo fuerza Pro por 14 días, el piloto usa lo que elige el superadmin y el
+la demo fuerza Box Plus por 14 días, el piloto usa lo que elige el superadmin y el
 pago usa el plan elegido con vencimiento por defecto hoy. Lo usan el alta de
 taller y la conversión desde la plataforma.
 

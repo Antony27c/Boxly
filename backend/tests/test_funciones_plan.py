@@ -27,11 +27,11 @@ REV_NUEVA = "a9f2c7d1e4b8"
 
 @pytest.fixture
 def talleres():
-    """Taller 1 (esencial, el que siembra create_all) y un taller Pro."""
+    """Taller 1 (esencial, el que siembra create_all) y un taller Box Plus."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
-        t2 = Taller(nombre="Taller Pro", plan_codigo="pro")
+        t2 = Taller(nombre="Taller Box Plus", plan_codigo="pro")
         db.add(t2)
         db.flush()
         t2_id = t2.id
@@ -55,7 +55,7 @@ def test_funciones_por_plan(talleres):
         esencial = db.get(Taller, talleres["esencial"])
         pro = db.get(Taller, talleres["pro"])
 
-        # Esencial: gestión diaria y WhatsApp manual.
+        # Box: gestión diaria y WhatsApp manual.
         assert taller_tiene(db, esencial, FUNCION_GESTION)
         assert taller_tiene(db, esencial, FUNCION_WHATSAPP_MANUAL)
         # Lo que no está en su plan.
@@ -64,12 +64,12 @@ def test_funciones_por_plan(talleres):
         assert not taller_tiene(db, esencial, FUNCION_RECORDATORIOS_SERVICE)
         assert not taller_tiene(db, esencial, FUNCION_MARCA_PROPIA)
 
-        # Pro suma WhatsApp automático y ARCA, y hereda lo de Esencial.
+        # Box Plus suma WhatsApp automático y ARCA, y hereda lo de Box.
         assert taller_tiene(db, pro, FUNCION_GESTION)
         assert taller_tiene(db, pro, FUNCION_WHATSAPP_MANUAL)
         assert taller_tiene(db, pro, FUNCION_WHATSAPP_AUTOMATICO)
         assert taller_tiene(db, pro, FUNCION_ARCA)
-        # Lo que solo tiene Profesional.
+        # Lo que solo tiene Box Total.
         assert not taller_tiene(db, pro, FUNCION_RECORDATORIOS_SERVICE)
         assert not taller_tiene(db, pro, FUNCION_MARCA_PROPIA)
 
@@ -81,7 +81,7 @@ def test_adicional_activo_habilita_la_funcion(talleres):
     with SessionLocal() as db:
         taller = db.get(Taller, talleres["esencial"])
         assert taller_tiene(db, taller, FUNCION_ARCA)
-        # El adicional no le regala las funciones que ya tiene Pro.
+        # El adicional no le regala las funciones que ya tiene Box Plus.
         assert not taller_tiene(db, taller, FUNCION_WHATSAPP_AUTOMATICO)
 
 

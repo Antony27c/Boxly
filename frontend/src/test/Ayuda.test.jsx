@@ -227,9 +227,9 @@ describe('Ayuda', () => {
     expect(pagoLocal.respuesta.join(' ')).toMatch(/efectivo, tarjeta, transferencia u otro/)
   })
 
-  it('explica la demo de 14 días del plan Pro y el débito automático de Mercado Pago', () => {
+  it('explica la demo de 14 días del plan Box Plus y el débito automático de Mercado Pago', () => {
     montar('/ayuda?p=demo')
-    expect(screen.getByText(/plan Pro durante 14 días/i)).toBeInTheDocument()
+    expect(screen.getByText(/plan Box Plus durante 14 días/i)).toBeInTheDocument()
     expect(screen.getByText(/3 días siguientes al vencimiento/i)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /qué es la suscripción/i }))

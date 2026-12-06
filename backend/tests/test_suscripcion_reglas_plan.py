@@ -2,7 +2,7 @@
 taller rige desde el próximo período, con el próximo pago aprobado. Una demo o
 un piloto no suben gratis, un taller pago no usa un plan más caro que el que
 pagó, un cobro recurrente por otro monto queda para revisión y una demo
-vencida con más personal que Esencial tiene salida."""
+vencida con más personal que Box tiene salida."""
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -150,7 +150,7 @@ def test_subida_en_taller_pago_rige_con_el_proximo_pago(api, datos, mp):
 def test_bajada_en_taller_pago_rige_con_el_proximo_pago(api, datos):
     _taller(plan_codigo="pro")
     r = _elegir(api, datos, "esencial")
-    assert r.status_code == 409  # 4 de personal no entran en Esencial
+    assert r.status_code == 409  # 4 de personal no entran en Box
     api.delete(f"/api/v1/users/{datos['ids']['mec1']}", headers=datos["h"]["admin"])
     api.delete(f"/api/v1/users/{datos['ids']['mec2']}", headers=datos["h"]["admin"])
     r = _elegir(api, datos, "esencial")
@@ -210,7 +210,7 @@ def test_cobro_por_el_monto_del_plan_extiende(api, datos, mp):
     assert vence_en > date.today() + timedelta(days=20)
 
 
-# --- Fin de demo con más personal que Esencial -------------------------------
+# --- Fin de demo con más personal que Box -------------------------------
 
 
 @pytest.mark.parametrize("dias_vencida", [2, 10])  # solo lectura y suspendida

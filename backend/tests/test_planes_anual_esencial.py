@@ -1,5 +1,5 @@
-"""Esencial con 2 personas y descuento anual por plan (tarea V3, decisión del
-dueño para empujar a los talleres hacia Pro y Profesional)."""
+"""Box con 2 personas y descuento anual por plan (tarea V3, decisión del
+dueño para empujar a los talleres hacia Box Plus y Box Total)."""
 
 import os
 import subprocess
@@ -38,7 +38,7 @@ def _usuario(email, rol, activo=True):
 
 @pytest.fixture
 def datos():
-    """Taller 1 en Esencial con 2 de personal activo (admin y recepción) y un
+    """Taller 1 en Box con 2 de personal activo (admin y recepción) y un
     mecánico inactivo; más un superadmin."""
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
@@ -73,7 +73,7 @@ def _descuento(codigo):
 MSG_CUPO_2 = "Tu plan permite hasta 2 usuarios del personal. Pasá a un plan mayor para sumar más."
 
 
-# --- Esencial con 2 personas -------------------------------------------------------
+# --- Box con 2 personas -------------------------------------------------------
 
 
 def test_planes_iniciales_esencial_con_2():

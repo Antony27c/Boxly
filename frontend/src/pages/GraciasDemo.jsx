@@ -212,7 +212,7 @@ export default function GraciasDemo() {
         </p>
       </div>
 
-      {/* Cómo seguir (V2): con la demo, Pro preseleccionado y destacado. */}
+      {/* Cómo seguir (V2): con la demo, Box Plus preseleccionado y destacado. */}
       {suscripcion && (
         <section aria-labelledby="como-seguir" className="mt-6">
           <h2 id="como-seguir" className="text-lg font-semibold">

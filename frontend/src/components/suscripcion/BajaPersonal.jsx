@@ -8,8 +8,8 @@ import { nombreRol, usuariosService } from '@/services/usuarios'
 const ROLES_PERSONAL = new Set(['administrador', 'recepcion', 'mecanico'])
 
 /* Baja de personal desde /suscripcion: la salida de un taller con más personal
-   que el plan que quiere pagar (p. ej. una demo de Pro vencida que pasa a
-   Esencial). El servidor la deja pasar aunque el taller esté en solo lectura o
+   que el plan que quiere pagar (p. ej. una demo de Box Plus vencida que pasa a
+   Box). El servidor la deja pasar aunque el taller esté en solo lectura o
    suspendido; con el taller suspendido a Usuarios no se llega. */
 export default function BajaPersonal({ onBaja }) {
   const { token, usuario } = useAuth()
