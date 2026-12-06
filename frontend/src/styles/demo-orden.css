@@ -1,0 +1,261 @@
+.hero-estacion {
+  display: grid;
+  grid-template-areas: "orden" "taller";
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgb(var(--c-g500));
+  border-radius: 1.25rem;
+  background: rgb(var(--c-g800));
+  color: rgb(var(--c-ink));
+  box-shadow: 0 1.2rem 3rem -1rem rgb(12 18 23 / .24);
+}
+
+.demo-orden-taller {
+  grid-area: taller;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  background-color: #262e34;
+  background-image:
+    radial-gradient(ellipse at 65% 85%, rgb(150 162 166 / .14), transparent 65%),
+    linear-gradient(rgb(197 207 213 / .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(197 207 213 / .045) 1px, transparent 1px);
+  background-size: auto, 24px 24px, 24px 24px;
+}
+
+.demo-orden-taller::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: repeating-linear-gradient(-55deg, #a5893c 0 8px, #445057 8px 16px);
+}
+
+.demo-orden-elevador {
+  --c-g900: 25 30 34;
+  --c-g800: 43 58 67;
+  --c-g700: 57 70 79;
+  --c-g600: 87 102 111;
+  --c-g500: 162 176 182;
+  --c-amber-deep: 178 142 49;
+  width: min(82%, 23rem);
+  height: auto;
+}
+
+.demo-orden-elevador .taller-auto-carroceria {
+  fill: #9cabb1;
+  stroke: #d2dade;
+}
+
+.hero-estacion .taller-elevador-carga { transform: translateY(62px); }
+.hero-estacion[data-etapa="diagnostico"] .taller-elevador-carga { transform: translateY(0); }
+
+.demo-orden-taller .demo-orden-pausa {
+  top: .55rem;
+  right: .55rem;
+  bottom: auto;
+  min-width: 44px;
+  min-height: 44px;
+  border-color: #627079;
+  color: #eff1f2;
+  background: #303a41;
+}
+
+.demo-orden-hoja {
+  grid-area: orden;
+  padding: clamp(.8rem, 2.3vw, 1.3rem);
+}
+
+.demo-orden-cabecera,
+.demo-orden-etapas button {
+  display: flex;
+  align-items: center;
+}
+
+.demo-orden-cabecera { justify-content: space-between; gap: .7rem; }
+.demo-orden-rotulo {
+  color: rgb(var(--c-muted));
+  font-size: .63rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.demo-orden-titulo {
+  margin-top: .15rem;
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  font-weight: 730;
+  line-height: 1.17;
+  letter-spacing: -.025em;
+}
+
+.demo-orden-vehiculo {
+  text-align: right;
+  font-size: .73rem;
+  color: rgb(var(--c-muted));
+}
+
+.demo-orden-vehiculo span { white-space: nowrap; }
+
+.demo-orden-etapas {
+  display: flex;
+  padding: .2rem;
+  margin-block: .85rem;
+  gap: .15rem;
+  border: 1px solid rgb(var(--c-g600));
+  border-radius: .65rem;
+  background: rgb(var(--c-g900));
+}
+
+.demo-orden-etapas li { flex: 1 1 auto; min-width: 0; }
+.demo-orden-etapas button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  gap: .32rem;
+  padding: .15rem;
+  border-radius: .42rem;
+  font-size: clamp(.68rem, 1.2vw, .78rem);
+  font-weight: 600;
+  line-height: 1.15;
+  color: rgb(var(--c-muted));
+}
+
+.demo-orden-etapas button:hover { background: rgb(var(--c-g700)); }
+.demo-orden-etapas button[aria-pressed="true"] {
+  color: rgb(var(--c-ink));
+  background: rgb(var(--c-g800));
+  box-shadow: 0 1px 4px rgb(12 16 19 / .14);
+}
+
+.demo-orden-indicador {
+  display: grid;
+  flex-shrink: 0;
+  width: .8rem;
+  height: .8rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+[aria-pressed="true"] > .demo-orden-indicador {
+  border: 3px solid rgb(var(--c-amber-deep));
+  background: rgb(var(--c-amber-soft));
+}
+
+.demo-orden-entrega {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(.9rem, 7%) minmax(7rem, .83fr);
+  align-items: center;
+}
+
+.demo-orden-parte {
+  min-height: 2.55em;
+  margin-top: .35rem;
+  font-size: clamp(.77rem, 1.45vw, .89rem);
+  line-height: 1.29;
+}
+
+.demo-orden-accion {
+  min-height: 44px;
+  margin-top: .65rem;
+  padding: .42rem .68rem;
+  border-radius: .4rem;
+  background: rgb(var(--c-amber));
+  color: rgb(var(--c-sobre-amber));
+  font-size: .77rem;
+  font-weight: 700;
+  line-height: 1.18;
+}
+
+.demo-orden-accion:hover { background: rgb(var(--c-amber-soft)); }
+.hero-estacion[data-etapa="listo"] .demo-orden-accion {
+  border: 1px solid rgb(var(--c-g500));
+  background: rgb(var(--c-g800));
+  color: rgb(var(--c-ink));
+}
+
+.demo-orden-envio {
+  position: relative;
+  height: 2px;
+  border-top: 2px dotted rgb(var(--c-g500));
+}
+
+.demo-orden-envio i {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--c-amber-deep));
+  opacity: 0;
+}
+
+.demo-orden-celular {
+  min-height: 7rem;
+  padding: .5rem .54rem .6rem;
+  border: 2px solid rgb(var(--c-g500));
+  border-radius: 1rem;
+  background: rgb(var(--c-g900));
+}
+
+.demo-orden-celular::before {
+  content: "";
+  display: block;
+  width: 1.35rem;
+  height: 3px;
+  margin: 0 auto .38rem;
+  border-radius: 2rem;
+  background: rgb(var(--c-g500));
+}
+
+.demo-orden-portal {
+  margin-bottom: .36rem;
+  color: rgb(var(--c-muted));
+  font-size: .66rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.demo-orden-aviso {
+  padding: .44rem .52rem;
+  border: 1px solid rgb(var(--c-g600));
+  border-radius: .5rem;
+  background: rgb(var(--c-g800));
+}
+
+.demo-orden-aviso p:first-child { font-size: .75rem; font-weight: 700; line-height: 1.2; }
+.demo-orden-aviso p + p { margin-top: .22rem; font-size: .67rem; line-height: 1.23; color: rgb(var(--c-muted)); }
+.hero-estacion[data-etapa="listo"] .demo-orden-aviso { border-color: rgb(var(--c-ok) / .65); }
+
+@media (min-width: 640px) {
+  .hero-estacion { grid-template-areas: "taller" "orden"; }
+}
+
+@keyframes demo-orden-transmitir {
+  0% { left: 0; opacity: 0; }
+  15% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { left: calc(100% - 6px); opacity: 0; }
+}
+
+@keyframes demo-orden-recibir {
+  from { transform: translateY(4px); opacity: .72; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-orden-envio i { animation: demo-orden-transmitir 440ms ease-in-out 100ms both; }
+  .demo-orden-aviso { animation: demo-orden-recibir 330ms ease-out 520ms backwards; }
+  .landing[data-pausada="true"] .hero-estacion :is(.demo-orden-envio i, .demo-orden-aviso),
+  .hero-estacion[data-en-vista="false"] :is(.demo-orden-envio i, .demo-orden-aviso) {
+    animation-play-state: paused;
+  }
+}
+
+html.reducir-movimiento .hero-estacion :is(.demo-orden-envio i, .demo-orden-aviso) { animation: none; }
+html.reducir-movimiento .demo-orden-pausa { display: none; }

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { PLANES_RESPALDO } from '@/lib/funcionesPlan'
 import { obtenerPlanesPublicos } from '@/services/publico'
 import TarjetaPlan from './planes/TarjetaPlan'
-import { hayPagoAnual, itemsComparables } from './planes/oferta'
+import Manometro from './planes/Manometro'
+import { hayPagoAnual, itemsComparables, itemsResumen } from './planes/oferta'
+import '@/styles/planes-publicos.css'
 
 // Sección "planes" de la landing (docs/Landing.md y docs/Oferta.md). Nombres, precios,
 // cupos y descuento anual salen de GET /api/v1/publico/planes (los edita el
@@ -38,7 +40,7 @@ function SelectorPeriodo({ anual, onCambiar }) {
   )
 }
 
-export default function Planes() {
+export default function Planes({ resumen = false }) {
   const [planes, setPlanes] = useState(null)
   const [fallo, setFallo] = useState(false)
   const [anual, setAnual] = useState(false)
@@ -59,6 +61,7 @@ export default function Planes() {
     }
   }, [])
 
+  const Titulo = resumen ? 'h2' : 'h1'
   const cargando = planes === null && !fallo
   const lista = planes ?? PLANES_RESPALDO
   // El plan del medio va destacado (con 3 planes, el segundo) y el último es el ancla.
@@ -69,18 +72,23 @@ export default function Planes() {
     <section
       id="planes"
       aria-labelledby="planes-titulo"
-      className="landing-seccion scroll-mt-20"
+      className={`landing-seccion scroll-mt-20 ${resumen ? 'landing-planes--resumen' : 'landing-planes--detalle'}`}
     >
       <div className="landing-caja">
-        <p className="landing-chip">Planes</p>
-        <h2 id="planes-titulo" className="landing-titulo mt-3 max-w-2xl">
-          Un plan para cada etapa de tu taller
-        </h2>
-        <p className="landing-bajada">
-          Todos traen la gestión diaria; Pro y Profesional suman los avisos automáticos, la
-          facturación ARCA y más personal. Los clientes que usan el portal no cuentan como
-          personal. Pedí una demo: 14 días del plan Pro, previa aprobación.
-        </p>
+        <div className={resumen ? undefined : 'landing-planes-cabecera'}>
+          <div className="landing-planes-presentacion">
+            <p className="landing-chip">Planes</p>
+            <Titulo id="planes-titulo" className="landing-titulo mt-3 max-w-2xl">
+              Un plan para cada etapa de tu taller
+            </Titulo>
+            <p className="landing-bajada">
+              {resumen
+                ? 'Compará las opciones según el tamaño de tu equipo y las herramientas que necesitás.'
+                : 'Revisá el precio, el cupo de personal y todas las funciones incluidas en cada plan. Los clientes que usan el portal no cuentan como personal.'}
+            </p>
+          </div>
+          {!resumen && <Manometro />}
+        </div>
 
         {conAnual && <SelectorPeriodo anual={anual} onCambiar={setAnual} />}
 
@@ -92,7 +100,8 @@ export default function Planes() {
             <TarjetaPlan
               key={plan.codigo}
               plan={plan}
-              items={itemsComparables(lista, i)}
+              resumen={resumen}
+              items={resumen ? itemsResumen(lista, i) : itemsComparables(lista, i)}
               destacado={i === indiceDestacado}
               completo={lista.length > 1 && i === lista.length - 1}
               sinPrecio={fallo}
@@ -102,6 +111,12 @@ export default function Planes() {
           ))}
         </ul>
 
+        {resumen && (
+          <a href="/boxly/planes" className="landing-boton landing-boton--secundario mt-8">
+            Ver todos los detalles de los planes
+            <span aria-hidden="true">→</span>
+          </a>
+        )}
         <div className="mt-8 space-y-1 text-xs leading-relaxed text-muted">
           <p className="font-medium text-ink">Precios de referencia, sujetos a cambios.</p>
           <p>

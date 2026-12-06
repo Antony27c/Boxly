@@ -1,14 +1,49 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import Funciones from '@/components/landing/Funciones'
 import ComoFunciona from '@/components/landing/ComoFunciona'
 import VistaPrevia from '@/components/landing/VistaPrevia'
+import Confianza from '@/components/landing/Confianza'
+import Preguntas from '@/components/landing/Preguntas'
 
 function panelVisible() {
   const visibles = screen.getAllByRole('tabpanel')
   expect(visibles).toHaveLength(1)
   return visibles[0]
 }
+
+describe('Inicio de la página Producto', () => {
+  it('presenta el producto con un h1 y conserva las funciones por rol', () => {
+    render(<Funciones />)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cómo funciona Boxly en tu taller')
+    expect(screen.getByRole('heading', { level: 2, name: 'Funciones por rol' })).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Funciones por rol' })).toBeInTheDocument()
+    expect(screen.getByText(/Recepción, mecánicos, administración y clientes comparten Boxly/)).toBeVisible()
+  })
+
+  it('sus atajos y los enlaces a Seguridad alcanzan secciones de Producto', () => {
+    render(
+      <MemoryRouter initialEntries={['/boxly/producto']}>
+        <Funciones />
+        <ComoFunciona />
+        <VistaPrevia />
+        <Confianza />
+        <Preguntas />
+      </MemoryRouter>,
+    )
+    const enlaces = within(screen.getByRole('navigation', { name: 'Explorá el producto' })).getAllByRole('link')
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['#como-funciona', '#producto', '#seguridad', '#preguntas'])
+    for (const enlace of enlaces) {
+      expect(document.querySelector(enlace.getAttribute('href'))).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Administrador' }))
+    expect(screen.getByRole('link', { name: /Respaldo, auditoría y acceso de soporte/ })).toHaveAttribute('href', '#seguridad')
+    expect(screen.getByRole('link', { name: /política de privacidad/ })).toHaveAttribute('href', '/privacidad')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+})
 
 describe('Funciones por rol', () => {
   it('muestra una pestaña por rol y arranca en Recepción', () => {

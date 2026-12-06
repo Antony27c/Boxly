@@ -119,6 +119,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/boxly" element={<Landing />} />
+          <Route path="/boxly/producto" element={<Landing pagina="producto" />} />
+          <Route path="/boxly/planes" element={<Landing pagina="planes" />} />
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/activar" element={<ActivarCuenta />} />
           {/* Se abre desde el correo nuevo, con o sin sesión (el enlace trae su propio token). */}

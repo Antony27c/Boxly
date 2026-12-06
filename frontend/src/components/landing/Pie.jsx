@@ -3,12 +3,12 @@ import Logo from '@/components/ui/Logo'
 
 const ANIO = new Date().getFullYear()
 
-const ANCLAS = [
-  { href: '#funciones', texto: 'Funciones' },
-  { href: '#como-funciona', texto: 'Cómo funciona' },
-  { href: '#seguridad', texto: 'Seguridad' },
-  { href: '#planes', texto: 'Planes' },
-  { href: '#preguntas', texto: 'Preguntas' },
+const ATAJOS = [
+  { ruta: '/boxly', texto: 'Inicio' },
+  { ruta: '/boxly/producto', texto: 'Producto' },
+  { ruta: '/boxly/planes', texto: 'Planes' },
+  { ruta: '/boxly/producto#preguntas', texto: 'Preguntas' },
+  { ruta: '/boxly#contacto', texto: 'Pedí una demo' },
 ]
 
 const enlace = 'text-sm text-muted transition-colors hover:text-ink'
@@ -29,11 +29,9 @@ export default function Pie() {
 
           <nav aria-label="Pie de página" className="sm:justify-self-end">
             <ul className="grid grid-cols-2 gap-x-8 gap-y-2.5 sm:grid-cols-1">
-              {ANCLAS.map((ancla) => (
-                <li key={ancla.href}>
-                  <a href={ancla.href} className={enlace}>
-                    {ancla.texto}
-                  </a>
+              {ATAJOS.map(({ ruta, texto }) => (
+                <li key={ruta}>
+                  <Link to={ruta} className={enlace}>{texto}</Link>
                 </li>
               ))}
               <li>

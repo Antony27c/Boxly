@@ -35,48 +35,53 @@ const PLANES = [
   { codigo: 'profesional', nombre: 'Profesional', precio_mensual: '169000.00', max_personal: null },
 ]
 
-function textoDeLaLanding() {
-  return document.body.textContent.replace(/\s+/g, ' ')
-}
-
-// Lo que habla del abono de Boxly: la sección Planes entera y cada pregunta
-// frecuente que menciona la suscripción, el abono o los planes.
+// La política del abono se comprueba tanto en los dos formatos de precios
+// como en las respuestas de Producto. También se comprueba la oferta sin API.
 const DEL_ABONO = /suscripci|abono|\bplan(es)?\b/i
-
-function textosDelAbono() {
-  const planes = document.getElementById('planes')
-  // Cada pregunta es un botón que controla su respuesta (aria-controls).
-  const preguntas = [...document.querySelectorAll('#preguntas button[aria-controls]')]
-    .map((boton) => {
-      const respuesta = document.getElementById(boton.getAttribute('aria-controls'))
-      return `${boton.textContent} ${respuesta?.textContent ?? ''}`
-    })
-    .filter((texto) => DEL_ABONO.test(texto))
-  expect(preguntas.length).toBeGreaterThan(0)
-  return [planes.textContent, ...preguntas]
-}
 
 describe.each([
   ['con los planes de la API', () => Promise.resolve(PLANES)],
   ['sin API', () => Promise.reject(new Error('sin conexión'))],
-])('Textos de la landing %s', (_caso, respuesta) => {
-  it('no menciona la prueba de 30 días, la prueba gratis ni transferencias para el abono', async () => {
+])('Textos de las páginas públicas %s', (_caso, respuesta) => {
+  it('mantiene la oferta coherente en Inicio, Producto y Planes', async () => {
     planes.respuesta = respuesta
-    render(
-      <MemoryRouter>
-        <Landing />
-      </MemoryRouter>,
-    )
-    await screen.findByRole('link', { name: 'Quiero el plan Pro' })
-    await screen.findAllByText(/\$|Consultanos/)
-
-    const texto = textoDeLaLanding()
-    expect(texto).not.toMatch(/30 días/i)
-    for (const textoAbono of textosDelAbono()) {
-      expect(textoAbono).not.toMatch(/transferencia/i)
+    const textos = []
+    const textosDelAbono = []
+    for (const pagina of ['inicio', 'producto', 'planes']) {
+      const ruta = pagina === 'inicio' ? '/boxly' : `/boxly/${pagina}`
+      const vista = render(
+        <MemoryRouter initialEntries={[ruta]}>
+          <Landing pagina={pagina} />
+        </MemoryRouter>,
+      )
+      if (pagina === 'producto') {
+        expect(document.getElementById('planes')).toBeNull()
+        const preguntasSobreAbono = [...document.querySelectorAll('#preguntas button[aria-controls]')]
+          .map((boton) => {
+            const region = document.getElementById(boton.getAttribute('aria-controls'))
+            return `${boton.textContent} ${region.textContent}`
+          })
+          .filter((texto) => DEL_ABONO.test(texto))
+        expect(preguntasSobreAbono.length).toBeGreaterThan(0)
+        textosDelAbono.push(...preguntasSobreAbono)
+      } else {
+        await screen.findAllByText(/\$|Consultanos/)
+        const seccion = document.getElementById('planes')
+        expect(seccion).toBeInTheDocument()
+        for (const plan of PLANES) expect(seccion).toHaveTextContent(plan.nombre)
+        textosDelAbono.push(seccion.textContent)
+        expect(document.getElementById('preguntas')).toBeNull()
+        expect(document.getElementById('funciones')).toBeNull()
+        expect(Boolean(document.getElementById('contacto'))).toBe(pagina === 'inicio')
+      }
+      textos.push(vista.container.textContent)
+      vista.unmount()
     }
-    expect(texto).not.toMatch(/prueba gratis|probalo gratis/i)
-    // El pago en el local del cliente del taller sí nombra la transferencia.
+
+    const texto = textos.join(' ')
+    expect(texto).not.toMatch(/30 días|prueba gratis|probalo gratis/i)
+    for (const abono of textosDelAbono) expect(abono).not.toMatch(/transferencia/i)
+    // El taller sí puede cobrarle a su cliente por transferencia en el local.
     expect(texto).toMatch(/efectivo, tarjeta, transferencia u otro/)
     expect(texto).toMatch(/14 días del plan Pro/)
     expect(texto).toMatch(/Mercado Pago/)

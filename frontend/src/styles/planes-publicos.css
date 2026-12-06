@@ -1,0 +1,18 @@
+/* Dos lecturas de la misma oferta: resumen en Inicio y especificaciones completas. */
+.landing-planes--resumen .landing-plan--resumen { margin-block: 0; padding-block: 1.375rem; }
+.landing-plan--resumen > ul { font-size: 0.8125rem; line-height: 1.55; }
+.landing-plan--resumen > h3 + p { min-height: 3.9em; }
+
+.landing-plan-ayuda { border: 1px solid rgb(var(--c-g600)); border-radius: 0.5rem; color: rgb(var(--c-muted)); }
+.landing-plan-ayuda summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; padding: 0.7rem 0.8rem; color: rgb(var(--c-ink)); font-size: 0.8125rem; font-weight: 600; cursor: pointer; list-style: none; }
+.landing-plan-ayuda summary::-webkit-details-marker { display: none; }
+.landing-plan-ayuda summary > span { font-size: 1rem; font-weight: 400; }
+.landing-plan-ayuda[open] summary > span { transform: rotate(45deg); }
+.landing-plan-ayuda dl { display: grid; gap: 0.9rem; border-top: 1px solid rgb(var(--c-g600)); padding: 0.8rem; font-size: 0.75rem; line-height: 1.65; }
+.landing-plan-ayuda dt { margin-bottom: 0.2rem; color: rgb(var(--c-ink)); font-weight: 600; }
+.landing-plan-ayuda dd { margin: 0; }
+.landing-plan-ayuda summary:focus-visible { outline-offset: 3px; }
+
+@media (max-width: 767px) {
+  .landing-plan--resumen > h3 + p { min-height: 0; }
+}

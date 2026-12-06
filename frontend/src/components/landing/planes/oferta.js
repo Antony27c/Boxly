@@ -122,3 +122,76 @@ export function precioAnual(plan) {
     pct,
   }
 }
+
+// Resumen de la misma comparación: sólo lo incluido, sin repetir las cinco
+// filas de gestión ni prometer funciones por el nombre comercial del plan.
+export function itemsResumen(planes, indice) {
+  const plan = planes[indice]
+  const funciones = new Set(funcionesDePlan(plan))
+  const comparables = itemsComparables(planes, indice)
+  const salida = [comparables.find((item) => item.clave === 'personal')]
+  if (funciones.has('gestion')) {
+    salida.push({ clave: 'gestion', texto: etiquetaFuncion('gestion'), incluido: true })
+  }
+  const tieneAvisos = AVISOS.some((codigo) => funciones.has(codigo))
+  const detalleGestion = new Set(DETALLE_GESTION)
+  for (const item of comparables) {
+    if (!item.incluido || item.clave === 'personal' || detalleGestion.has(item.clave)) continue
+    if (item.clave === 'whatsapp_manual' && tieneAvisos) continue
+    salida.push(item)
+  }
+  return salida
+}
+
+export function subtituloPlan(plan) {
+  const funciones = new Set(funcionesDePlan(plan))
+  if (plan.codigo === 'esencial' && funciones.has('gestion') && !funciones.has('arca')) {
+    return 'Para ordenar la gestión diaria del taller'
+  }
+  if (plan.codigo === 'pro' && funciones.has('arca') && AVISOS.some((codigo) => funciones.has(codigo))) {
+    return 'Ideal para talleres que facturan y quieren avisar solos a sus clientes'
+  }
+  if (plan.codigo === 'profesional' && ['arca', 'recordatorios_service', 'marca_propia'].every((codigo) => funciones.has(codigo))) {
+    return 'El plan más completo, para talleres que crecen'
+  }
+  return 'Funciones y cupos para tu equipo de trabajo'
+}
+
+// Ayuda junto a la especificación, basada en los mismos códigos de la oferta.
+// Los límites y descuentos se leen del plan; nunca se inventa un cupo faltante.
+const AYUDA_FUNCIONES = {
+  gestion: () => `${DETALLE_GESTION.join('. ')}.`,
+  whatsapp_manual: () => 'Boxly prepara el mensaje. Una persona del taller lo revisa y lo envía desde su teléfono.',
+  whatsapp_automatico: () => 'Envío automático de avisos de turnos y estados de las órdenes por WhatsApp.',
+  telegram_automatico: () => 'Envío automático de avisos de turnos y estados de las órdenes por Telegram.',
+  arca: (plan) => {
+    const cupo = textoCupo(plan.cupo_facturas_arca)
+    return `Emisión de facturas electrónicas desde una reparación, con confirmación de una persona del taller. ${cupo ? `Este plan incluye ${cupo}.` : 'El cupo mensual no está informado; consultanos antes de contratar.'}`
+  },
+  recordatorios_service: () => 'Recordatorios automáticos para los próximos servicios de los vehículos.',
+  marca_propia: () => 'Personalización de la marca del taller en las pantallas que la admiten.',
+}
+
+export function ayudasDePlan(plan) {
+  const ayudas = [{
+    clave: 'personal',
+    titulo: 'Personal del taller',
+    texto: `${textoLimite(plan.max_personal)}. Los clientes que usan el portal no cuentan como personal.`,
+  }]
+  if (precioMensual(plan) != null) {
+    const pct = descuentoAnual(plan)
+    ayudas.push({
+      clave: 'precio',
+      titulo: 'Cómo leer el precio',
+      texto: `El importe mensual es el abono del plan en pesos argentinos. La referencia por día divide ese importe por 30 y redondea a la centena.${pct != null ? ` Al elegir Anual se abonan 12 meses juntos con el ${pct}% de descuento; el ahorro se compara con 12 abonos mensuales.` : ''}`,
+    })
+  }
+  for (const codigo of funcionesDePlan(plan)) {
+    ayudas.push({
+      clave: codigo,
+      titulo: etiquetaFuncion(codigo),
+      texto: AYUDA_FUNCIONES[codigo]?.(plan) ?? 'Función incluida en la configuración actual de este plan.',
+    })
+  }
+  return ayudas
+}

@@ -1,14 +1,6 @@
 import Icono from '@/components/ui/Icono'
 import { pesos } from '@/utils/formato'
-import { precioAnual, precioMensual, textoPorDia } from './oferta'
-
-/* Subtítulo de cada plan. Solo describe lo que trae: nada de "el más elegido"
-   ni otras cifras que no tenemos. */
-const SUBTITULOS = {
-  esencial: 'Para ordenar la gestión diaria del taller',
-  pro: 'Ideal para talleres que facturan y quieren avisar solos a sus clientes',
-  profesional: 'El plan más completo, para talleres que crecen',
-}
+import { ayudasDePlan, precioAnual, precioMensual, subtituloPlan, textoPorDia } from './oferta'
 
 // El botón de cada plan lleva a "#contacto?plan=<codigo>". El navegador no encuentra
 // un elemento con ese id, así que el desplazamiento hasta #contacto lo hacemos acá.
@@ -18,6 +10,7 @@ function hashContacto(codigo) {
 }
 
 function irAContacto(evento, codigo) {
+  if (evento.defaultPrevented || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return
   evento.preventDefault()
   // Asignar el hash dispara "hashchange", que es lo que escucha el formulario.
   window.location.hash = hashContacto(codigo)
@@ -104,11 +97,12 @@ function Precio({ plan, cargando, sinPrecio, anual }) {
   )
 }
 
-export default function TarjetaPlan({ plan, items, destacado, completo, cargando, sinPrecio, anual }) {
-  const subtitulo = SUBTITULOS[plan.codigo]
+export default function TarjetaPlan({ plan, items, destacado, completo, cargando, sinPrecio, anual, resumen = false }) {
+  const subtitulo = subtituloPlan(plan)
+  const Titulo = resumen ? 'h3' : 'h2'
   return (
     <li
-      className={`landing-tarjeta landing-revelar landing-plan relative flex flex-col ${
+      className={`landing-tarjeta landing-plan relative flex flex-col ${resumen ? 'landing-plan--resumen' : ''} ${
         destacado ? 'landing-plan--destacado' : ''
       } ${completo ? 'landing-plan--completo' : ''}`}
     >
@@ -117,7 +111,7 @@ export default function TarjetaPlan({ plan, items, destacado, completo, cargando
           Recomendado
         </p>
       )}
-      <h3 className="text-lg font-semibold text-ink">{plan.nombre}</h3>
+      <Titulo className="text-lg font-semibold text-ink">{plan.nombre}</Titulo>
       {subtitulo && <p className="mt-1 text-sm text-muted">{subtitulo}</p>}
 
       <div className="mt-5 min-h-[4.5rem]">
@@ -130,9 +124,22 @@ export default function TarjetaPlan({ plan, items, destacado, completo, cargando
         ))}
       </ul>
 
+      {!resumen && (
+        <details className="landing-plan-ayuda mt-5">
+          <summary>Cómo leer este plan<span aria-hidden="true">+</span></summary>
+          <dl>
+            {ayudasDePlan(plan).map((ayuda) => (
+              <div key={ayuda.clave}>
+                <dt>{ayuda.titulo}</dt>
+                <dd>{ayuda.texto}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       <a
-        href={hashContacto(plan.codigo)}
-        onClick={(evento) => irAContacto(evento, plan.codigo)}
+        href={resumen ? hashContacto(plan.codigo) : `/boxly${hashContacto(plan.codigo)}`}
+        onClick={resumen ? (evento) => irAContacto(evento, plan.codigo) : undefined}
         className={`landing-boton mt-6 min-h-[44px] ${destacado ? '' : 'landing-boton--secundario'}`}
       >
         Quiero el plan {plan.nombre}
