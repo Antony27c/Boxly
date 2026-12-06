@@ -46,7 +46,7 @@ const PLANES = [
 ]
 
 function tarjeta(nombre) {
-  return screen.getByRole('heading', { level: 3, name: nombre }).closest('li')
+  return screen.getByRole('heading', { name: nombre }).closest('li')
 }
 
 // Ítem de la lista de una tarjeta que contiene el texto.
@@ -236,32 +236,94 @@ describe('Planes de la landing', () => {
 
     expect(await screen.findAllByText('Consultanos')).toHaveLength(3)
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Esencial' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Pro' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Profesional' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Esencial' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Pro' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Profesional' })).toBeInTheDocument()
     expect(screen.queryByText(/por día/)).not.toBeInTheDocument()
   })
 
-  it('el botón de cada plan lleva a contacto con ese plan', async () => {
+  it('el detalle tiene H1 y los enlaces de contratación vuelven a Inicio con el plan elegido', async () => {
+    await montar()
+    expect(screen.getByRole('heading', { level: 1, name: 'Un plan para cada etapa de tu taller' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Quiero el plan Pro' })).toHaveAttribute('href', '/boxly#contacto?plan=pro')
+    expect(screen.getByRole('link', { name: 'Quiero el plan Profesional' })).toHaveAttribute('href', '/boxly#contacto?plan=profesional')
+    expect(document.querySelector('.landing-manometro')).not.toBeNull()
+    expect(within(tarjeta('Pro')).getByText('Cómo leer este plan')).toBeInTheDocument()
+  })
+
+  it('Inicio muestra todas las tarjetas compactas y el enlace al detalle sin repetir el manómetro', async () => {
+    servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES)
+    render(<Planes resumen />)
+    await screen.findByText(/35\.000/)
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    for (const plan of PLANES) {
+      const card = tarjeta(plan.nombre)
+      expect(card).toBeVisible()
+      expect(card).toHaveClass('landing-plan--resumen')
+      expect(card).not.toHaveClass('landing-revelar')
+    }
+    expect(within(tarjeta('Pro')).getByText('Facturación electrónica ARCA, hasta 30 facturas por mes')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver todos los detalles de los planes' })).toHaveAttribute('href', '/boxly/planes')
+    expect(document.querySelector('.landing-manometro')).toBeNull()
+    expect(screen.queryByText('Cómo leer este plan')).not.toBeInTheDocument()
+    expect(screen.queryByText('Órdenes con fotos e historial de órdenes del vehículo')).not.toBeInTheDocument()
+  })
+
+  it('el resumen conserva el contacto local y precarga el plan elegido', async () => {
     servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES)
     const contacto = document.createElement('section')
     contacto.id = 'contacto'
     contacto.scrollIntoView = vi.fn()
     document.body.appendChild(contacto)
-
-    render(<Planes />)
+    render(<Planes resumen />)
     await screen.findByText(/35\.000/)
-
     const boton = screen.getByRole('link', { name: 'Quiero el plan Pro' })
     expect(boton).toHaveAttribute('href', '#contacto?plan=pro')
-    expect(screen.getByRole('link', { name: 'Quiero el plan Profesional' })).toHaveAttribute(
-      'href',
-      '#contacto?plan=profesional',
-    )
-    boton.click()
+    fireEvent.click(boton)
     expect(contacto.scrollIntoView).toHaveBeenCalled()
     expect(window.location.hash).toBe('#contacto?plan=pro')
     contacto.remove()
+  })
+
+  it('el resumen toma nombres, precios, personal y funciones de la respuesta actual', async () => {
+    servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES.map((plan) => plan.codigo === 'pro'
+      ? { ...plan, nombre: 'Equipo', precio_mensual: '91000.00', max_personal: 7, funciones: ['gestion'] }
+      : plan))
+    render(<Planes resumen />)
+    const card = (await screen.findByRole('heading', { name: 'Equipo' })).closest('li')
+    expect(within(card).getByText(/91\.000/)).toBeInTheDocument()
+    expect(within(card).getByText('Hasta 7 personas del equipo')).toBeInTheDocument()
+    expect(card).not.toHaveTextContent(/ARCA|WhatsApp|Telegram/)
+    expect(screen.getByRole('link', { name: 'Quiero el plan Equipo' })).toHaveAttribute('href', '#contacto?plan=pro')
+  })
+
+  it('el resumen ofrece el descuento anual real y no esconde las otras tarjetas al cambiar período', async () => {
+    servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES.map((plan) => plan.codigo === 'pro'
+      ? { ...plan, descuento_anual_pct: 15 } : plan))
+    render(<Planes resumen />)
+    await screen.findByText(/35\.000/)
+    fireEvent.click(screen.getByRole('button', { name: 'Anual' }))
+    expect(within(tarjeta('Pro')).getByText(/805\.800/)).toBeInTheDocument()
+    expect(within(tarjeta('Esencial')).getByText('Este plan se paga mes a mes.')).toBeInTheDocument()
+    expect(tarjeta('Profesional')).toBeVisible()
+  })
+
+  it('las ayudas del detalle explican los cupos informados y avisan cuando falta el de ARCA', async () => {
+    await montar()
+    const pro = tarjeta('Pro').querySelector('details')
+    const profesional = tarjeta('Profesional').querySelector('details')
+    expect(pro).toHaveTextContent('Este plan incluye hasta 30 facturas por mes.')
+    expect(profesional).toHaveTextContent('El cupo mensual no está informado; consultanos antes de contratar.')
+    expect(pro).toHaveTextContent('Los clientes que usan el portal no cuentan como personal.')
+    expect(pro).not.toHaveTextContent('Recordatorios automáticos para los próximos servicios')
+  })
+
+  it('el resumen mantiene tres opciones sin inventar precios si falla la API', async () => {
+    servicio.obtenerPlanesPublicos.mockRejectedValue(new Error('sin conexión'))
+    render(<Planes resumen />)
+    expect(await screen.findAllByText('Consultanos')).toHaveLength(3)
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3)
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
   })
 })
 

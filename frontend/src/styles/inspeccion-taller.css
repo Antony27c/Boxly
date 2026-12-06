@@ -1,0 +1,112 @@
+.inspeccion-galeria {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: clamp(2.25rem, 5vw, 4rem);
+}
+
+.inspeccion-foto {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  border-radius: 0.875rem;
+  background: #33332e;
+}
+
+.inspeccion-foto img,
+.inspeccion-instrumento {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.inspeccion-foto img {
+  object-fit: cover;
+}
+
+.inspeccion-frenos {
+  aspect-ratio: 2 / 1;
+}
+
+.inspeccion-frenos img {
+  object-position: 50% 37%;
+  filter: saturate(0.72);
+}
+
+.inspeccion-neumatico {
+  aspect-ratio: 3 / 2;
+}
+
+.inspeccion-foto figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.25rem 1.125rem 0.9rem;
+  background: linear-gradient(transparent, rgb(12 14 13 / 0.8));
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+
+.inspeccion-haz {
+  position: absolute;
+  inset: -14% 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 25% 54% at 50% 43%, rgb(255 244 209 / 0.62), rgb(255 236 177 / 0.15) 48%, transparent 80%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+@media (min-width: 640px) {
+  .inspeccion-galeria {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .inspeccion-frenos {
+    aspect-ratio: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inspeccion-foto[data-en-vista] .inspeccion-haz {
+    animation: inspeccion-linterna 2s ease-in-out 180ms both paused;
+  }
+
+  .inspeccion-foto[data-en-vista] .inspeccion-medidor {
+    animation: inspeccion-apoyar 780ms cubic-bezier(0.25, 0.7, 0.3, 1) 120ms both paused;
+  }
+
+  .inspeccion-foto[data-en-vista] .inspeccion-sonda {
+    animation: inspeccion-medir 480ms ease-out 850ms both paused;
+  }
+
+  .inspeccion-foto[data-en-vista] .inspeccion-lectura {
+    animation: inspeccion-lectura 150ms ease-out 1.33s both paused;
+  }
+
+  .landing[data-pausada="false"] .inspeccion-foto[data-en-vista="true"] :is(.inspeccion-haz, .inspeccion-medidor, .inspeccion-sonda, .inspeccion-lectura) {
+    animation-play-state: running;
+  }
+}
+
+@keyframes inspeccion-linterna {
+  0% { opacity: 0; transform: translateX(-42%) rotate(-14deg); }
+  24%, 68% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(42%) rotate(8deg); }
+}
+
+@keyframes inspeccion-apoyar {
+  from { transform: translateY(-13px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes inspeccion-medir {
+  from { transform: translateY(-11px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes inspeccion-lectura {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

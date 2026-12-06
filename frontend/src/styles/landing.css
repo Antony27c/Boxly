@@ -30,6 +30,148 @@
   padding-block: clamp(3.25rem, 7vw, 5.5rem);
 }
 
+/* El elevador ocupa su espacio encima de la orden y deja libre el titular. */
+.landing-escena {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 2.5rem 0;
+  background: radial-gradient(ellipse at 50% 100%, rgb(var(--c-amber) / 0.1), transparent 68%);
+}
+
+.landing-escena-dibujo {
+  width: min(100%, 20rem);
+  height: auto;
+}
+
+.landing-escena-control {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.5rem;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 1px solid rgb(var(--c-g600));
+  border-radius: 50%;
+  background: rgb(var(--c-g800));
+  color: rgb(var(--c-muted));
+}
+
+.landing-escena-control:hover { color: rgb(var(--c-ink)); }
+
+
+/* La textura queda entre el fondo base y las secciones translúcidas.
+   El recorte sólo afecta a la decoración, no al encabezado sticky. */
+.landing {
+  isolation: isolate;
+}
+
+.landing-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.landing-chapa {
+  position: absolute;
+  inset: 0;
+  background-size: 34px 34px;
+  mask-image:
+    radial-gradient(ellipse 44% 72% at 106% 8%, black 28%, transparent 100%),
+    radial-gradient(ellipse 24% 37% at -5% 104%, black 15%, transparent 100%);
+}
+
+.landing-engranajes {
+  position: absolute;
+  top: clamp(2.75rem, 6vh, 4rem);
+  right: clamp(-4rem, -2.5vw, -1rem);
+  width: clamp(15rem, 25vw, 28rem);
+  overflow: visible;
+  color: rgb(var(--c-muted));
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.42;
+}
+
+.landing-rueda-metal {
+  fill: rgb(var(--c-g500) / 0.32);
+  stroke-width: 1.8;
+}
+
+.landing-rueda-vaciado {
+  fill: rgb(var(--c-g900));
+}
+
+.landing-marca-calado {
+  stroke: rgb(var(--c-amber-deep));
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+@media (max-width: 767px) {
+  .landing-engranajes {
+    width: clamp(10rem, 34vw, 15rem);
+    top: 3.3rem;
+    right: -2rem;
+    opacity: 0.32;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-rueda {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    animation: landing-giro var(--vuelta) linear infinite;
+  }
+}
+
+@keyframes landing-giro {
+  to { transform: rotate(1turn); }
+}
+
+.landing-paso-trazo {
+  fill: none;
+  stroke: rgb(var(--c-amber));
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+@keyframes landing-trazar-paso {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes landing-cambiar-rol {
+  from { transform: translateY(6px); opacity: 0.85; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-paso-trazo rect {
+    animation: landing-trazar-paso 650ms ease-out var(--demora-paso) forwards paused;
+  }
+
+  .landing[data-pausada="false"] .landing-paso-trazo[data-en-vista="true"] rect {
+    animation-play-state: running;
+  }
+
+  .landing[data-pausada="true"] .landing-rueda {
+    animation-play-state: paused;
+  }
+
+  .landing[data-pausada="false"] #funciones [role="tabpanel"]:not([hidden]) {
+    animation: landing-cambiar-rol 220ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-escena-control { display: none; }
+}
+
 /* Fondo alterno automático: secciones pares dentro de <main>. */
 main > section.landing-seccion:nth-of-type(even),
 .landing-seccion--acento {

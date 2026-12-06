@@ -1,4 +1,4 @@
-# Boxly: se indexan solo las páginas públicas (/, /boxly y /privacidad).
+# Boxly: se indexan las páginas públicas de inicio, producto, planes y privacidad.
 # La app privada (personal del taller, portal del cliente y plataforma) no se indexa.
 User-agent: *
 Disallow: /api/

@@ -12,6 +12,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://boxly.com.ar/boxly/producto</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://boxly.com.ar/boxly/planes</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://boxly.com.ar/privacidad</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

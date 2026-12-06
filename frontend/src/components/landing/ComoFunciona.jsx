@@ -1,4 +1,5 @@
 import Icono from '@/components/ui/Icono'
+import InspeccionTaller from '@/components/landing/InspeccionTaller'
 
 // Del turno a la entrega: el recorrido real de una orden en Boxly
 // (docs/Guia-de-uso.md, secciones 3, 4 y 6).
@@ -65,6 +66,14 @@ export default function ComoFunciona() {
                 )}
                 <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-box border border-graphite-600 bg-graphite-900 text-amber-texto">
                   <Icono nombre={paso.icono} className="h-6 w-6" />
+                  <svg
+                    aria-hidden="true"
+                    className="landing-paso-trazo pointer-events-none absolute inset-0 h-full w-full"
+                    viewBox="0 0 48 48"
+                    style={{ '--demora-paso': `${indice * 120}ms` }}
+                  >
+                    <rect x="1" y="1" width="46" height="46" rx="7" pathLength="1" />
+                  </svg>
                   <span
                     aria-hidden="true"
                     className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber font-mono text-xs font-bold text-sobre-amber"
@@ -83,6 +92,7 @@ export default function ComoFunciona() {
             )
           })}
         </ol>
+        <InspeccionTaller />
       </div>
     </section>
   )

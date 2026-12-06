@@ -5,23 +5,55 @@ import Icono from '@/components/ui/Icono'
 import { useTema } from '@/context/TemaContext'
 import '@/styles/landing.css'
 
-const ANCLAS = [
-  { href: '#funciones', texto: 'Funciones' },
-  { href: '#como-funciona', texto: 'Cómo funciona' },
-  { href: '#seguridad', texto: 'Seguridad' },
-  { href: '#planes', texto: 'Planes' },
-  { href: '#preguntas', texto: 'Preguntas' },
+const PAGINAS = [
+  { id: 'inicio', ruta: '/boxly', texto: 'Inicio' },
+  { id: 'producto', ruta: '/boxly/producto', texto: 'Producto' },
+  { id: 'planes', ruta: '/boxly/planes', texto: 'Planes' },
 ]
 
 const enlaceSeccion =
   'whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-graphite-700 hover:text-ink'
 
-// Barra superior fija de la landing: logo, anclas a las secciones, acceso y
-// botón de demo. Por debajo de lg (1024 px) las anclas pasan a un menú
-// desplegable: a 768 px no entraban en una sola línea.
-export default function Encabezado() {
+function EnlacesPaginas({ pagina, cerrarMenu }) {
+  return PAGINAS.map(({ id, ruta, texto }) => (
+    <Link
+      key={id}
+      to={ruta}
+      onClick={cerrarMenu}
+      aria-current={id === pagina ? 'page' : undefined}
+      className={`${enlaceSeccion} block aria-[current=page]:bg-amber/15 aria-[current=page]:text-amber-texto`}
+    >
+      {texto}
+    </Link>
+  ))
+}
+
+function EnlaceDemo({ pagina, children, ...props }) {
+  return pagina === 'inicio'
+    ? <a href="#contacto" {...props}>{children}</a>
+    : <Link to="/boxly#contacto" {...props}>{children}</Link>
+}
+
+function BotonMovimiento({ pausada, alternarPausa }) {
+  return (
+    <button
+      type="button"
+      aria-label="Pausar las animaciones del taller"
+      aria-pressed={pausada}
+      onClick={alternarPausa}
+      className="grid h-10 w-10 place-items-center rounded-md text-muted hover:bg-graphite-700 hover:text-ink motion-reduce:hidden"
+    >
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
+        <path d={pausada ? 'M4 2.5 13 8l-9 5.5z' : 'M3.5 3h3v10h-3zm6 0h3v10h-3z'} />
+      </svg>
+    </button>
+  )
+}
+
+export default function Encabezado({ pagina, pausada, alternarPausa }) {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const botonMenuRef = useRef(null)
+  const mostrarPausa = (pagina === 'producto' || pagina === 'planes') && Boolean(alternarPausa)
 
   // Escape cierra el menú y devuelve el foco al botón que lo abrió.
   useEffect(() => {
@@ -46,19 +78,16 @@ export default function Encabezado() {
       </a>
 
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <a href="#inicio" aria-label="Boxly, volver al inicio" className="shrink-0">
+        <Link to="/boxly" aria-label="Boxly, volver al inicio" onClick={cerrarMenu} className="shrink-0">
           <Logo tamano="sm" />
-        </a>
+        </Link>
 
         <nav aria-label="Secciones" className="hidden items-center gap-0.5 lg:flex">
-          {ANCLAS.map((ancla) => (
-            <a key={ancla.href} href={ancla.href} className={enlaceSeccion}>
-              {ancla.texto}
-            </a>
-          ))}
+          <EnlacesPaginas pagina={pagina} cerrarMenu={cerrarMenu} />
         </nav>
 
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          {mostrarPausa && <BotonMovimiento pausada={pausada} alternarPausa={alternarPausa} />}
           <BotonTema />
           <Link
             to="/login"
@@ -66,18 +95,20 @@ export default function Encabezado() {
           >
             Ingresar
           </Link>
-          <a href="#contacto" className="landing-boton whitespace-nowrap !px-4 !py-2 text-sm">
+          <EnlaceDemo pagina={pagina} className="landing-boton whitespace-nowrap !px-4 !py-2 text-sm">
             Pedí una demo
-          </a>
+          </EnlaceDemo>
         </div>
 
         <div className="flex items-center gap-1 lg:hidden">
-          <a
-            href="#contacto"
+          <EnlaceDemo
+            pagina={pagina}
+            onClick={cerrarMenu}
             className="landing-boton mr-1 hidden whitespace-nowrap !px-3.5 !py-2 text-sm sm:inline-flex"
           >
             Pedí una demo
-          </a>
+          </EnlaceDemo>
+          {mostrarPausa && <BotonMovimiento pausada={pausada} alternarPausa={alternarPausa} />}
           <BotonTema />
           <button
             ref={botonMenuRef}
@@ -99,19 +130,9 @@ export default function Encabezado() {
           aria-label="Secciones (menú)"
           className="border-t border-graphite-600/60 bg-graphite-900/95 px-4 pb-4 pt-2 backdrop-blur lg:hidden"
         >
-          <ul className="flex flex-col">
-            {ANCLAS.map((ancla) => (
-              <li key={ancla.href}>
-                <a
-                  href={ancla.href}
-                  onClick={cerrarMenu}
-                  className={`${enlaceSeccion} block py-2.5 text-base`}
-                >
-                  {ancla.texto}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-1">
+            <EnlacesPaginas pagina={pagina} cerrarMenu={cerrarMenu} />
+          </div>
           <div className="mt-3 flex flex-col gap-2 border-t border-graphite-600/60 pt-4">
             <Link
               to="/login"
@@ -120,9 +141,9 @@ export default function Encabezado() {
             >
               Ingresar
             </Link>
-            <a href="#contacto" onClick={cerrarMenu} className="landing-boton">
+            <EnlaceDemo pagina={pagina} onClick={cerrarMenu} className="landing-boton">
               Pedí una demo
-            </a>
+            </EnlaceDemo>
           </div>
         </nav>
       )}

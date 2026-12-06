@@ -153,15 +153,30 @@ export default function Funciones() {
   return (
     <section id="funciones" aria-labelledby="funciones-titulo" className="landing-seccion scroll-mt-20">
       <div className="landing-caja">
-        <p className="landing-chip">Funciones</p>
-        <h2 id="funciones-titulo" className="landing-titulo mt-3">
-          Cada uno ve lo que necesita
-        </h2>
+        <p className="landing-chip">El producto</p>
+        <h1 id="funciones-titulo" className="mt-4 max-w-4xl text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[3.4rem]">
+          Cómo funciona Boxly{' '}
+          <span className="block text-amber-texto">en tu taller</span>
+        </h1>
         <p className="landing-bajada">
-          Recepción, mecánicos, el dueño y tus clientes usan el mismo sistema. Cada rol tiene su menú y solo lo que
-          puede usar.
+          Recepción, mecánicos, administración y clientes comparten Boxly. Cada persona tiene
+          las herramientas y la información que necesita para su parte del trabajo.
         </p>
+        <nav aria-label="Explorá el producto" className="mt-6 flex flex-wrap gap-2">
+          {[
+            { href: '#como-funciona', texto: 'El recorrido', icono: 'herramienta' },
+            { href: '#producto', texto: 'Ver pantallas', icono: 'ojo' },
+            { href: '#seguridad', texto: 'Seguridad', icono: 'llave' },
+            { href: '#preguntas', texto: 'Preguntas frecuentes', icono: 'info' },
+          ].map(({ href, texto, icono }) => (
+            <a key={href} href={href} className="inline-flex min-h-11 items-center gap-2 rounded-box border border-graphite-600 bg-graphite-800 px-3 py-2 text-sm font-semibold text-ink transition-colors hover:border-amber hover:bg-amber/10">
+              <Icono nombre={icono} className="h-4 w-4 text-amber-texto" />
+              {texto}
+            </a>
+          ))}
+        </nav>
 
+        <h2 className="sr-only">Funciones por rol</h2>
         <div
           role="tablist"
           aria-label="Funciones por rol"
