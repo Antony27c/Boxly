@@ -1,6 +1,7 @@
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Loader from '@/components/ui/Loader'
+import useAnimarLista from '@/hooks/useAnimarLista'
 import { pesos } from '@/utils/formato'
 import FormularioLinea from './FormularioLinea'
 import LineaDetalle from './LineaDetalle'
@@ -12,6 +13,8 @@ import useDetallesOrden from './useDetallesOrden'
 export default function DetallesOrden({ orden, onCambio }) {
   const lineas = useDetallesOrden(orden, onCambio)
   const { editable, verPrecios, bloqueo, detalles, cargando, error, recargar } = lineas
+  // Agregar o quitar un repuesto o una tarea no hace saltar el resto de las líneas.
+  const listaLineas = useAnimarLista()
 
   if (cargando && !detalles) return <Loader texto="Cargando líneas…" />
 
@@ -35,7 +38,7 @@ export default function DetallesOrden({ orden, onCambio }) {
           Todavía no hay trabajos ni repuestos cargados en esta orden.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul ref={listaLineas} className="space-y-3">
           {detalles.map((item) => (
             <LineaDetalle
               key={item.id}

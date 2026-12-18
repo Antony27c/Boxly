@@ -1,4 +1,5 @@
 import Badge from '@/components/ui/Badge'
+import useAnimarLista from '@/hooks/useAnimarLista'
 import { etiquetaDia } from '@/utils/fechas'
 import FichaTurno from './FichaTurno'
 
@@ -20,6 +21,8 @@ export default function DiaTurnos({
   onEditar,
   onCancelar,
 }) {
+  // Agendar, recibir o cancelar un turno acomoda la lista del día sin saltos.
+  const lista = useAnimarLista()
   return (
     <section
       className={`rounded-box border p-4 ${
@@ -33,7 +36,7 @@ export default function DiaTurnos({
         {dia === hoy && <Badge tono="ambar">Hoy</Badge>}
       </header>
 
-      <ul className="mt-3 space-y-2">
+      <ul ref={lista} className="mt-3 space-y-2">
         {turnos.length === 0 && (
           <li className="rounded-box border border-dashed border-graphite-600 px-3 py-4 text-center text-sm text-muted">
             Sin turnos

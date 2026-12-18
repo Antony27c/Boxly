@@ -3,6 +3,7 @@ import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Loader from '@/components/ui/Loader'
 import Vacio from '@/components/ui/Vacio'
+import useAnimarLista from '@/hooks/useAnimarLista'
 import { fechaLarga } from './estilos'
 import { FilaTrabajo } from './Filas'
 import { useMiTrabajo } from './useHoy'
@@ -10,6 +11,7 @@ import { useMiTrabajo } from './useHoy'
 /* Hoy del mecánico: sus órdenes abiertas, primero lo que hay que hacer ya. */
 export default function MiTrabajo({ usuario }) {
   const { ordenes, mias, cargando, error, recargar } = useMiTrabajo(usuario)
+  const lista = useAnimarLista()
 
   return (
     <div className="animate-bay-in">
@@ -47,7 +49,7 @@ export default function MiTrabajo({ usuario }) {
           />
         </div>
       ) : (
-        <ul className="mt-6 space-y-2">
+        <ul ref={lista} className="mt-6 space-y-2">
           {mias.map((orden) => (
             <FilaTrabajo key={orden.id} orden={orden} rol={usuario?.rol} />
           ))}

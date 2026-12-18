@@ -30,7 +30,7 @@ export default function Toast({ mensaje, tipo = 'ok', accion, onCerrar }) {
   return (
     <div
       role={rol}
-      className={`pointer-events-auto flex w-full max-w-sm animate-sheet-up items-start gap-3 rounded-box border px-4 py-3 text-sm shadow-lg ${estilos[tipo] ?? estilos.info}`}
+      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-box border px-4 py-3 text-sm shadow-lg ${estilos[tipo] ?? estilos.info}`}
     >
       <span className={`mt-0.5 shrink-0 ${COLORES_ICONO[tipo] ?? 'text-muted'}`} aria-hidden="true">
         <Icono nombre={icono} className="h-4 w-4" />

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import TarjetaOrden from '@/components/ordenes/TarjetaOrden'
 import Badge from '@/components/ui/Badge'
 import Icono from '@/components/ui/Icono'
+import useAnimarLista from '@/hooks/useAnimarLista'
 import { DESCRIPCION_ESTADOS } from '@/services/ordenes'
 import '@/styles/ordenes.css'
 
@@ -84,6 +85,8 @@ export default function ColumnaEtapa({
   onEliminar,
   className = '',
 }) {
+  // Cuando una orden avanza de etapa sale de esta lista y las demás se acomodan sin saltar.
+  const lista = useAnimarLista()
   return (
     <section
       aria-label={titulo}
@@ -109,7 +112,7 @@ export default function ColumnaEtapa({
       {ordenes.length === 0 ? (
         <p className="px-1 text-sm text-muted">{textoVacio}</p>
       ) : (
-        <ul className="space-y-4 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 2xl:grid-cols-3">
+        <ul ref={lista} className="space-y-4 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 2xl:grid-cols-3">
           {ordenes.map((orden) => {
             const vehiculo = vehiculosPorId?.get(orden.vehiculo_id)
             const cliente = vehiculo ? clientesPorId?.get(vehiculo.cliente_id) : null

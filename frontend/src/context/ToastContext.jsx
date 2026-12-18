@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import Toast from '@/components/ui/Toast'
+import useAnimarLista from '@/hooks/useAnimarLista'
 
 const ToastContext = createContext(null)
 const DURACION_MS = 5000
@@ -14,6 +15,8 @@ const DURACION_MS = 5000
 export function ToastProvider({ children }) {
   const [avisos, setAvisos] = useState([])
   const siguienteId = useRef(1)
+  // Los avisos entran y salen suaves, y los de abajo se acomodan en vez de saltar.
+  const pila = useAnimarLista()
 
   const cerrar = useCallback((id) => setAvisos((lista) => lista.filter((a) => a.id !== id)), [])
 
@@ -35,6 +38,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={valor}>
       {children}
       <div
+        ref={pila}
         className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end sm:px-6"
         aria-live="polite"
       >
