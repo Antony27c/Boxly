@@ -59,11 +59,11 @@ const TALLER_2 = {
 
 // Planes como los devuelve la API para el selector de piloto y pago (C3).
 const PLANES = [
-  { codigo: 'esencial', nombre: 'Esencial', precio_mensual: 35000, max_personal: 3, activo: true },
-  { codigo: 'pro', nombre: 'Pro', precio_mensual: 79000, max_personal: 10, activo: true },
+  { codigo: 'esencial', nombre: 'Box', precio_mensual: 35000, max_personal: 3, activo: true },
+  { codigo: 'pro', nombre: 'Box Plus', precio_mensual: 79000, max_personal: 10, activo: true },
   {
     codigo: 'profesional',
-    nombre: 'Profesional',
+    nombre: 'Box Total',
     precio_mensual: 169000,
     max_personal: null,
     activo: true,
@@ -197,7 +197,7 @@ describe('Plataforma', () => {
           nombre: 'Taller Sur',
           admin: { nombre: 'Ana', apellido: 'Pérez', email: 'admin@sur.com' },
           // Demo es el valor por defecto del alta (C3): el backend le pone
-          // el plan Pro y los 14 días, el front no manda plan.
+          // el plan Box Plus y los 14 días, el front no manda plan.
           acceso: { tipo: 'demo' },
         },
         'tok',
@@ -248,7 +248,7 @@ describe('Plataforma', () => {
     // Aparecen el plan (desde la API) y los campos propios del piloto.
     const plan = await within(dialogo).findByLabelText('Plan')
     await waitFor(() =>
-      expect(within(plan).getByRole('option', { name: /Pro —/ })).toBeInTheDocument(),
+      expect(within(plan).getByRole('option', { name: /Box Plus —/ })).toBeInTheDocument(),
     )
     expect(suscripciones.listarPlanes).toHaveBeenCalledWith('tok')
     fireEvent.change(plan, { target: { value: 'pro' } })
@@ -298,7 +298,7 @@ describe('Plataforma', () => {
     })
     const plan = await within(dialogo).findByLabelText('Plan')
     await waitFor(() =>
-      expect(within(plan).getByRole('option', { name: /Pro —/ })).toBeInTheDocument(),
+      expect(within(plan).getByRole('option', { name: /Box Plus —/ })).toBeInTheDocument(),
     )
     fireEvent.change(plan, { target: { value: 'pro' } })
 
@@ -333,7 +333,7 @@ describe('Plataforma', () => {
     })
     const plan = await within(dialogo).findByLabelText('Plan')
     await waitFor(() =>
-      expect(within(plan).getByRole('option', { name: /Esencial —/ })).toBeInTheDocument(),
+      expect(within(plan).getByRole('option', { name: /Box —/ })).toBeInTheDocument(),
     )
     fireEvent.change(plan, { target: { value: 'esencial' } })
 

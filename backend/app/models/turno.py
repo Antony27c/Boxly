@@ -5,7 +5,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.db.tipos import FechaHoraTaller
+from app.db.tipos import FechaHoraTaller, FechaHoraUTC
 from app.models.taller import TallerMixin
 
 if TYPE_CHECKING:
@@ -55,6 +55,8 @@ class Turno(TallerMixin, Base):
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="pendiente")
     motivo: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     notas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Cuándo se le recordó al cliente (scripts/recordar_turnos.py). NULL = todavía no.
+    recordatorio_en: Mapped[Optional[datetime]] = mapped_column(FechaHoraUTC(), nullable=True)
 
     cliente: Mapped["Cliente"] = relationship(back_populates="turnos")
     vehiculo: Mapped[Optional["Vehiculo"]] = relationship(back_populates="turnos")

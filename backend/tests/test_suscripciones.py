@@ -24,7 +24,7 @@ MSG_SIN_PERMISO = "No tenés permisos para esta acción"
 MSG_VENCIDA = "La suscripción del taller está vencida"
 MSG_LECTURA = "El taller está en solo lectura por falta de pago de la suscripción"
 MSG_TOPE_PLAN = "Tu personal activo supera el límite de ese plan"
-# Esencial permite 2 personas (decisión del dueño, tarea V3; antes eran 3).
+# Box permite 2 personas (decisión del dueño, tarea V3; antes eran 3).
 MSG_CUPO = (
     "Tu plan permite hasta 2 usuarios del personal. "
     "Pasá a un plan mayor para sumar más."
@@ -134,7 +134,7 @@ def test_estado_segun_vencimiento(api, datos):
         assert cuerpo["vence_en"] == vence.isoformat()
         assert cuerpo["dias_para_vencer"] == (vence - hoy).days
         assert cuerpo["plan"]["codigo"] == "esencial"
-        assert cuerpo["max_personal"] == 2  # Esencial: 2 desde la tarea V3
+        assert cuerpo["max_personal"] == 2  # Box: 2 desde la tarea V3
         # El exceso no da de baja a nadie: siguen los 3.
         assert cuerpo["personal_activo"] == 3
         assert cuerpo["proximo_monto"] == "35000.00"
@@ -383,7 +383,7 @@ def test_edicion_de_planes_por_superadmin(api, datos):
     assert r.status_code == 200, r.text
     assert r.json()["precio_mensual"] == "32000.50"
     assert r.json()["max_personal"] is None
-    assert r.json()["nombre"] == "Pro"  # lo que no se manda, queda
+    assert r.json()["nombre"] == "Box Plus"  # lo que no se manda, queda
 
     # Plan inexistente: 404. Plan inactivo no aparece en /suscripcion/planes.
     assert api.put("/api/v1/plataforma/planes/no_existe", headers=hs,
@@ -536,7 +536,7 @@ def test_alta_de_taller_sin_acceso_arranca_en_demo_pro_14_dias(api, datos, monke
     })
     assert r.status_code == 201, r.text
     resumen = r.json()["taller"]
-    # Sin acceso, el alta es demo: Pro por 14 días (docs/Oferta.md, C2).
+    # Sin acceso, el alta es demo: Box Plus por 14 días (docs/Oferta.md, C2).
     assert resumen["plan_codigo"] == "pro"
     assert resumen["tipo_acceso"] == "demo"
     assert resumen["suscripcion_estado"] == "al_dia"

@@ -29,7 +29,7 @@ export const PREGUNTAS = [
     respuesta: [
       'Si sos administrador, en la pantalla Hoy vas a ver la tarjeta "Primeros pasos del taller": es la lista de lo básico para configurar una sola vez — cargar los mecánicos, sus horarios, los repuestos que más se usan, un usuario de recepción, el primer cliente con su vehículo y la primera orden.',
       'Cada paso tiene su botón que te lleva directo a la pantalla correspondiente. Cuando la configuración está completa la tarjeta desaparece sola, y también la podés cerrar antes con "Ya lo configuré".',
-      'No hay prueba abierta: el taller arranca con la demo de 14 días del plan Pro, que Boxly otorga después de aprobar la solicitud hecha desde la página de Boxly. El plan y los pagos se manejan en Suscripción (solo administrador).',
+      'No hay prueba abierta: el taller arranca con la demo de 14 días del plan Box Plus, que Boxly otorga después de aprobar la solicitud hecha desde la página de Boxly. El plan y los pagos se manejan en Suscripción (solo administrador).',
     ],
     enlace: { a: '/hoy', texto: 'Hoy' },
   },
@@ -322,7 +322,7 @@ export const PREGUNTAS = [
     roles: ['admin'],
     pregunta: '¿Cómo le aviso al cliente que su auto está listo?',
     respuesta: [
-      'En la pestaña "Historial" de la orden, el administrador tiene el botón "Enviar aviso al cliente": le manda un email con el estado actual del trabajo. Ahí mismo se ve el registro de los avisos enviados y si alguno falló.',
+      'En la pestaña "Historial" de la orden, el administrador tiene el botón "Enviar aviso por email": le manda un email con el estado actual del trabajo. Ahí mismo se ve el registro de los avisos enviados y si alguno falló.',
       'Además, el cliente sigue el estado solo desde su portal: cada cambio de etapa con su comentario queda en el "Seguimiento" que él ve.',
     ],
     enlace: { a: '/ordenes', texto: 'Órdenes' },
@@ -350,6 +350,17 @@ export const PREGUNTAS = [
       'La agenda es de lunes a sábado: cada horario (cada 2 horas: 08, 10, 12, 14 y 16) admite un solo vehículo, así que los ocupados no se pueden elegir. El contador de arriba muestra cuántos horarios quedan libres en la semana.',
     ],
     enlace: { a: '/turnos', texto: 'Turnos' },
+  },
+  {
+    id: 'programar-service',
+    categoria: 'turnos',
+    roles: ['mostrador'],
+    pregunta: '¿Cómo le recuerdo al cliente el próximo service?',
+    respuesta: [
+      'Si tu plan incluye los recordatorios de service, entrá al vehículo (o a la orden lista o entregada) y en "Próximos services" tocá "Programar service". Elegís qué le toca y cuándo.',
+      'Boxly le avisa al dueño 7 días antes, por Telegram si lo activó o por correo. No le escribe si el auto ya tiene un turno o pasó por el taller en el último mes.',
+    ],
+    enlace: { a: '/vehiculos', texto: 'Vehículos' },
   },
   {
     id: 'estados-turno',
@@ -509,10 +520,10 @@ export const PREGUNTAS = [
     roles: ['admin'],
     pregunta: '¿Qué trae cada plan?',
     respuesta: [
-      'Los planes no tienen las mismas funciones: Esencial cubre la gestión diaria y los superiores suman automatización. Además, cada plan define cuánto personal entra.',
-      'Esencial: clientes, vehículos, turnos, órdenes con fotos, historial de órdenes del vehículo, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y WhatsApp manual (Boxly arma el mensaje y el taller lo manda desde su teléfono).',
-      'Pro: todo Esencial, más avisos automáticos por WhatsApp y Telegram de turnos y estados, y facturación electrónica ARCA incluida, con un cupo mensual de facturas.',
-      'Profesional: todo Pro, más facturas ARCA por mes, recordatorios automáticos de service y personalización de marca.',
+      'Los planes no tienen las mismas funciones: Box cubre la gestión diaria y los superiores suman automatización. Además, cada plan define cuánto personal entra.',
+      'Box: clientes, vehículos, turnos, órdenes con fotos, historial de órdenes del vehículo, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y WhatsApp manual (Boxly arma el mensaje y el taller lo manda desde su teléfono).',
+      'Box Plus: todo Box, más avisos automáticos por WhatsApp y Telegram de turnos y estados, y facturación electrónica ARCA incluida, con un cupo mensual de facturas.',
+      'Box Total: todo Box Plus, más facturas ARCA por mes, recordatorios automáticos de service y personalización de marca.',
       'Los precios de cada plan los ves en Suscripción.',
     ],
     enlace: { a: '/suscripcion', texto: 'Suscripción' },
@@ -524,7 +535,7 @@ export const PREGUNTAS = [
     pregunta: '¿Qué es el adicional ARCA?',
     respuesta: [
       'La facturación electrónica ARCA sirve para emitir la factura de una reparación desde Boxly, con una acción y tu confirmación. No es para cargar facturas de proveedores ni para emitir facturas sin que nadie intervenga.',
-      'Pro y Profesional la incluyen, con distinto cupo mensual de facturas. En Esencial es un pack aparte que se paga por separado, solo si lo necesitás; el precio todavía no está definido.',
+      'Box Plus y Box Total la incluyen, con distinto cupo mensual de facturas. En Box es un pack aparte que se paga por separado, solo si lo necesitás; el precio todavía no está definido.',
     ],
   },
   {
@@ -533,7 +544,7 @@ export const PREGUNTAS = [
     roles: ['admin'],
     pregunta: '¿Qué pasa cuando termina la demo?',
     respuesta: [
-      'La demo es el plan Pro durante 14 días y, al vencer, no tiene días de gracia.',
+      'La demo es el plan Box Plus durante 14 días y, al vencer, no tiene días de gracia.',
       'Al entrar después del vencimiento, el administrador ve la pantalla "Gracias por probar Boxly" con una encuesta corta: qué te gustó, qué mejorarías, sugerencias y si pensás contratar. Es opcional, se puede saltear y se responde una sola vez por taller. Después pasás a Suscripción para elegir un plan.',
       'Durante los 3 días siguientes al vencimiento el taller queda en solo lectura: se puede mirar todo, pero no registrar nada nuevo. Pasados esos 3 días sin pago queda suspendido: nadie ve nada, y el administrador solo puede entrar a Suscripción para pagar.',
       'Si pagás un plan en cualquier momento, el taller vuelve a funcionar al instante.',

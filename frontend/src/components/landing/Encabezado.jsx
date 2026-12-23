@@ -34,26 +34,9 @@ function EnlaceDemo({ pagina, children, ...props }) {
     : <Link to="/boxly#contacto" {...props}>{children}</Link>
 }
 
-function BotonMovimiento({ pausada, alternarPausa }) {
-  return (
-    <button
-      type="button"
-      aria-label="Pausar las animaciones del taller"
-      aria-pressed={pausada}
-      onClick={alternarPausa}
-      className="grid h-10 w-10 place-items-center rounded-md text-muted hover:bg-graphite-700 hover:text-ink motion-reduce:hidden"
-    >
-      <svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="currentColor">
-        <path d={pausada ? 'M4 2.5 13 8l-9 5.5z' : 'M3.5 3h3v10h-3zm6 0h3v10h-3z'} />
-      </svg>
-    </button>
-  )
-}
-
-export default function Encabezado({ pagina, pausada, alternarPausa }) {
+export default function Encabezado({ pagina }) {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const botonMenuRef = useRef(null)
-  const mostrarPausa = (pagina === 'producto' || pagina === 'planes') && Boolean(alternarPausa)
 
   // Escape cierra el menú y devuelve el foco al botón que lo abrió.
   useEffect(() => {
@@ -87,7 +70,6 @@ export default function Encabezado({ pagina, pausada, alternarPausa }) {
         </nav>
 
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
-          {mostrarPausa && <BotonMovimiento pausada={pausada} alternarPausa={alternarPausa} />}
           <BotonTema />
           <Link
             to="/login"
@@ -104,11 +86,10 @@ export default function Encabezado({ pagina, pausada, alternarPausa }) {
           <EnlaceDemo
             pagina={pagina}
             onClick={cerrarMenu}
-            className="landing-boton mr-1 hidden whitespace-nowrap !px-3.5 !py-2 text-sm sm:inline-flex"
+            className="landing-boton mr-1 min-h-10 whitespace-nowrap !px-3 !py-2 !text-sm max-[339px]:!hidden sm:!px-3.5"
           >
             Pedí una demo
           </EnlaceDemo>
-          {mostrarPausa && <BotonMovimiento pausada={pausada} alternarPausa={alternarPausa} />}
           <BotonTema />
           <button
             ref={botonMenuRef}

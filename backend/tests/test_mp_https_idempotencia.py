@@ -1,5 +1,5 @@
 """HTTPS obligatorio en producción y X-Idempotency-Key en las preferencias de
-Checkout Pro (tarea R3g, auditoría de Mercado Pago)."""
+Checkout Box Plus (tarea R3g, auditoría de Mercado Pago)."""
 
 import io
 import json

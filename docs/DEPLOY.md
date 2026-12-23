@@ -34,6 +34,7 @@ En `.env` completar como mínimo:
 | `MP_WEBHOOK_SECRET` | Secreto de la firma del webhook de pagos; sin él, en producción el webhook responde 401 |
 | `BOXLY_MP_ACCESS_TOKEN` y `BOXLY_MP_WEBHOOK_SECRET` | Cuenta de Mercado Pago **de Boxly**, la que cobra las suscripciones de los talleres (sin ellas, el cobro automático responde 503) |
 | `SMTP_*` (o `RESEND_API_KEY` / `BREVO_API_KEY`) | Gmail SMTP con contraseña de aplicación, o un proveedor por HTTPS. También envía la clave temporal del alta de talleres y del restablecimiento: sin correo configurado, en producción esas operaciones responden 502 |
+| `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME` | Opcionales: bot de los avisos por Telegram. Después de cargarlas y levantar la API: `docker compose exec api python -m scripts.telegram_bot webhook` |
 | `BOXLY_ADMIN_PASSWORD` | Clave del primer administrador (en producción, 12 o más caracteres con letras y números, y no una de ejemplo) |
 | `REDIS_URL` | Opcional. Con varios workers, comparte los contadores del rate limit; sin él, cada worker cuenta en su memoria |
 
@@ -119,6 +120,19 @@ Cron diario, por ejemplo a las 3:00:
 ```bash
 crontab -e
 # 0 3 * * *  cd /ruta/al/proyecto && bash scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+Si usás el bot de Telegram, sumá el recordatorio de los turnos de mañana. Va cada hora:
+el script solo manda entre las 18 y las 21 de Argentina y una vez por turno.
+
+```bash
+# 0 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_turnos >> backups/recordatorios.log 2>&1
+```
+
+Los recordatorios de service van igual (manda entre las 10 y las 13, por Telegram o correo):
+
+```bash
+# 5 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_services >> backups/recordatorios.log 2>&1
 ```
 
 Un backup que queda solo en el VPS se pierde junto con el VPS, y sin cifrar

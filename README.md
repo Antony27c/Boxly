@@ -45,7 +45,7 @@ Repositorio: [github.com/Antony27c/Boxly](https://github.com/Antony27c/Boxly)
 - **Roles:** Administrador, Recepción, Mecánico y Cliente (y el Superadmin de la plataforma, que no ve datos de clientes). El mecánico solo ve los clientes, vehículos, turnos y órdenes vinculados a sus trabajos, y no ve ni carga precios.
 - **Mi perfil (`/perfil`, todos los roles, también el superadmin):** cada persona edita su nombre y apellido, cambia su correo con confirmación (enlace de un solo uso, de 60 minutos, al correo nuevo; se avisa al viejo y las sesiones se cierran al confirmar), cambia su contraseña (cierra sus otras sesiones) y puede cerrar sesión en todos los dispositivos. Los campos de contraseña tienen un ojito para mostrarla. La apariencia y la accesibilidad quedan en Configuración (también para todos los roles).
 - **Claves temporales:** una clave temporal obliga a elegir una propia antes de seguir: la reciben por correo el administrador de un taller nuevo y el personal al que el superadmin le restablece la clave (nadie la ve en pantalla), y también la que un administrador le pone a otra persona. Cerrar sesión invalida el token en el servidor.
-- **Suscripción y planes:** el plan que elige el taller rige con el **próximo pago aprobado**, no al instante (queda como `plan_proximo`). Una demo vencida pasa a solo lectura por 3 días y después se suspende; mientras tanto el administrador puede dar de baja personal, que es la salida cuando la demo de Pro tenía más gente de la que admite Esencial.
+- **Suscripción y planes:** el plan que elige el taller rige con el **próximo pago aprobado**, no al instante (queda como `plan_proximo`). Una demo vencida pasa a solo lectura por 3 días y después se suspende; mientras tanto el administrador puede dar de baja personal, que es la salida cuando la demo de Box Plus tenía más gente de la que admite Box.
 - **Fotos:** las imágenes de las órdenes se sirven con URL firmada y con vencimiento (`/uploads/s/...`), solo a quien puede ver la orden.
 - **Interfaz:** tema claro, oscuro o automático, diseño responsive con barra inferior en celular, preferencias de accesibilidad (reducir movimiento y texto grande), una sección de ayuda con preguntas frecuentes y detalles de taller (patente Mercosur, ilustraciones y texturas) que acompañan al dato sin taparlo.
 
@@ -263,10 +263,14 @@ Todas se definen en `backend/.env` (partir de `.env.example`; en producción, el
 | `SMTP_USER` | — | Cuenta de Gmail que envía los correos. |
 | `SMTP_PASSWORD` | — | **App Password** de Google (no la contraseña de la cuenta). Se genera en la cuenta de Google → Seguridad → Verificación en 2 pasos → Contraseñas de aplicaciones. |
 | `SMTP_FROM_NAME` | `Boxly Taller Mecánico` | Nombre del remitente. |
+| `SOPORTE_EMAIL` | `soporte@boxly.systems` | Casilla de soporte de Boxly. |
+| `SOLICITUDES_EMAIL` | vacío | Casilla que recibe un aviso por cada pedido de demo o de plan de la landing. Vacía: van a `SOPORTE_EMAIL`. |
 | `SMTP_FROM_EMAIL` | — | Dirección del remitente; si está vacía usa `SMTP_USER`. |
 | `SMTP_TLS` | `true` | Conexión cifrada. |
 | `RESEND_API_KEY` | — | Opcional. Si está, los correos salen por la API HTTPS de Resend y se ignora el SMTP. El remitente tiene que ser de un dominio verificado en Resend. |
 | `BREVO_API_KEY` | — | Opcional. Igual que Resend, con la API de Brevo; el remitente tiene que estar verificado en Brevo. |
+| `TELEGRAM_BOT_TOKEN` | — | Opcional. Clave del bot de Telegram de Boxly (@BotFather). Sin ella, los avisos por Telegram no se ofrecen. |
+| `TELEGRAM_BOT_USERNAME` | — | Opcional. Usuario del bot, para armar los enlaces del portal. |
 
 Se usan para: invitación al portal del cliente, aviso de activación de cuenta, notificación de cambio de estado de la orden, aviso de cobro y la **clave temporal** del alta de un taller y del restablecimiento de clave del superadmin (esa clave solo viaja por correo: en producción, si el correo no sale, la operación responde 502 y no cambia nada).
 
@@ -294,6 +298,8 @@ Se usan para: invitación al portal del cliente, aviso de activación de cuenta,
 ### Email con Gmail
 
 Los correos salen por SMTP de Gmail. Gmail no acepta la contraseña normal: hay que generar una **App Password** (requiere verificación en 2 pasos) y ponerla en `SMTP_PASSWORD`. Si el servidor bloquea el SMTP saliente, con `RESEND_API_KEY` o `BREVO_API_KEY` los correos salen por HTTPS (`python -m scripts.probar_email destinatario@ejemplo.com` manda uno de prueba). Si falta configuración, los avisos quedan registrados como `omitido`/`fallido` en la tabla `notificaciones` sin romper la operación.
+
+**Telegram.** Un solo bot de Boxly manda los avisos de todos los talleres con la función `telegram_automatico`: cambios de estado, cobros y turnos (nuevo, movido, confirmado, cancelado y recordatorio el día anterior, por cron: `docs/DEPLOY.md`). El cliente lo activa desde su portal con un enlace de un solo uso y lo apaga ahí o con `/baja`. Para probarlo en local: `python -m scripts.telegram_bot escuchar`; en el servidor, `python -m scripts.telegram_bot webhook` una sola vez (y de nuevo si cambia la clave).
 
 ## API
 

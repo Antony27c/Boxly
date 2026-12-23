@@ -1,14 +1,14 @@
 .recorrido-inicio {
   display: grid;
-  grid-template-areas: 'entrada' 'foto' 'escenas';
-  gap: 1.75rem;
+  grid-template-areas: 'entrada' 'selector' 'escenas' 'foto';
+  gap: 1.25rem;
   min-width: 0;
 }
 
 .recorrido-inicio-entrada { grid-area: entrada; min-width: 0; }
 .recorrido-inicio-bajada { max-width: 35rem; margin-top: 1.125rem; color: rgb(var(--c-muted)); font-size: 1rem; line-height: 1.7; }
 .recorrido-ficha-figura { grid-area: foto; min-width: 0; align-self: start; }
-.recorrido-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; border: 1px solid rgb(var(--c-g600)); border-radius: 0.625rem; background: rgb(var(--c-g900)); }
+.recorrido-selector { grid-area: selector; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; padding: 0.25rem; border: 1px solid rgb(var(--c-g600)); border-radius: 0.625rem; background: rgb(var(--c-g900)); }
 .recorrido-selector button { min-height: 2.75rem; padding: 0.5rem 0.25rem; border: 1px solid transparent; border-radius: 0.375rem; color: rgb(var(--c-muted)); font-size: 0.8125rem; font-weight: 600; }
 .recorrido-selector button:hover { color: rgb(var(--c-ink)); background: rgb(var(--c-g700) / 0.55); }
 .recorrido-selector button[aria-pressed='true'] { border-color: rgb(var(--c-amber) / 0.65); background: rgb(var(--c-g800)); color: rgb(var(--c-amber-texto)); box-shadow: 0 2px 5px rgb(0 0 0 / 0.04); }
@@ -17,7 +17,6 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  min-height: 34rem;
   padding: 1.125rem;
   border: 1px solid rgb(var(--c-g600));
   border-top: 3px solid rgb(var(--c-amber));
@@ -28,8 +27,8 @@
 }
 
 .recorrido-ficha-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.recorrido-ficha-cabecera > span:first-child { color: rgb(var(--c-muted)); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; }
-.recorrido-ficha-estado { flex-shrink: 0; border: 1px solid rgb(var(--c-amber) / 0.4); border-radius: 999px; padding: 0.3rem 0.5rem; color: rgb(var(--c-amber-texto)); background: rgb(var(--c-amber) / 0.1); font-size: 0.6875rem; font-weight: 600; line-height: 1.4; }
+.recorrido-ficha-documento { color: rgb(var(--c-muted)); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; }
+.recorrido-ficha-estado { flex-shrink: 0; border: 1px solid rgb(var(--c-amber) / 0.4); border-radius: 999px; padding: 0.3rem 0.5rem; color: rgb(var(--c-amber-texto)); background: rgb(var(--c-amber) / 0.1); font-size: 0.6875rem; font-weight: 600; line-height: 1.4; text-align: center; }
 .recorrido-ficha-vehiculo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.125rem 0.375rem; }
 .recorrido-ficha-vehiculo > div > span { display: block; color: rgb(var(--c-muted)); font-size: 0.625rem; letter-spacing: 0.15em; }
 .recorrido-ficha-vehiculo > div > strong { display: block; margin-top: 0.1rem; font-size: 1.875rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.04em; }
@@ -38,28 +37,39 @@
 .recorrido-patente strong { padding: 0.3rem 0.15rem; font-family: ui-monospace, monospace; font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.2; }
 
 .recorrido-optica { min-width: 0; }
-.recorrido-optica-foto { position: relative; height: 7.5rem; overflow: hidden; border-radius: 0.5rem; background: #282b2c; }
+.recorrido-optica-foto { position: relative; height: 11.5rem; overflow: hidden; border-radius: 0.5rem; background: #282b2c; }
 .recorrido-optica-original { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 42% 48%; }
-.recorrido-ficha[data-etapa='mecanico'] .recorrido-optica-foto { height: auto; aspect-ratio: 3 / 2; cursor: crosshair; touch-action: pan-y pinch-zoom; }
-.recorrido-ficha[data-etapa='mecanico'] .recorrido-optica-original { position: absolute; inset: 0; }
+.recorrido-ficha[data-etapa='mecanico'] .recorrido-optica-foto { cursor: crosshair; touch-action: pan-y pinch-zoom; }
+/* La foto es una sola: en cada etapa la cámara encuadra otra parte. Con la lupa va
+   a escala 1, porque la lente amplía ese mismo recorte. */
+.recorrido-ficha[data-etapa='recepcion'] .recorrido-optica-original { transform: scale(1.55) translate(-14%, 6%); }
+.recorrido-ficha[data-etapa='cliente'] .recorrido-optica-original { transform: scale(1.4) translate(13%, -11%); }
+.recorrido-ficha:not([data-etapa='mecanico']) :is(.recorrido-lupa, .recorrido-optica-aumento) { opacity: 0; visibility: hidden; }
+.recorrido-ficha:not([data-etapa='mecanico']) .recorrido-lupa { transform: scale(0.8); }
 .recorrido-lupa { position: absolute; z-index: 1; left: var(--lupa-izquierda, 12%); top: var(--lupa-arriba, 25%); width: var(--lupa-tamano, 8rem); height: var(--lupa-tamano, 8rem); overflow: hidden; border: 2px solid #f7f6e9; border-radius: 50%; box-shadow: 0 0 0 2px #b38f2b, 0 7px 22px rgb(0 0 0 / 0.45); pointer-events: none; background: #282b2c; }
 .recorrido-lupa > img { position: absolute; max-width: none; width: var(--detalle-ancho, 40rem); height: var(--detalle-alto, 27rem); left: var(--detalle-izquierda, -8rem); top: var(--detalle-arriba, -12rem); object-fit: cover; object-position: 42% 48%; }
 .recorrido-lupa-mira { position: absolute; inset: 50% auto auto 50%; width: 0.625rem; height: 0.625rem; transform: translate(-50%, -50%); border: 1px solid rgb(255 255 255 / 0.75); border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
 .recorrido-optica-aumento { position: absolute; right: 0.5rem; bottom: 0.5rem; z-index: 2; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 0.3rem; padding: 0.2rem 0.4rem; background: rgb(18 20 24 / 0.88); color: #fff; font-size: 0.625rem; font-weight: 600; pointer-events: none; }
-.recorrido-lupa-ayuda { margin-top: 0.625rem; color: rgb(var(--c-muted)); font-size: 0.6875rem; line-height: 1.6; }
+.recorrido-lupa-ayuda { margin-bottom: 1rem; color: rgb(var(--c-muted)); font-size: 0.6875rem; line-height: 1.6; }
 
-.recorrido-documento { flex: 1; }
+/* Piezas apiladas en la misma celda: la ficha no cambia de alto entre etapas. */
+.recorrido-pila { display: grid; }
+.recorrido-pieza { grid-area: 1 / 1; min-width: 0; }
+.recorrido-pieza:not([data-lugar='activa']) { visibility: hidden; }
+.recorrido-pila:not(.recorrido-documentos) { overflow: hidden; }
+.recorrido-documentos { flex: 1; }
+.recorrido-documento { display: flex; flex-direction: column; align-items: flex-start; }
+.recorrido-documento > :is(dl, p) { width: 100%; }
 .recorrido-documento-tipo { margin-bottom: 0.75rem; color: rgb(var(--c-muted)); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .recorrido-ingreso-datos { display: grid; gap: 0.875rem; }
 .recorrido-ingreso-datos > div { display: grid; gap: 0.2rem; padding-bottom: 0.625rem; border-bottom: 1px solid rgb(var(--c-g600) / 0.7); }
 .recorrido-ingreso-datos dt { color: rgb(var(--c-muted)); font-size: 0.6875rem; }
 .recorrido-ingreso-datos dd { font-size: 0.875rem; font-weight: 500; line-height: 1.5; }
-.recorrido-registro > span, .recorrido-aviso > span:first-child { display: block; margin-bottom: 0.5rem; color: rgb(var(--c-amber-texto)); font-size: 0.6875rem; font-weight: 600; }
-.recorrido-registro > strong { display: block; font-size: 1rem; line-height: 1.4; }
-.recorrido-registro > p, .recorrido-aviso > p { margin-top: 0.5rem; color: rgb(var(--c-muted)); font-size: 0.8125rem; line-height: 1.65; }
-.recorrido-aviso { padding-top: 0.25rem; }
-.recorrido-aviso > strong { display: block; max-width: 20rem; font-size: clamp(1.375rem, 2.5vw, 1.75rem); font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; }
-.recorrido-sello { display: inline-block; margin-top: 1.25rem; padding: 0.375rem 0.75rem; border: 2px solid rgb(var(--c-ok)); border-radius: 0.25rem; color: rgb(var(--c-ok)); font-family: ui-monospace, monospace; font-size: 1rem; font-weight: 700; letter-spacing: 0.1em; transform: rotate(-5deg); }
+.recorrido-documento-rotulo { margin-bottom: 0.5rem; color: rgb(var(--c-amber-texto)); font-size: 0.6875rem; font-weight: 600; }
+.recorrido-documento > strong { font-size: 1rem; line-height: 1.4; }
+.recorrido-documento > strong + p { margin-top: 0.5rem; color: rgb(var(--c-muted)); font-size: 0.8125rem; line-height: 1.65; }
+.recorrido-documento[data-de='cliente'] > strong { max-width: 20rem; font-size: clamp(1.375rem, 2.5vw, 1.75rem); font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; }
+.recorrido-sello { display: inline-block; margin-block: 1rem 0.875rem; padding: 0.375rem 0.75rem; border: 2px solid rgb(var(--c-ok)); border-radius: 0.25rem; color: rgb(var(--c-ok)); font-family: ui-monospace, monospace; font-size: 1rem; font-weight: 700; letter-spacing: 0.1em; transform: rotate(-5deg); }
 .recorrido-ficha-pie { margin-top: auto; padding-top: 0.875rem; border-top: 1px dashed rgb(var(--c-g500)); color: rgb(var(--c-muted)); font-size: 0.6875rem; line-height: 1.6; }
 .recorrido-ficha-figura > figcaption { margin-top: 0.75rem; color: rgb(var(--c-muted)); font-size: 0.6875rem; line-height: 1.6; }
 
@@ -74,14 +84,83 @@
 
 @media (min-width: 768px) {
   .recorrido-inicio { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); grid-template-rows: auto 1fr; grid-template-areas: 'foto entrada' 'foto escenas'; gap: 2rem clamp(2rem, 5vw, 4.5rem); }
-  .recorrido-ficha { min-height: 40rem; padding: 1.375rem; }
+  .recorrido-selector { display: none; }
+  .recorrido-ficha { padding: 1.25rem; }
   .recorrido-patente { width: 9rem; }
   .recorrido-patente strong { font-size: 1.25rem; }
-  .recorrido-optica-foto { height: 8rem; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .landing[data-pausada='false'] .recorrido-ficha-figura[data-en-vista='true'] .recorrido-documento { animation: recorrido-documento 220ms ease-out both; }
+/* En celular se lee sólo la etapa elegida, entre el selector y la ficha: así el
+   cambio siempre queda a la vista. */
+@media (max-width: 767px) {
+  .recorrido-inicio-escenas li[data-activa='false'] { display: none; }
+  .recorrido-inicio-escenas li { min-height: 9.5rem; border-top: 0; padding-top: 0; }
 }
-@keyframes recorrido-documento { from { opacity: 0.5; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-html.reducir-movimiento .recorrido-documento { animation: none !important; }
+
+/* La ficha queda fija y avanza con el scroll. Condiciones y línea de lectura (65%)
+   iguales a las de components/landing/useEtapaPorScroll.js. */
+@media (min-width: 768px) and (min-height: 660px) {
+  .recorrido-ficha-figura { position: sticky; top: 5rem; }
+  .recorrido-inicio-escenas { position: relative; gap: 0; }
+  .recorrido-inicio-escenas li { display: flex; flex-direction: column; justify-content: center; min-height: max(19rem, 54vh); border-top: 0; padding: 0 0 0 1.5rem; }
+  .recorrido-inicio-escenas li[data-activa] { border-left-color: rgb(var(--c-g600)); }
+  /* La última es más alta para que la ficha siga fija mientras cae el sello. */
+  .recorrido-inicio-escenas li:last-child { min-height: max(23rem, 66vh); }
+  .recorrido-inicio-escenas h3 { font-size: 1.375rem; }
+  .recorrido-inicio-escenas h3 > button { transition: color 200ms ease; }
+  .recorrido-inicio-texto { max-width: 30rem; font-size: 1rem; }
+
+  @supports (animation-timeline: view()) {
+    .recorrido-inicio-escenas::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; background: rgb(var(--c-amber)); transform-origin: top; animation: recorrido-avance linear both; animation-timeline: view(block 65% 35%); animation-range: cover; }
+  }
+  @supports not (animation-timeline: view()) {
+    .recorrido-inicio-escenas li[data-activa='true'] { border-left-color: rgb(var(--c-amber)); }
+  }
+}
+@keyframes recorrido-avance { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* Cambio de etapa. Todo son transiciones: si se sube antes de que terminen, vuelven
+   desde donde están. Lo que sale es rápido; lo que entra, escalonado. */
+.recorrido-ficha-estado { transition: color 300ms ease, background-color 300ms ease, border-color 300ms ease; }
+.recorrido-ficha[data-etapa='cliente'] .recorrido-ficha-estado { border-color: rgb(var(--c-ok) / 0.45); background: rgb(var(--c-ok) / 0.1); color: rgb(var(--c-ok)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reducir-movimiento) .landing .recorrido-ficha {
+    --entra: cubic-bezier(0.23, 1, 0.32, 1);
+    --camara: cubic-bezier(0.77, 0, 0.175, 1);
+
+    .recorrido-optica-original { transition: transform 900ms var(--camara); }
+    .recorrido-lupa { transition: transform 200ms var(--entra), opacity 160ms ease, visibility 0s 200ms; }
+    .recorrido-optica-aumento { transition: opacity 160ms ease, visibility 0s 160ms; }
+    &[data-etapa='mecanico'] .recorrido-lupa { transition: transform 480ms var(--entra) 560ms, opacity 240ms ease 560ms, visibility 0s 560ms; }
+    &[data-etapa='mecanico'] .recorrido-optica-aumento { transition: opacity 240ms ease 760ms, visibility 0s 760ms; }
+
+    /* Rótulo y estado giran como un contador. */
+    .recorrido-ficha-cabecera .recorrido-pieza { transition: transform 420ms var(--entra), opacity 260ms ease, visibility 0s 420ms; }
+    .recorrido-ficha-cabecera .recorrido-pieza[data-lugar='activa'] { transition: transform 420ms var(--entra), opacity 260ms ease, visibility 0s; }
+    .recorrido-ficha-cabecera .recorrido-pieza[data-lugar='antes'] { transform: translateY(-120%); opacity: 0; }
+    .recorrido-ficha-cabecera .recorrido-pieza[data-lugar='despues'] { transform: translateY(120%); opacity: 0; }
+
+    .recorrido-documento { transition: visibility 0s 180ms; }
+    .recorrido-documento[data-lugar='activa'] { transition: visibility 0s; }
+    .recorrido-documento > :not(dl, .recorrido-sello),
+    .recorrido-documento > dl > div { transition: transform 180ms ease, opacity 140ms ease; }
+    .recorrido-documento[data-lugar='antes'] > :not(dl, .recorrido-sello),
+    .recorrido-documento[data-lugar='antes'] > dl > div { transform: translateY(-1.25rem); opacity: 0; }
+    .recorrido-documento[data-lugar='despues'] > :not(dl, .recorrido-sello),
+    .recorrido-documento[data-lugar='despues'] > dl > div { transform: translateY(2.25rem); opacity: 0; }
+    .recorrido-documento[data-lugar='activa'] > :not(dl, .recorrido-sello),
+    .recorrido-documento[data-lugar='activa'] > dl > div { transition: transform 560ms var(--entra) var(--turno, 120ms), opacity 320ms ease var(--turno, 120ms); }
+    .recorrido-documento > :nth-child(2),
+    .recorrido-documento > dl > div:nth-child(1) { --turno: 170ms; }
+    .recorrido-documento > :nth-child(3),
+    .recorrido-documento > dl > div:nth-child(2) { --turno: 230ms; }
+    .recorrido-documento > :nth-child(n + 4),
+    .recorrido-documento > dl > div:nth-child(3) { --turno: 280ms; }
+
+    .recorrido-sello { transition: opacity 140ms ease; opacity: 0; }
+    .recorrido-documento[data-lugar='activa'] .recorrido-sello { opacity: 1; animation: recorrido-sellar 340ms cubic-bezier(0.3, 1.5, 0.5, 1) 620ms backwards; }
+  }
+}
+/* El sello baja sobre el papel. */
+@keyframes recorrido-sellar { from { opacity: 0; transform: rotate(4deg) scale(1.7); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }

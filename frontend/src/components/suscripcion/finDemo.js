@@ -46,7 +46,7 @@ export function fraseDemoVencida(suscripcion) {
   return `Tu demo terminó el ${fechas.termino}. Tenés hasta el ${fechas.limite} para elegir un plan.`
 }
 
-/* Frase de /suscripcion para un acceso sin cargo vigente: "Demo de Pro hasta el
+/* Frase de /suscripcion para un acceso sin cargo vigente: "Demo de Box Plus hasta el
    07/12" o "Piloto hasta el 07/12". null si es pago o si ya venció (entonces
    rigen fraseDemoVencida o fraseEstado). */
 export function fraseAccesoSinCargo(suscripcion) {

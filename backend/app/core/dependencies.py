@@ -182,7 +182,7 @@ def _es_baja_de_personal(metodo: str, ruta: str) -> bool:
     """Listar usuarios o dar de baja uno (``DELETE /users/{id}``, soft delete).
 
     Es la salida de un taller con más personal que el plan que quiere pagar
-    (p. ej. una demo de Pro vencida con 4 personas que pasa a Esencial): sin
+    (p. ej. una demo de Box Plus vencida con 4 personas que pasa a Box): sin
     esto, en solo lectura o suspendido no podía desactivar a nadie y la única
     salida era pagar el plan grande. Solo baja: crear o reactivar sigue
     bloqueado."""

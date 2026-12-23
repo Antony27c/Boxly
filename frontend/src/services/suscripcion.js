@@ -17,7 +17,9 @@ export const suscripcionService = {
   pagos: (token) => api.get(`${RECURSO}/pagos`, token),
 
   // Devuelve { init_point } de Mercado Pago para redirigir al administrador.
-  activarCobro: (token) => api.post(`${RECURSO}/cobro-automatico`, {}, token),
+  // `correo`: el de la cuenta de Mercado Pago que paga; vacío = el del administrador.
+  activarCobro: (token, correo) =>
+    api.post(`${RECURSO}/cobro-automatico`, { correo: correo?.trim() || null }, token),
 
   cancelarCobro: (token) => api.del(`${RECURSO}/cobro-automatico`, token),
 }

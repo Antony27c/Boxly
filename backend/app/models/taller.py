@@ -70,7 +70,7 @@ class Taller(Base):
         ForeignKey("planes.codigo", name="fk_talleres_plan_proximo_codigo_planes"),
         nullable=True,
     )
-    # Cómo accedió el taller: pago (suscripción normal), demo (Pro por 14 días,
+    # Cómo accedió el taller: pago (suscripción normal), demo (Box Plus por 14 días,
     # la otorga el superadmin) o piloto (plan y vencimiento a elección, con
     # motivo). El estado según el tipo lo define C2/C6 (docs/Oferta.md).
     tipo_acceso: Mapped[str] = mapped_column(

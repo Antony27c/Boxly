@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from_name: str = "Boxly Taller Mecánico"
+    # Casilla de soporte de Boxly.
+    soporte_email: str = "soporte@boxly.systems"
+    # Casilla que recibe los pedidos de demo y de planes. Vacía: van a soporte_email.
+    solicitudes_email: str = ""
     smtp_from_email: str = ""
     smtp_tls: bool = True
 
@@ -89,6 +93,10 @@ class Settings(BaseSettings):
     # Si hay una clave, se usa ese proveedor; si no, SMTP.
     resend_api_key: str = ""
     brevo_api_key: str = ""
+
+    # Bot de Telegram de Boxly (avisos automáticos). Sin las dos, la función no aparece.
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
 
     # SOLO DEMO: la contraseña inicial de cada cliente es su DNI/CUIT y no hace falta el correo
     # de verificación. Es insegura (el DNI no es secreto): apagarla antes de uso real.

@@ -52,7 +52,7 @@ export default function MenuDesplegable({ etiqueta = 'Más acciones', opciones, 
           id={id}
           role="menu"
           className={`absolute z-40 mt-1 min-w-44 animate-pop-in rounded-box border border-graphite-700 bg-graphite-800 py-1 shadow-lg ${
-            alinear === 'derecha' ? 'right-0' : 'left-0'
+            alinear === 'derecha' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'
           }`}
         >
           {visibles.map((opcion) => {

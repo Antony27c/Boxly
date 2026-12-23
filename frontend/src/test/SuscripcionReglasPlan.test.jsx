@@ -36,11 +36,11 @@ vi.mock('@/context/AuthContext', () => ({
 }))
 
 const PLANES = [
-  { codigo: 'esencial', nombre: 'Esencial', precio_mensual: 35000, max_personal: 2, activo: true,
+  { codigo: 'esencial', nombre: 'Box', precio_mensual: 35000, max_personal: 2, activo: true,
     funciones: ['gestion'] },
-  { codigo: 'pro', nombre: 'Pro', precio_mensual: 79000, max_personal: 10, activo: true,
+  { codigo: 'pro', nombre: 'Box Plus', precio_mensual: 79000, max_personal: 10, activo: true,
     funciones: ['gestion', 'whatsapp_automatico'] },
-  { codigo: 'profesional', nombre: 'Profesional', precio_mensual: 169000, max_personal: null,
+  { codigo: 'profesional', nombre: 'Box Total', precio_mensual: 169000, max_personal: null,
     activo: true, funciones: ['gestion', 'whatsapp_automatico', 'marca_propia'] },
 ]
 
@@ -86,7 +86,7 @@ describe('Suscripción: el plan elegido rige con el próximo pago', () => {
     servicio.obtener.mockResolvedValue(suscripcion({ plan_proximo: PLANES[1], proximo_monto: 79000 }))
     montar()
 
-    expect(await screen.findByText('Desde tu próximo pago: Pro')).toBeInTheDocument()
+    expect(await screen.findByText('Desde tu próximo pago: Box Plus')).toBeInTheDocument()
     expect(await screen.findByText('Desde tu próximo pago')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Seguir con este plan' }))
     const dialogo = await screen.findByRole('dialog')
@@ -137,9 +137,9 @@ describe('Suscripción: el plan elegido rige con el próximo pago', () => {
     usuarios.eliminar.mockResolvedValue({})
     montar()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Elegir Esencial' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Elegir Box' }))
     const dialogo = await screen.findByRole('dialog')
-    expect(within(dialogo).getByRole('button', { name: 'Seguir con Esencial' })).toBeDisabled()
+    expect(within(dialogo).getByRole('button', { name: 'Seguir con Box' })).toBeDisabled()
     // El admin no se ofrece a sí mismo.
     expect(await within(dialogo).findByText(/Mario Gómez/)).toBeInTheDocument()
     expect(within(dialogo).queryByText(/Ana Pérez/)).not.toBeInTheDocument()
@@ -151,7 +151,7 @@ describe('Suscripción: el plan elegido rige con el próximo pago', () => {
     fireEvent.click(within(dialogo).getAllByRole('button', { name: 'Desactivar' })[0])
     await waitFor(() => expect(usuarios.eliminar).toHaveBeenCalledWith(7, 'tok'))
     await waitFor(() =>
-      expect(within(dialogo).getByRole('button', { name: 'Seguir con Esencial' })).not.toBeDisabled(),
+      expect(within(dialogo).getByRole('button', { name: 'Seguir con Box' })).not.toBeDisabled(),
     )
   })
 })

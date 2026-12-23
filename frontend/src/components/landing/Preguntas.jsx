@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import Icono from '@/components/ui/Icono'
+import '@/styles/producto.css'
 
 // Sección "preguntas" de la landing (tarea L3, docs/Landing.md). Respuestas basadas en
 // docs/Oferta.md, docs/Suscripciones.md, docs/Plataforma.md y docs/Guia-de-uso.md.
@@ -18,7 +18,7 @@ const PREGUNTAS = [
   {
     pregunta: '¿Cómo es la demo?',
     respuesta: [
-      'Pedís la demo con el formulario de contacto. Leemos cada solicitud y, si la aprobamos, damos de alta tu taller con el plan Pro durante 14 días, sin cargo.',
+      'Pedís la demo con el formulario de contacto. Leemos cada solicitud y, si la aprobamos, damos de alta tu taller con el plan Box Plus durante 14 días, sin cargo.',
       'No es una prueba abierta: la demo arranca cuando te pasamos el acceso.',
     ],
   },
@@ -32,8 +32,8 @@ const PREGUNTAS = [
   {
     pregunta: '¿Qué diferencia hay entre los planes?',
     respuesta: [
-      'Esencial trae la gestión diaria: clientes, vehículos, turnos, órdenes con fotos, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y mensajes de WhatsApp armados para que los mandes desde tu teléfono.',
-      'Pro suma los avisos automáticos por WhatsApp y Telegram, y la facturación electrónica ARCA con un cupo mensual de facturas. Profesional suma más facturas ARCA por mes, recordatorios automáticos de service y personalización de marca.',
+      'Box trae la gestión diaria: clientes, vehículos, turnos, órdenes con fotos, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y mensajes de WhatsApp armados para que los mandes desde tu teléfono.',
+      'Box Plus suma los avisos automáticos por WhatsApp y Telegram, y la facturación electrónica ARCA con un cupo mensual de facturas. Box Total suma más facturas ARCA por mes, recordatorios automáticos de service y personalización de marca.',
       'Además, cada plan tiene un límite de personas del equipo.',
     ],
   },
@@ -41,7 +41,7 @@ const PREGUNTAS = [
     pregunta: '¿Puedo facturar con ARCA desde Boxly?',
     respuesta: [
       'Sí: emitís la factura electrónica de una reparación con una acción y tu confirmación.',
-      'Viene incluida en los planes Pro y Profesional, con distinto cupo mensual de facturas. En Esencial es un pack aparte que se paga por separado, solo si lo necesitás.',
+      'Viene incluida en los planes Box Plus y Box Total, con distinto cupo mensual de facturas. En Box es un pack aparte que se paga por separado, solo si lo necesitás.',
     ],
   },
   {
@@ -135,18 +135,12 @@ export default function Preguntas() {
       aria-labelledby="preguntas-titulo"
       className="landing-seccion scroll-mt-20"
     >
-      <div className="landing-caja">
-        <p className="landing-chip">
-          Preguntas frecuentes
-        </p>
-        <h2
-          id="preguntas-titulo"
-          className="landing-titulo mt-3"
-        >
+      <div className="landing-caja preguntas-caja">
+        <h2 id="preguntas-titulo" className="landing-titulo">
           Lo que nos preguntan los talleres
         </h2>
 
-        <div className="landing-tarjeta mt-10 max-w-3xl divide-y divide-graphite-600 !p-0 overflow-hidden">
+        <div className="preguntas-lista">
           {PREGUNTAS.map((item, i) => {
             const idBoton = `${base}-pregunta-${i}`
             const idPanel = `${base}-respuesta-${i}`
@@ -164,15 +158,10 @@ export default function Preguntas() {
                     aria-controls={idPanel}
                     onClick={() => alternar(i)}
                     onKeyDown={(evento) => moverFoco(evento, i)}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-4 px-5 py-4 text-left font-semibold text-ink transition hover:bg-graphite-700/60"
+                    className="flex min-h-[44px] w-full items-center justify-between gap-4 py-4 text-left font-semibold text-ink"
                   >
                     <span>{item.pregunta}</span>
-                    <Icono
-                      nombre="abajo"
-                      className={`h-5 w-5 text-amber-texto transition-transform duration-200 ${
-                        expandida ? 'rotate-180' : ''
-                      }`}
-                    />
+                    <span aria-hidden="true" className="tornillo" />
                   </button>
                 </h3>
                 <div
@@ -180,7 +169,7 @@ export default function Preguntas() {
                   role="region"
                   aria-labelledby={idBoton}
                   hidden={!expandida}
-                  className="space-y-3 px-5 pb-5 text-sm leading-relaxed text-muted"
+                  className="max-w-[60ch] space-y-3 pb-6 pr-9 text-[0.9375rem] leading-relaxed text-muted"
                 >
                   {item.respuesta.map((parrafo, j) => (
                     <p key={j}>{parrafo}</p>

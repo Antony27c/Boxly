@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.core.funciones import FUNCIONES
 from app.schemas.sin_dinero import SinDineroMixin
@@ -202,6 +202,12 @@ class AccesoTaller(BaseModel):
 
 
 # --- Cobro automático con Mercado Pago (docs/Suscripciones.md, S2) -------------
+
+
+class CobroAutomaticoRequest(BaseModel):
+    """Correo de la cuenta de Mercado Pago que va a pagar; sin él, el del administrador."""
+
+    correo: Optional[EmailStr] = None
 
 
 class CobroAutomaticoResponse(BaseModel):

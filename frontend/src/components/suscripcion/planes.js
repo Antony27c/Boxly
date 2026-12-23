@@ -3,7 +3,7 @@ import { esErrorDePlanExcedido } from '@/services/suscripcion'
 import { funcionesDePlan, ordenar } from '@/lib/funcionesPlan'
 import { personalExcedido } from './estados'
 
-// El plan que se recomienda y el de la demo (docs/Oferta.md: la demo es de Pro).
+// El plan que se recomienda y el de la demo (docs/Oferta.md: la demo es de Box Plus).
 export const PLAN_RECOMENDADO = 'pro'
 export const DIAS_DEMO = 14
 

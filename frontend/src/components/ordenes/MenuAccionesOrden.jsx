@@ -71,7 +71,7 @@ export default function MenuAccionesOrden({ orden, vehiculo, usuario, onEditar, 
         <ul
           id={id}
           role="menu"
-          className="absolute right-0 z-40 mt-1 min-w-44 animate-pop-in rounded-box border border-graphite-700 bg-graphite-800 py-1 shadow-lg"
+          className="absolute right-0 z-40 mt-1 min-w-44 origin-top-right animate-pop-in rounded-box border border-graphite-700 bg-graphite-800 py-1 shadow-lg"
         >
           {opciones.map((opcion) => {
             const claseColor = opcion.peligro ? 'text-danger' : 'text-ink'

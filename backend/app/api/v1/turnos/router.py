@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 
 from app.api.v1.turnos import service
 from app.core.dependencies import DbSession, PersonalUser, filtro_mecanico, require_roles
@@ -62,8 +62,9 @@ def crear_turno(
     data: TurnoCreate,
     db: DbSession,
     usuario: MostradorUser,
+    tareas: BackgroundTasks,
 ) -> TurnoResponse:
-    return service.create_turno(db, data, registrado_por=usuario)
+    return service.create_turno(db, data, registrado_por=usuario, tareas=tareas)
 
 
 @router.get(
@@ -89,8 +90,9 @@ def actualizar_turno(
     data: TurnoUpdate,
     db: DbSession,
     _: MostradorUser,
+    tareas: BackgroundTasks,
 ) -> TurnoResponse:
-    return service.update_turno(db, turno_id, data)
+    return service.update_turno(db, turno_id, data, tareas)
 
 
 @router.put(
@@ -103,8 +105,9 @@ def cambiar_estado_turno(
     data: TurnoEstadoUpdate,
     db: DbSession,
     usuario: PersonalUser,
+    tareas: BackgroundTasks,
 ) -> TurnoResponse:
-    return service.cambiar_estado(db, turno_id, data, filtro_mecanico(usuario))
+    return service.cambiar_estado(db, turno_id, data, filtro_mecanico(usuario), tareas)
 
 
 @router.delete(
@@ -116,6 +119,7 @@ def eliminar_turno(
     turno_id: int,
     db: DbSession,
     _: MostradorUser,
+    tareas: BackgroundTasks,
 ) -> MessageResponse:
-    service.delete_turno(db, turno_id)
+    service.delete_turno(db, turno_id, tareas)
     return MessageResponse(detail="Turno eliminado")

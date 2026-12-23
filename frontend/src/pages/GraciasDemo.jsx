@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Textarea from '@/components/ui/Textarea'
+import CorreoMercadoPago from '@/components/suscripcion/CorreoMercadoPago'
 import ElegirPlan from '@/components/suscripcion/ElegirPlan'
 import { fechasFinDemo, DIAS_PARA_ELEGIR } from '@/components/suscripcion/finDemo'
 import { useAuth } from '@/context/AuthContext'
@@ -131,11 +132,12 @@ function Intencion({ valor, onCambiar, deshabilitado }) {
 }
 
 export default function GraciasDemo() {
-  const { token } = useAuth()
+  const { token, usuario } = useAuth()
   const { avisar } = useToast()
   const navegar = useNavigate()
   const { suscripcion, recargar } = useSuscripcion()
   const [datos, setDatos] = useState(VACIO)
+  const [correoMp, setCorreoMp] = useState(usuario?.email ?? '')
   const [error, setError] = useState('')
   const [accion, setAccion] = useState(null) // 'enviar' | 'saltear' mientras espera
   const fechas = fechasFinDemo(suscripcion?.vence_en)
@@ -212,16 +214,20 @@ export default function GraciasDemo() {
         </p>
       </div>
 
-      {/* Cómo seguir (V2): con la demo, Pro preseleccionado y destacado. */}
+      {/* Cómo seguir (V2): con la demo, Box Plus preseleccionado y destacado. */}
       {suscripcion && (
         <section aria-labelledby="como-seguir" className="mt-6">
           <h2 id="como-seguir" className="text-lg font-semibold">
             Cómo seguir
           </h2>
+          <div className="mt-3">
+            <CorreoMercadoPago value={correoMp} onChange={setCorreoMp} />
+          </div>
           <ElegirPlan
             suscripcion={suscripcion}
             onCambio={recargar}
             antesDeIrAPagar={() => marcarEncuestaResuelta(token)}
+            correoMp={correoMp}
           />
         </section>
       )}

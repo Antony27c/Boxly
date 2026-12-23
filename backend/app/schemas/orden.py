@@ -170,6 +170,7 @@ class NotificacionResponse(BaseModel):
     id: int
     orden_id: int
     tipo: str
+    canal: str = "email"
     estado_orden: str
     destinatario: str
     asunto: str

@@ -161,7 +161,7 @@ function FormularioPlan({ plan, guardando, error, onGuardar, onCancelar }) {
         onChange={(e) => setNombre(e.target.value)}
         error={errores.nombre}
         disabled={guardando}
-        placeholder="Ej.: Pro"
+        placeholder="Ej.: Box Plus"
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

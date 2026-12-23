@@ -35,10 +35,10 @@ export default function AvisosOrden({ ordenId, avisos, puedeEnviar, onEnviado })
   return (
     <section className="space-y-3 border-t border-graphite-700 pt-4" aria-label="Avisos al cliente">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Avisos por email al cliente</h3>
+        <h3 className="font-semibold">Avisos al cliente</h3>
         {puedeEnviar && (
           <Button variante="secundario" cargando={enviando} onClick={enviar}>
-            Enviar aviso al cliente
+            Enviar aviso por email
           </Button>
         )}
       </div>
@@ -59,7 +59,8 @@ export default function AvisosOrden({ ordenId, avisos, puedeEnviar, onEnviado })
                 </div>
                 <p className="mt-1">{aviso.asunto}</p>
                 <p className="text-xs text-muted">
-                  {aviso.tipo === 'cobro' ? 'Aviso de cobro' : 'Cambio de estado'} · para {aviso.destinatario} · estado{' '}
+                  {aviso.tipo === 'cobro' ? 'Aviso de cobro' : 'Cambio de estado'} ·{' '}
+                  {aviso.canal === 'telegram' ? 'por Telegram' : `para ${aviso.destinatario}`} · estado{' '}
                   {nombreEstado(aviso.estado_orden)} ·{' '}
                   {aviso.manual ? `reenviado por ${aviso.enviado_por_nombre ?? 'el administrador'}` : 'automático'}
                 </p>

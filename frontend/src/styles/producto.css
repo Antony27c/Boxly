@@ -1,0 +1,171 @@
+/* Página Producto (Funciones, ComoFunciona, Confianza, Preguntas) y cierre con la demo. */
+.producto-inicio { padding-top: clamp(2.5rem, 5vw, 4rem); }
+.producto-titulo { max-width: 18ch; color: rgb(var(--c-ink)); font-size: clamp(2.25rem, 5vw, 3.5rem); font-weight: 700; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
+
+/* Caja de herramientas: la tapa con el título, las trabas y un cajón por rol. El metal es
+   oscuro en los dos temas, por eso la tapa y los cajones fijan sus propios colores. */
+.caja-herramientas { position: relative; margin-top: 2.25rem; border: 1px solid #0f1215; border-radius: 1.125rem; background: linear-gradient(180deg, #3a424b, #2a3037 12rem, #22272d); box-shadow: inset 0 1px rgb(255 255 255 / 0.18), 0 1.75rem 3rem -1.75rem rgb(10 13 16 / 0.65); }
+.caja-manija { position: absolute; bottom: 100%; left: 50%; width: clamp(8rem, 24vw, 13rem); height: 2rem; border: 0.75rem solid #2f363e; border-bottom: 0; border-radius: 1.125rem 1.125rem 0 0; box-shadow: inset 0 1px rgb(255 255 255 / 0.12), 0 -1px rgb(255 255 255 / 0.14); transform: translateX(-50%); }
+.caja-tapa,
+.producto-roles { --c-ink: 240 242 244; --c-muted: 190 197 206; }
+.caja-tapa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: clamp(1.5rem, 3.5vw, 2.5rem); }
+.caja-espuma { display: none; width: 100%; border-radius: 0.75rem; background: #171b1f; box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6), 0 1px rgb(255 255 255 / 0.1); }
+.caja-hueco { fill: #0a0c0e; }
+.caja-herramienta { fill: #717b86; }
+[data-activa='true'] > .caja-herramienta { fill: rgb(var(--c-amber)); transform: translate(-3px, -6px); }
+
+/* Unión entre la tapa y el cuerpo, con las dos trabas. */
+.caja-cierre { position: relative; display: flex; justify-content: space-between; height: 0.375rem; padding-inline: clamp(2rem, 12%, 8rem); background: #14181c; box-shadow: 0 1px rgb(255 255 255 / 0.12); }
+.caja-cierre span { width: 2.75rem; height: 2.25rem; margin-top: -0.9375rem; border: 1px solid #0f1215; border-radius: 0.3125rem; background: linear-gradient(180deg, #d9dde1, #8d969f 45%, #b9c0c7 55%, #777f88); box-shadow: 0 2px 4px rgb(0 0 0 / 0.45); }
+
+/* Frentes de los cajones: el dorado se desliza hasta el rol elegido. */
+.caja-cajones { padding: 1.75rem 0.625rem 0.625rem; }
+.producto-roles { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.producto-roles::before { content: ''; position: absolute; z-index: -1; top: 0; left: 0; width: 50%; height: 50%; border-radius: 0.5rem; background: rgb(var(--c-amber)); box-shadow: inset 0 1px rgb(255 255 255 / 0.45); transform: translate(calc(var(--columna) * 100%), calc(var(--fila) * 100%)); }
+.producto-roles button { position: relative; min-height: 3.75rem; padding: 0.625rem 0.5rem 1.375rem; border-radius: 0.5rem; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.45), inset 0 2px rgb(255 255 255 / 0.07); color: rgb(var(--c-ink)); font-size: 0.9375rem; font-weight: 650; }
+.producto-roles button::after { content: ''; position: absolute; bottom: 0.625rem; left: 50%; width: min(5rem, 50%); height: 0.375rem; border-radius: 1rem; background: linear-gradient(180deg, #aab2ba, #6d7680); box-shadow: 0 2px 2px rgb(0 0 0 / 0.4); transform: translateX(-50%); }
+.producto-roles button[aria-selected='true'] { color: rgb(var(--c-sobre-amber)); }
+.producto-roles button[aria-selected='true']::after { background: linear-gradient(180deg, #4a3d12, #2c250d); box-shadow: 0 1px rgb(255 255 255 / 0.35); }
+
+/* El cajón abierto, con los colores del tema. */
+.producto-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 0.5rem; padding: clamp(1.25rem, 3.5vw, 2.5rem) clamp(1rem, 3vw, 2rem); border-radius: 0.625rem; background: rgb(var(--c-g900)); box-shadow: inset 0 0.5rem 0.75rem -0.5rem rgb(0 0 0 / 0.4); }
+.producto-panel[hidden] { display: none; }
+.producto-resumen { max-width: 32ch; font-size: 1.3125rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.02em; text-wrap: balance; }
+.producto-lista ul { margin-top: 1.25rem; }
+.producto-lista li { padding-block: 0.875rem; border-top: 1px solid rgb(var(--c-g600)); }
+.producto-lista h3,
+.seguridad-puntos h3,
+.pasos-lista h3 { font-size: 1rem; font-weight: 650; }
+.producto-lista li p,
+.seguridad-puntos p,
+.pasos-lista p { margin-top: 0.25rem; max-width: 56ch; color: rgb(var(--c-muted)); font-size: 0.9375rem; line-height: 1.55; }
+.producto-enlace { display: inline-flex; align-items: center; gap: 0.375rem; margin-top: 1rem; padding-block: 0.375rem; color: rgb(var(--c-amber-texto)); font-size: 0.9375rem; font-weight: 600; text-decoration: underline transparent; text-underline-offset: 0.25em; transition: text-decoration-color 160ms ease; }
+.producto-pantalla { width: 100%; max-width: 27rem; margin-inline: auto; }
+
+.producto-atajos { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin-top: 2.5rem; color: rgb(var(--c-muted)); font-size: 0.875rem; }
+.producto-atajos a { padding-block: 0.625rem; color: rgb(var(--c-ink)); font-weight: 600; text-decoration: underline rgb(var(--c-g500)); text-underline-offset: 0.3em; }
+
+/* Del turno a la entrega: la orden sobre la foto queda fija mientras se leen los pasos. */
+.pasos-taller { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+.pasos-escena { position: relative; isolation: isolate; align-self: start; overflow: clip; padding: 4.5rem 1rem 1rem; border-radius: 1rem; }
+.pasos-escena > img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.75) brightness(0.8); }
+/* Broche de portapapeles que sujeta la orden. */
+.pasos-escena .vista-previa-miniatura::before,
+.pasos-escena .vista-previa-miniatura::after { content: ''; position: absolute; z-index: 1; left: 50%; transform: translateX(-50%); }
+.pasos-escena .vista-previa-miniatura::before { top: -1.125rem; width: 7.5rem; height: 1.625rem; border-radius: 0.375rem 0.375rem 0.1875rem 0.1875rem; background: linear-gradient(180deg, #e2e5e8, #8f979f 60%, #b5bcc3); box-shadow: 0 2px 5px rgb(0 0 0 / 0.5); }
+.pasos-escena .vista-previa-miniatura::after { top: -2rem; width: 2.75rem; height: 1.5rem; border: 0.3125rem solid #a4acb4; border-bottom: 0; border-radius: 1rem 1rem 0 0; }
+.pasos-escena .vista-previa-pie { color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+.pasos-lista { margin-top: 1.75rem; }
+.pasos-lista li { position: relative; min-height: 6.5rem; padding: 0.25rem 0 1.75rem 3.5rem; }
+.pasos-lista li:last-child { min-height: 0; padding-bottom: 0; }
+.pasos-lista li:not(:last-child)::before,
+.pasos-lista li:not(:last-child)::after { content: ''; position: absolute; top: 2.25rem; bottom: 0; left: calc(1.125rem - 1px); width: 2px; background: rgb(var(--c-g600)); }
+.pasos-lista li:not(:last-child)::after { background: rgb(var(--c-amber)); transform-origin: top; }
+.pasos-numero { position: absolute; top: 0; left: 0; display: grid; width: 2.25rem; height: 2.25rem; place-items: center; isolation: isolate; border-radius: 50%; background: rgb(var(--c-g500)); color: rgb(var(--c-sobre-amber)); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Una tuerca dorada sobre su arandela. */
+.pasos-numero::before { content: ''; position: absolute; z-index: -1; inset: 2px; background: rgb(var(--c-amber)); clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%); }
+
+/* Seguridad: lo que ve el taller y lo que ve Boxly. */
+.seguridad-principal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+.seguridad-puntos { display: grid; gap: 1.75rem 2.5rem; margin-top: clamp(2.5rem, 5vw, 4rem); padding-top: 2rem; border-top: 1px solid rgb(var(--c-g600)); }
+.soporte-demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.soporte-ficha { position: relative; display: flex; flex-direction: column; padding: 1.25rem; border: 1px solid rgb(var(--c-g600)); border-radius: 0.875rem; background: rgb(var(--c-g800)); }
+/* Agujero para colgarla en el tablero, como la tarjeta de una llave. */
+.soporte-ficha::after { content: ''; position: absolute; top: 1.125rem; right: 1.125rem; width: 1rem; height: 1rem; border: 3px solid rgb(var(--c-g500)); border-radius: 50%; background: rgb(var(--c-g900)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5); }
+.soporte-ficha--boxly { background: rgb(var(--c-g900)); }
+.soporte-titulo { display: flex; align-items: center; gap: 0.5rem; font-weight: 650; }
+.soporte-ficha dl { flex: 1; margin-block: 0.75rem 1rem; }
+.soporte-ficha dl > div { padding-block: 0.5rem; }
+.soporte-ficha dt { color: rgb(var(--c-muted)); font-size: 0.75rem; }
+.soporte-ficha dd { min-height: 1.5rem; font-size: 0.9375rem; font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.soporte-ficha dd[data-oculto='true'] { height: 0.75rem; min-height: 0; margin-block: 0.375rem; max-width: 8.5rem; border-radius: 0.1875rem; background: repeating-linear-gradient(-45deg, rgb(var(--c-g600)) 0 5px, transparent 5px 9px); }
+.soporte-estado { display: grid; min-height: 2.75rem; align-items: center; color: rgb(var(--c-muted)); font-size: 0.875rem; }
+.soporte-ficha .landing-boton { min-height: 2.75rem; padding-inline: 0.75rem; }
+.soporte-nota { color: rgb(var(--c-muted)); font-size: 0.75rem; }
+
+.preguntas-caja { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem 4rem; }
+.preguntas-lista > div { border-top: 1px solid rgb(var(--c-g600)); }
+.preguntas-lista > div:last-child { border-bottom: 1px solid rgb(var(--c-g600)); }
+
+/* Tornillo Phillips: gira al abrir la respuesta y la cruz pasa de + a ×. */
+.tornillo { position: relative; flex-shrink: 0; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: linear-gradient(145deg, #dfe3e7, #87909a); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25), 0 1px 2px rgb(0 0 0 / 0.35); }
+.tornillo::before { content: ''; position: absolute; inset: 0.375rem; background: linear-gradient(#23282e, #23282e) center / 100% 0.1875rem no-repeat, linear-gradient(#23282e, #23282e) center / 0.1875rem 100% no-repeat; }
+[aria-expanded='true'] > .tornillo { background: rgb(var(--c-amber)); }
+[aria-expanded='true'] > .tornillo::before { transform: rotate(225deg); }
+
+/* Cierre: la foto es oscura en los dos temas, así que el texto va siempre claro. */
+.cierre-demo { position: relative; isolation: isolate; overflow: clip; padding-block: clamp(4rem, 9vw, 7rem); background: #14181b; color: #fff; }
+.cierre-demo > img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; filter: grayscale(0.6); }
+.cierre-demo::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(14 17 20 / 0.94) 20%, rgb(14 17 20 / 0.55)); }
+.cierre-demo::after { content: ''; position: absolute; inset: 0 0 auto; height: 0.625rem; background: repeating-linear-gradient(-45deg, rgb(var(--c-amber)) 0 14px, #1c2024 14px 28px); }
+.cierre-demo h2 { max-width: 16ch; font-size: clamp(2rem, 4.5vw, 3.25rem); font-weight: 700; line-height: 1.06; letter-spacing: -0.035em; text-wrap: balance; }
+.cierre-demo p { margin-top: 1rem; color: rgb(255 255 255 / 0.82); }
+.cierre-demo .landing-caja > div { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .producto-enlace:hover { text-decoration-color: currentColor; }
+  .producto-atajos a:hover { text-decoration-color: rgb(var(--c-amber)); }
+  .preguntas-lista button:hover { color: rgb(var(--c-amber-texto)); }
+}
+
+/* Angosto: la pantalla va pegada a las pestañas, así se ve qué cambia al elegir. */
+@media (max-width: 959px) {
+  .producto-pantalla { order: -1; }
+}
+
+@media (max-width: 479px) {
+  .caja-cajones { padding-inline: 0.375rem; padding-bottom: 0.375rem; }
+  .producto-pantalla { width: auto; margin-inline: -0.625rem; }
+}
+@media (min-width: 480px) {
+  .soporte-demo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .soporte-nota { grid-column: 1 / -1; }
+}
+
+@media (min-width: 640px) {
+  .producto-roles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .producto-roles::before { width: 25%; height: 100%; transform: translateX(calc(var(--i) * 100%)); }
+  .seguridad-puntos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pasos-escena { padding: 7rem 2rem 1.25rem; }
+}
+
+@media (min-width: 960px) {
+  .caja-tapa { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); }
+  .caja-espuma { display: block; }
+  .producto-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; align-items: start; }
+  .pasos-taller { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4.5rem; }
+  .seguridad-principal { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 4rem; }
+  .preguntas-caja { grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr); }
+}
+@media (min-width: 960px) and (min-height: 660px) {
+  .pasos-escena,
+  .preguntas-caja > h2 { position: sticky; top: 5.5rem; align-self: start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reducir-movimiento) {
+    .producto-roles::before { transition: transform 320ms cubic-bezier(0.77, 0, 0.175, 1); }
+    .producto-roles button { transition: color 200ms ease; }
+    .caja-herramienta { transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), fill 200ms ease; }
+    .producto-panel:not([hidden]) {
+      .producto-lista { animation: producto-aparecer 260ms ease-out; }
+      .producto-pantalla { animation: producto-pantalla 460ms cubic-bezier(0.23, 1, 0.32, 1); }
+    }
+    .soporte-ficha--boxly[data-acceso='true'] dd { animation: producto-revelar 420ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+    .soporte-ficha--boxly dl > div:nth-child(2) dd { animation-delay: 60ms; }
+    .soporte-ficha--boxly dl > div:nth-child(3) dd { animation-delay: 120ms; }
+    .soporte-ficha--boxly dl > div:nth-child(4) dd { animation-delay: 180ms; }
+    .tornillo::before { transition: transform 420ms cubic-bezier(0.77, 0, 0.175, 1); }
+    .preguntas-lista [role='region']:not([hidden]) { animation: producto-respuesta 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+    /* La línea entre pasos se completa a medida que se baja. */
+    @supports (animation-timeline: view()) {
+      .pasos-lista li:not(:last-child)::after { animation: producto-linea linear both; animation-timeline: view(); animation-range: cover 35% cover 60%; }
+    }
+  }
+}
+
+@keyframes producto-aparecer { from { opacity: 0; } }
+@keyframes producto-pantalla { from { opacity: 0; transform: translateX(1.75rem); } }
+@keyframes producto-revelar { from { clip-path: inset(0 100% 0 0); } }
+@keyframes producto-respuesta { from { opacity: 0; transform: translateY(-0.375rem); } }
+@keyframes producto-linea { from { transform: scaleY(0); } }

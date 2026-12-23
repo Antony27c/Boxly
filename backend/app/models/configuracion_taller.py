@@ -33,6 +33,9 @@ class ConfiguracionTaller(Base):
     hora_cierre: Mapped[str] = mapped_column(String(5), nullable=False, default="18:00")
     mensaje_portal: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     pie_ticket: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    # Marca propia (app/core/marca.py): "#rrggbb" y nombre del archivo en uploads/logos.
+    marca_color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+    marca_logo: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     dias_garantia: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
     actualizado_en: Mapped[Optional[datetime]] = mapped_column(
         FechaHoraUTC(), onupdate=func.now(), nullable=True

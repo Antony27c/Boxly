@@ -34,7 +34,7 @@ from app.db.base import Base
 from app.db.tipos import FechaHoraUTC
 
 PLAN_POR_DEFECTO = "esencial"
-# Demo comercial: plan Pro por DIAS_DEMO días, otorgada por el superadmin
+# Demo comercial: plan Box Plus por DIAS_DEMO días, otorgada por el superadmin
 # (docs/Oferta.md). El alta con tipo de acceso llega en C2.
 PLAN_DEMO = "pro"
 DIAS_DEMO = 14
@@ -103,10 +103,10 @@ FUNCIONES_PROFESIONAL = (
 )
 
 PLANES_INICIALES = (
-    # Esencial con 2 personas: decisión del dueño para empujar hacia Pro.
-    ("esencial", "Esencial", Decimal("35000.00"), 2, list(FUNCIONES_ESENCIAL)),
-    ("pro", "Pro", Decimal("79000.00"), 10, list(FUNCIONES_PRO)),
-    ("profesional", "Profesional", Decimal("169000.00"), None, list(FUNCIONES_PROFESIONAL)),
+    # Box con 2 personas: decisión del dueño para empujar hacia Box Plus.
+    ("esencial", "Box", Decimal("35000.00"), 2, list(FUNCIONES_ESENCIAL)),
+    ("pro", "Box Plus", Decimal("79000.00"), 10, list(FUNCIONES_PRO)),
+    ("profesional", "Box Total", Decimal("169000.00"), None, list(FUNCIONES_PROFESIONAL)),
 )
 
 
@@ -115,7 +115,7 @@ class AdicionalTaller(Base):
 
     Es dato de la plataforma sobre el taller (como AccesoSoporte): tiene
     ``taller_id`` explícito y no usa TallerMixin. Hoy solo existe ``arca``
-    (facturación electrónica como adicional del plan Esencial); el superadmin
+    (facturación electrónica como adicional del plan Box); el superadmin
     los activa y les fija vigencia. Precio y cupo siguen pendientes.
     """
 

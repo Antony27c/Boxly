@@ -48,8 +48,8 @@ describe('personal contra el cupo y frases de demo o piloto vigentes', () => {
   })
 
   it('fraseAccesoSinCargo distingue demo y piloto vigentes', () => {
-    const base = { estado: 'al_dia', vence_en: '2026-12-07', plan: { nombre: 'Pro' } }
-    expect(fraseAccesoSinCargo({ ...base, tipo_acceso: 'demo' })).toBe('Demo de Pro hasta el 07/12')
+    const base = { estado: 'al_dia', vence_en: '2026-12-07', plan: { nombre: 'Box Plus' } }
+    expect(fraseAccesoSinCargo({ ...base, tipo_acceso: 'demo' })).toBe('Demo de Box Plus hasta el 07/12')
     expect(fraseAccesoSinCargo({ ...base, tipo_acceso: 'piloto' })).toBe('Piloto hasta el 07/12')
     expect(fraseAccesoSinCargo({ ...base, tipo_acceso: 'pago' })).toBeNull()
     expect(fraseAccesoSinCargo({ ...base, tipo_acceso: 'demo', estado: 'solo_lectura' })).toBeNull()

@@ -52,11 +52,11 @@ def _validar_pixeles(imagen: Image.Image) -> None:
         )
 
 
-def procesar(contenido: bytes) -> tuple[bytes, str]:
+def procesar(contenido: bytes, max_lado: int = MAX_LADO_PX) -> tuple[bytes, str]:
     """Valida y normaliza una imagen subida.
 
     Devuelve ``(bytes, extension)`` con la imagen re-encodeada: sin EXIF ni
-    GPS, con el lado máximo acotado a ``MAX_LADO_PX`` y en JPEG (o PNG si
+    GPS, con el lado máximo acotado a ``max_lado`` y en JPEG (o PNG si
     tiene transparencia). Lanza HTTPException 413 si pesa más de 5 MB o
     tiene más de ``MAX_PIXELES``, o 400 si no se puede decodificar como
     imagen JPG, PNG o WEBP.
@@ -81,7 +81,7 @@ def procesar(contenido: bytes) -> tuple[bytes, str]:
                 )
             # Sin load() previo: thumbnail decodifica él mismo y, en JPEG,
             # usa draft() para decodificar ya reducido.
-            imagen.thumbnail((MAX_LADO_PX, MAX_LADO_PX))
+            imagen.thumbnail((max_lado, max_lado))
             salida = BytesIO()
             if _tiene_transparencia(imagen):
                 if imagen.mode != "RGBA":

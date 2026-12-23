@@ -113,7 +113,7 @@ const DETALLE_SUSPENDIDO = {
 
 // La sección Suscripción pide su propio recurso (S5 + C3).
 const SUSCRIPCION = {
-  plan: { codigo: 'pro', nombre: 'Pro', precio_mensual: 30000, max_personal: 10, activo: true },
+  plan: { codigo: 'pro', nombre: 'Box Plus', precio_mensual: 30000, max_personal: 10, activo: true },
   vence_en: '2026-12-15',
   estado: 'al_dia',
   dias_para_vencer: 22,

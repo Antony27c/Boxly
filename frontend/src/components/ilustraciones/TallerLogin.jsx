@@ -6,7 +6,7 @@ for (let fila = 0; fila < 10; fila++) {
   for (let col = 0; col < 11; col++) AGUJEROS.push([24 + col * 10.4, 24 + fila * 10])
 }
 
-export default function TallerLogin({ className = 'w-full max-w-sm', titulo, detallado = false }) {
+export default function TallerLogin({ className = 'w-full max-w-sm', titulo }) {
   return (
     <svg
       viewBox="0 0 360 200"
@@ -69,13 +69,6 @@ export default function TallerLogin({ className = 'w-full max-w-sm', titulo, det
         className="taller-auto-carroceria fill-graphite-600 stroke-graphite-500"
       />
       <path d="M234 84l12-13h18v13ZM270 84v-13h11q2 0 3.5 1.5l11 11.5Z" className="fill-graphite-800" />
-      {detallado && (
-        <g fill="none" stroke="#49575e" strokeWidth="1" strokeLinejoin="round">
-          <path d="M226 87h59l16 4 12 1M248 86l-1 17h21l1-17m4 17h12M194 101h10m100 0h10" />
-          <path d="M251 90h4m17 0h4" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M194 95h8l3-2m99-3 8 1.5" stroke="#dfbd68" strokeWidth="1.6" />
-        </g>
-      )}
       <rect x="191" y="93" width="6" height="3" rx="1" className="fill-amber" />
       <circle cx="218" cy="108" r="11" strokeWidth="2" className="fill-graphite-900 stroke-graphite-500" />
       <circle cx="218" cy="108" r="4" className="fill-graphite-500" />

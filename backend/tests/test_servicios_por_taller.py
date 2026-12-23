@@ -340,7 +340,7 @@ def test_respaldo_del_taller2_no_tiene_filas_del_taller1(api, datos):
     assert sorted(csvs) == sorted(
         [
             "usuarios.csv", "clientes.csv", "vehiculos.csv", "ordenes.csv",
-            "detalles_orden.csv", "historial_estado.csv", "repuestos.csv",
+            "detalles_orden.csv", "historial_estado.csv", "repuestos.csv", "recordatorios_service.csv",
             "turnos.csv", "pagos.csv", "horarios_mecanico.csv",
             "configuracion_taller.csv",
         ]

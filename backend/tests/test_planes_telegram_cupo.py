@@ -1,4 +1,4 @@
-"""Telegram automático en Pro y Profesional, y cupo de facturas ARCA por plan
+"""Telegram automático en Box Plus y Box Total, y cupo de facturas ARCA por plan
 (docs/Oferta.md, secciones 1 y 4; tarea PL1)."""
 
 import json
@@ -78,7 +78,7 @@ def test_pro_y_profesional_traen_telegram_y_esencial_no(api, headers):
     assert "telegram_automatico" in planes["pro"]["funciones"]
     assert "telegram_automatico" in planes["profesional"]["funciones"]
     assert "telegram_automatico" not in planes["esencial"]["funciones"]
-    # Profesional hereda todo lo de Pro.
+    # Box Total hereda todo lo de Box Plus.
     assert set(planes["pro"]["funciones"]) <= set(planes["profesional"]["funciones"])
 
 
@@ -102,7 +102,7 @@ def test_superadmin_edita_el_cupo_de_facturas(api, headers):
     assert _cupo_guardado("pro") == 50
 
     # Editar otro campo no toca el cupo.
-    r = api.put(f"{RUTA_PLANES}/pro", headers=headers["sa"], json={"nombre": "Pro"})
+    r = api.put(f"{RUTA_PLANES}/pro", headers=headers["sa"], json={"nombre": "Box Plus"})
     assert r.json()["cupo_facturas_arca"] == 50
 
     # null explícito lo vuelve a dejar pendiente.
@@ -172,7 +172,7 @@ def test_migracion_suma_telegram_sin_pisar_ediciones_y_baja(tmp_path):
     alembic("upgrade", "c7d4e8f2a1b9")
     motor = create_engine(url)
     try:
-        # Ediciones previas del superadmin: Pro sin ARCA y Esencial con marca propia.
+        # Ediciones previas del superadmin: Box Plus sin ARCA y Box con marca propia.
         with motor.begin() as con:
             con.execute(
                 text("UPDATE planes SET funciones = :f WHERE codigo = 'pro'"),

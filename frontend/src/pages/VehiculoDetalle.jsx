@@ -8,6 +8,7 @@ import Loader from '@/components/ui/Loader'
 import Patente from '@/components/ui/Patente'
 import Vacio from '@/components/ui/Vacio'
 import LibretaService from '@/components/vehiculos/LibretaService'
+import ProximosServices from '@/components/vehiculos/ProximosServices'
 import { useAuth } from '@/context/AuthContext'
 import useRecurso from '@/hooks/useRecurso'
 import { ROLES_MOSTRADOR, tieneAcceso } from '@/routes/navegacion'
@@ -206,6 +207,8 @@ export default function VehiculoDetalle() {
           )}
         </Panel>
       </div>
+
+      <ProximosServices vehiculoId={vehiculo.id} puedeEditar={esMostrador} />
 
       <section className="mt-8">
         <h2 className="font-semibold">Libreta de service</h2>

@@ -9,14 +9,14 @@ export { etiquetaFuncion }
 export const PLANES_RESPALDO = [
   {
     codigo: 'esencial',
-    nombre: 'Esencial',
+    nombre: 'Box',
     precio_mensual: null,
     max_personal: 3,
     funciones: ['gestion', 'whatsapp_manual'],
   },
   {
     codigo: 'pro',
-    nombre: 'Pro',
+    nombre: 'Box Plus',
     precio_mensual: null,
     max_personal: 10,
     funciones: [
@@ -29,7 +29,7 @@ export const PLANES_RESPALDO = [
   },
   {
     codigo: 'profesional',
-    nombre: 'Profesional',
+    nombre: 'Box Total',
     precio_mensual: null,
     max_personal: null,
     funciones: [

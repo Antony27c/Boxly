@@ -23,11 +23,11 @@ const VACIO = {
 const MAX = { nombre: 120, persona: 80, email: 254, motivo: 500 }
 
 /* Tipo de acceso del taller (docs/Oferta.md §4, API de C2):
-   - demo: plan Pro durante 14 días, lo fuerza el backend.
+   - demo: plan Box Plus durante 14 días, lo fuerza el backend.
    - piloto: plan y fecha de fin a elección del superadmin, con motivo.
    - pago: el taller paga su suscripción; solo hace falta elegir el plan. */
 const TIPOS_ACCESO = [
-  { valor: 'demo', texto: 'Demo (plan Pro, 14 días)' },
+  { valor: 'demo', texto: 'Demo (plan Box Plus, 14 días)' },
   { valor: 'piloto', texto: 'Piloto sin cargo' },
   { valor: 'pago', texto: 'Pago' },
 ]

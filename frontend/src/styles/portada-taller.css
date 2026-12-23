@@ -145,13 +145,13 @@
     animation: portada-abrir 1050ms cubic-bezier(0.18, 0.7, 0.3, 1) both paused;
   }
 
-  html:not(.reducir-movimiento) .landing[data-pausada="false"] #inicio[data-en-vista="true"]::before,
-  html:not(.reducir-movimiento) .landing[data-pausada="false"] #inicio[data-en-vista="true"] .portada-entrega::after {
+  html:not(.reducir-movimiento) .landing #inicio[data-en-vista="true"]::before,
+  html:not(.reducir-movimiento) .landing #inicio[data-en-vista="true"] .portada-entrega::after {
     animation-play-state: running;
   }
 
   @supports (animation-timeline: scroll()) {
-    html:not(.reducir-movimiento) .landing:has(#inicio)[data-pausada="false"] > header::after {
+    html:not(.reducir-movimiento) .landing:has(#inicio) > header::after {
       content: '';
       position: absolute;
       inset: auto 0 -1px;

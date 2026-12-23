@@ -1,77 +1,82 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Hero from '@/components/landing/Hero'
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
+const celular = () => document.querySelector('.taller-vivo-celular')
+const boton = (nombre) => screen.getByRole('button', { name: nombre })
+// Etapas y autos en el orden en que se leen.
+const tablero = () => within(document.querySelector('.taller-vivo-lista')).getAllByRole('listitem')
+  .map((fila) => fila.dataset.auto ?? fila.textContent)
 
-describe('Demo de la orden en la landing', () => {
-  it('sincroniza las tres etapas con el parte, el elevador y el portal', () => {
+describe('Demo del taller en la portada', () => {
+  it('avanza un auto de etapa en etapa y le avisa a su dueño', () => {
     render(<Hero />)
-    const estacion = screen.getByRole('region', { name: 'Demostración de una orden de trabajo' })
-    const demo = within(estacion)
-    const portal = demo.getByRole('status')
-    function comprobar(id, titulo, parte, aviso) {
-      expect(estacion).toHaveAttribute('data-etapa', id)
-      expect(demo.getByRole('listitem', { current: 'step' })).toHaveTextContent(titulo)
-      expect(demo.getByRole('button', { name: titulo, pressed: true })).toBeInTheDocument()
-      expect(demo.getByText(parte)).toBeInTheDocument()
-      expect(portal).toHaveTextContent(aviso)
-    }
-    comprobar('diagnostico', 'En diagnóstico', /revisa los frenos/, 'Tu auto está en diagnóstico')
-    fireEvent.click(demo.getByRole('button', { name: 'Ingresado' }))
-    comprobar('ingresado', 'Ingresado', /ruido al frenar/, 'Recibimos tu auto')
-    fireEvent.click(demo.getByRole('button', { name: 'Marcar como listo' }))
-    comprobar('listo', 'Listo', /Pastillas cambiadas/, 'Tu auto está listo')
-    fireEvent.click(demo.getByRole('button', { name: 'Reiniciar ejemplo' }))
-    comprobar('diagnostico', 'En diagnóstico', /revisa los frenos/, 'Tu auto está en diagnóstico')
+    expect(tablero()).toEqual(['Ingresado2', 'cronos', 'gol', 'En diagnóstico1', 'peugeot', 'Listo1', 'hilux'])
+    expect(celular()).toHaveTextContent('Recibimos tu auto')
+
+    fireEvent.click(boton('Avanzar Fiat Cronos a En diagnóstico'))
+    expect(tablero()).toEqual(['Ingresado1', 'gol', 'En diagnóstico2', 'cronos', 'peugeot', 'Listo1', 'hilux'])
+    expect(celular()).toHaveTextContent('Lo estamos revisando')
+    expect(screen.getByRole('status')).toHaveTextContent('Fiat Cronos pasó a En diagnóstico. Aviso a Juan')
+    expect(boton('Avanzar Fiat Cronos a Listo')).toHaveFocus()
+
+    fireEvent.click(boton('Avanzar Peugeot 208 a Listo'))
+    expect(celular()).toHaveTextContent('Hola, Marta')
+    expect(celular()).toHaveTextContent('Tu auto está listo')
+    // Ya no tiene botón propio: el foco queda en un control que sí existe.
+    expect(boton('Reiniciar')).toHaveFocus()
   })
 
-  it('conserva la posición al pausar, salir de vista o invertir la maniobra', () => {
-    let observar
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(callback) { observar = callback }
-      observe() {}
-      disconnect() {}
+  it('se puede reiniciar', () => {
+    render(<Hero />)
+    expect(boton('Reiniciar')).toBeDisabled()
+    fireEvent.click(boton('Avanzar VW Gol a En diagnóstico'))
+    fireEvent.click(boton('Reiniciar'))
+    expect(tablero()).toEqual(['Ingresado2', 'cronos', 'gol', 'En diagnóstico1', 'peugeot', 'Listo1', 'hilux'])
+    expect(boton('Avanzar Fiat Cronos a En diagnóstico')).toHaveFocus()
+  })
+
+  describe('primer avance automático', () => {
+    let mostrar
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(aviso) { mostrar = (isIntersecting) => aviso([{ isIntersecting }]) }
+        observe() {}
+        disconnect() {}
+      })
     })
-    const pausaMotor = vi.fn()
-    const movimiento = { pause: pausaMotor, play: vi.fn(), cancel: vi.fn(), currentTime: 0 }
-    const animate = vi.fn(() => movimiento)
-    const prototipo = Object.getPrototypeOf(document.createElementNS('http://www.w3.org/2000/svg', 'g'))
-    const original = Object.getOwnPropertyDescriptor(prototipo, 'animate')
-    Object.defineProperty(prototipo, 'animate', { configurable: true, value: animate })
-    try {
-      const vista = render(<Hero pausada={false} />)
-      act(() => observar([{ isIntersecting: true, intersectionRatio: 1 }]))
-      expect(movimiento.playbackRate).toBe(1)
-      movimiento.currentTime = 700
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+      document.documentElement.classList.remove('reducir-movimiento')
+    })
+    const esperar = () => act(() => vi.advanceTimersByTime(5000))
 
-      vista.rerender(<Hero pausada />)
-      expect(pausaMotor).toHaveBeenCalled()
-      expect(movimiento.currentTime).toBe(700)
-      fireEvent.click(screen.getByRole('button', { name: 'Listo', exact: true }))
-      expect(movimiento.currentTime).toBe(700)
-      vista.rerender(<Hero pausada={false} />)
-      expect(movimiento.playbackRate).toBe(-1)
+    it('el Cronos avanza solo una vez cuando se ve la demo, sin anunciarlo ni mover el foco', () => {
+      render(<Hero />)
+      esperar()
+      expect(celular()).toHaveTextContent('Recibimos tu auto')
+      mostrar(true)
+      esperar()
+      expect(celular()).toHaveTextContent('Lo estamos revisando')
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(document.body).toHaveFocus()
+    })
 
-      pausaMotor.mockClear()
-      act(() => observar([{ isIntersecting: false, intersectionRatio: 0 }]))
-      expect(pausaMotor).toHaveBeenCalled()
-      expect(movimiento.currentTime).toBe(700)
-      movimiento.play.mockClear()
-      fireEvent.click(screen.getByRole('button', { name: 'En diagnóstico' }))
-      expect(movimiento.play).not.toHaveBeenCalled()
-      act(() => observar([{ isIntersecting: true, intersectionRatio: 1 }]))
-      expect(movimiento.playbackRate).toBe(1)
-      expect(movimiento.play).toHaveBeenCalled()
-      expect(animate).toHaveBeenCalledTimes(1)
+    it('no avanza si la persona ya tocó la demo ni con "Reducir movimiento"', () => {
+      const vista = render(<Hero />)
+      mostrar(true)
+      fireEvent.pointerDown(screen.getByRole('region'))
+      esperar()
+      expect(celular()).toHaveTextContent('Recibimos tu auto')
       vista.unmount()
-      expect(movimiento.cancel).toHaveBeenCalled()
-    } finally {
-      if (original) Object.defineProperty(prototipo, 'animate', original)
-      else delete prototipo.animate
-    }
+
+      document.documentElement.classList.add('reducir-movimiento')
+      render(<Hero />)
+      mostrar(true)
+      esperar()
+      expect(celular()).toHaveTextContent('Recibimos tu auto')
+    })
   })
 })

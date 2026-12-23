@@ -16,7 +16,7 @@ def _to_response(vehiculo) -> VehiculoResponse:
     return respuesta
 
 
-def _get_or_404(db: Session, vehiculo_id: int, mecanico_id: int | None = None):
+def obtener_o_404(db: Session, vehiculo_id: int, mecanico_id: int | None = None):
     vehiculo = repository.get_by_id(db, vehiculo_id)
     if vehiculo is None or (
         mecanico_id is not None
@@ -66,13 +66,13 @@ def list_vehiculos(
 def get_vehiculo(
     db: Session, vehiculo_id: int, mecanico_id: int | None = None
 ) -> VehiculoResponse:
-    return _to_response(_get_or_404(db, vehiculo_id, mecanico_id))
+    return _to_response(obtener_o_404(db, vehiculo_id, mecanico_id))
 
 
 def historial_ordenes(
     db: Session, vehiculo_id: int, mecanico_id: int | None = None
 ) -> list[OrdenResponse]:
-    _get_or_404(db, vehiculo_id, mecanico_id)
+    obtener_o_404(db, vehiculo_id, mecanico_id)
     ordenes = repository.list_ordenes(db, vehiculo_id, mecanico_id=mecanico_id)
     # `mecanico_id` viene de filtro_mecanico: solo está para el mecánico, que no
     # ve dinero. La marca va sobre la respuesta ya validada y no sobre el ORM:
@@ -95,7 +95,7 @@ def create_vehiculo(db: Session, data: VehiculoCreate) -> VehiculoResponse:
 def update_vehiculo(
     db: Session, vehiculo_id: int, data: VehiculoUpdate
 ) -> VehiculoResponse:
-    vehiculo = _get_or_404(db, vehiculo_id)
+    vehiculo = obtener_o_404(db, vehiculo_id)
 
     payload = data.model_dump(exclude_unset=True)
     if "cliente_id" in payload:
@@ -107,7 +107,7 @@ def update_vehiculo(
 
 
 def delete_vehiculo(db: Session, vehiculo_id: int) -> None:
-    vehiculo = _get_or_404(db, vehiculo_id)
+    vehiculo = obtener_o_404(db, vehiculo_id)
 
     if repository.contar_ordenes(db, vehiculo.id):
         raise HTTPException(

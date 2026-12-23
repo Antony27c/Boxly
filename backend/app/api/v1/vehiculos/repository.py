@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.cliente import Cliente
 from app.models.orden import Orden
+from app.models.recordatorio_service import RecordatorioService
 from app.models.turno import Turno
 from app.models.vehiculo import Vehiculo
 from app.schemas.paginacion import ParametrosPagina, aplicar, contar
@@ -116,5 +117,10 @@ def delete(db: Session, vehiculo: Vehiculo) -> None:
     stmt = select(Turno.id).where(Turno.vehiculo_id == vehiculo.id)
     for turno_id in db.scalars(stmt).all():
         db.delete(db.get(Turno, turno_id))
+    recordatorios = select(RecordatorioService).where(
+        RecordatorioService.vehiculo_id == vehiculo.id
+    )
+    for recordatorio in db.scalars(recordatorios).all():
+        db.delete(recordatorio)
     db.delete(vehiculo)
     db.commit()

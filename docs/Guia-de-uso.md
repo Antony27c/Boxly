@@ -246,7 +246,7 @@ En **Suscripción** (`/suscripcion`) ves y manejás tu plan:
 
 - **Estado**: al día, en gracia, solo lectura o suspendida, con la fecha de
   vencimiento y el próximo monto.
-- **Planes**: comparación de Esencial, Pro y Profesional (precio por mes,
+- **Planes**: comparación de Box, Box Plus y Box Total (precio por mes,
   funciones y límite de personal). "Pasar a este plan" pide confirmación: el
   plan queda como **próximo plan** y rige, con su precio, desde tu próximo pago
   aprobado (mientras tanto seguís con el actual; elegir de nuevo el plan actual
@@ -262,16 +262,16 @@ taller para cobrarles a sus clientes: nunca se mezclan cuentas ni fondos.
 
 #### Qué trae cada plan
 
-Los planes no tienen las mismas funciones: Esencial cubre la gestión diaria y
+Los planes no tienen las mismas funciones: Box cubre la gestión diaria y
 los superiores suman automatización.
 
 | Plan | Qué trae |
 | --- | --- |
-| **Esencial** | Clientes, vehículos, turnos, órdenes con fotos, historial de órdenes del vehículo, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y WhatsApp manual (Boxly arma el mensaje y el taller lo manda desde su teléfono). |
-| **Pro** | Todo Esencial, más avisos automáticos por WhatsApp de turnos y estados (*próximamente*) y facturas electrónicas ARCA emitidas desde Boxly (*próximamente*). |
-| **Profesional** | Todo Pro, más recordatorios automáticos de service (*próximamente*) y personalización de marca (*próximamente*). |
+| **Box** | Clientes, vehículos, turnos, órdenes con fotos, historial de órdenes del vehículo, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y WhatsApp manual (Boxly arma el mensaje y el taller lo manda desde su teléfono). |
+| **Box Plus** | Todo Box, más avisos automáticos por WhatsApp de turnos y estados (*próximamente*) y facturas electrónicas ARCA emitidas desde Boxly (*próximamente*). |
+| **Box Total** | Todo Box Plus, más recordatorios automáticos de service y personalización de marca (logo y color del taller). |
 
-**Adicional ARCA** (*próximamente*): en Esencial, la facturación electrónica
+**Adicional ARCA** (*próximamente*): en Box, la facturación electrónica
 ARCA se va a poder sumar como adicional mensual. Sirve para emitir la
 factura de una reparación con una acción y tu confirmación; no es para cargar
 facturas de proveedores ni para facturar sin que nadie intervenga.
@@ -279,7 +279,7 @@ facturas de proveedores ni para facturar sin que nadie intervenga.
 #### Demo y piloto
 
 - **Demo**: no hay prueba abierta. Desde la página de Boxly pedís una demo y,
-  si Boxly aprueba la solicitud, tu taller usa el **plan Pro durante 14 días**.
+  si Boxly aprueba la solicitud, tu taller usa el **plan Box Plus durante 14 días**.
 - **Piloto**: un acceso sin cargo que Boxly da a talleres elegidos, con el plan
   y la fecha de fin que fija en cada caso. No es gratis para siempre.
 
@@ -292,7 +292,7 @@ Cuando termina la demo no hay días de gracia:
 3. Durante los **3 días** siguientes al vencimiento el taller queda en **solo
    lectura**. Pasados esos 3 días sin pago queda **suspendido**: nadie ve nada
    y el administrador solo entra a Suscripción para pagar.
-4. Si el plan que querés (por ejemplo Esencial) admite menos personal que el que
+4. Si el plan que querés (por ejemplo Box) admite menos personal que el que
    tenías en la demo, el administrador puede **dar de baja usuarios** desde
    Usuarios aunque el taller esté en solo lectura o suspendido; crear o
    reactivar sigue bloqueado hasta pagar.
@@ -371,22 +371,22 @@ pagar, todo vuelve a funcionar al instante.
 
 **¿Hay prueba gratis?**
 No hay prueba abierta. Desde la página de Boxly pedís una **demo**: si Boxly
-aprueba la solicitud, tu taller usa el plan Pro durante 14 días.
+aprueba la solicitud, tu taller usa el plan Box Plus durante 14 días.
 
 **¿Qué trae cada plan?**
-Los planes no tienen las mismas funciones. **Esencial** cubre la gestión
+Los planes no tienen las mismas funciones. **Box** cubre la gestión
 diaria: clientes, vehículos, turnos, órdenes, inventario con avisos de stock
 mínimo, cobros con registro del pago en el local, métricas básicas, portal del
-cliente y avisos por email y WhatsApp manual. **Pro** suma avisos automáticos
+cliente y avisos por email y WhatsApp manual. **Box Plus** suma avisos automáticos
 por WhatsApp y facturas electrónicas ARCA (los dos *próximamente*).
-**Profesional** suma recordatorios automáticos de service y personalización de
-marca (*próximamente*). El detalle está en la
+**Box Total** suma recordatorios automáticos de service y personalización de
+marca (logo y color del taller). El detalle está en la
 sección Suscripción.
 
 **¿Qué es el adicional ARCA?**
 *Próximamente.* Es la facturación electrónica ARCA para emitir la factura de
-una reparación desde Boxly, con tu confirmación. Pro y Profesional la van a
-incluir; en Esencial se va a poder sumar como adicional mensual.
+una reparación desde Boxly, con tu confirmación. Box Plus y Box Total la van a
+incluir; en Box se va a poder sumar como adicional mensual.
 
 **¿Qué es un piloto?**
 Un acceso sin cargo que Boxly da a talleres elegidos, con el plan y la fecha

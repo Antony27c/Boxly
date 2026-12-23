@@ -1,14 +1,17 @@
 import logging
+from functools import partial
 
 import anyio
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.clientes import repository
+from app.api.v1.telegram.service import borrar_vinculo_de_cliente
 from app.api.v1.users import repository as users_repository
 from app.api.v1.users import service as users_service
 from app.core.config import get_settings
 from app.core.email import enviar_invitacion_portal
+from app.core.marca import con_marca
 from app.core.security import create_invitation_token
 from app.db.session import SessionLocal, fijar_taller
 from app.schemas.cliente import ClienteCreate, ClienteResponse, ClienteUpdate
@@ -111,6 +114,7 @@ def delete_cliente(db: Session, cliente_id: int) -> None:
             status_code=status.HTTP_409_CONFLICT,
             detail="No se puede eliminar: el cliente tiene un usuario de acceso.",
         )
+    borrar_vinculo_de_cliente(db, cliente)
     repository.delete(db, cliente)
 
 
@@ -138,7 +142,8 @@ def _enviar_invitacion(db: Session, cliente_id: int):
         f"#token={create_invitation_token(cliente.id, cliente.email)}"
     )
     return anyio.from_thread.run(
-        enviar_invitacion_portal, cliente.email, f"{cliente.nombre} {cliente.apellido}", enlace
+        partial(enviar_invitacion_portal, **con_marca(db, cliente.taller_id)),
+        cliente.email, f"{cliente.nombre} {cliente.apellido}", enlace,
     )
 
 

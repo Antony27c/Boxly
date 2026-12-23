@@ -41,6 +41,7 @@ from app.models import (
     Orden,
     Pago,
     PagoSuscripcion,
+    RecordatorioService,
     Repuesto,
     Taller,
     Turno,
@@ -111,6 +112,14 @@ CASOS_PARAMS = [
     ("GET", "/api/v1/vehiculos/{vehiculo_id}/ordenes", None, None),
     ("PUT", "/api/v1/vehiculos/{vehiculo_id}", {}, None),
     ("DELETE", "/api/v1/vehiculos/{vehiculo_id}", None, None),
+    ("GET", "/api/v1/vehiculos/{vehiculo_id}/recordatorios", None, None),
+    (
+        "POST",
+        "/api/v1/vehiculos/{vehiculo_id}/recordatorios",
+        {"trabajo": "Aceite", "fecha": "2030-01-01"},
+        None,
+    ),
+    ("DELETE", "/api/v1/vehiculos/{vehiculo_id}/recordatorios/{recordatorio_id}", None, None),
     # repuestos
     ("GET", "/api/v1/repuestos/{repuesto_id}", None, None),
     ("PUT", "/api/v1/repuestos/{repuesto_id}", {}, None),
@@ -196,6 +205,7 @@ CASOS_LISTAS = [
     ("GET", "/api/v1/metricas/mejor-mecanico"),
     ("GET", "/api/v1/mis-ordenes"),
     ("GET", "/api/v1/mis-vehiculos"),
+    ("GET", "/api/v1/mi-telegram"),
     ("GET", "/api/v1/ordenes"),
     ("GET", "/api/v1/ordenes/estados"),
     ("GET", "/api/v1/repuestos"),
@@ -261,6 +271,13 @@ CASOS_CREACIONES = [
     ("POST", "/api/v1/suscripcion/simular-cobro", {"estado": "aprobado"}),
     # datos del taller: P3 lo pasó al administrador del taller
     ("PUT", "/api/v1/taller", {"nombre": "Intento de cambio"}),
+    # marca propia del taller de la sesión (test_marca_propia.py)
+    ("PUT", "/api/v1/taller/marca", {"color": "#c62828"}),
+    ("POST", "/api/v1/taller/logo", {}),
+    ("DELETE", "/api/v1/taller/logo", {}),
+    # avisos por Telegram del cliente de la sesión (el cruce, en test_telegram.py)
+    ("POST", "/api/v1/mi-telegram/enlace", {}),
+    ("DELETE", "/api/v1/mi-telegram", {}),
 ]
 
 # Rutas neutras: datos globales/de catálogo, no pertenecen a un taller.
@@ -278,6 +295,7 @@ PERSONAS = ("admin", "recepcion", "mecanico", "cliente")
 PERSONAS_LISTA = {
     "/api/v1/mis-ordenes": ("cliente",),
     "/api/v1/mis-vehiculos": ("cliente",),
+    "/api/v1/mi-telegram": ("cliente",),
 }
 
 # Rutas que hoy explotan con 500 por un bug ajeno (no son fugas de datos):
@@ -514,7 +532,11 @@ def datos():
                 entidad="ordenes", entidad_id=datos_b["orden"].id, estado_http=200,
             ),
         ]
-        db.add_all([acceso_a, acceso_b, *auditorias])
+        recordatorio_b = RecordatorioService(
+            vehiculo_id=datos_b["vehiculo"].id, trabajo="ServiceB-centinela",
+            fecha=(ahora + timedelta(days=90)).date(), taller_id=taller_b.id,
+        )
+        db.add_all([acceso_a, acceso_b, recordatorio_b, *auditorias])
         db.commit()
 
         # Nombres de path-param -> id de la entidad del taller B.
@@ -532,6 +554,7 @@ def datos():
             "horario_id": datos_b["horario"].id,
             "acceso_id": acceso_b.id,
             "aviso_id": datos_b["aviso_interno"].id,
+            "recordatorio_id": recordatorio_b.id,
         }
         headers = {
             "admin": datos_a["admin"],
@@ -837,6 +860,7 @@ TABLAS_RESPALDO = [
     "turnos",
     "pagos",
     "horarios_mecanico",
+    "recordatorios_service",
     "configuracion_taller",
 ]
 

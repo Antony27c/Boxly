@@ -4,8 +4,9 @@ import tempfile
 import time
 
 # La app calcula "hoy" en hora argentina; los tests también, aunque la máquina esté en UTC.
-os.environ["TZ"] = "America/Argentina/Buenos_Aires"
+# Windows no entiende estos nombres de zona y pasaría a UTC: ahí queda la de la máquina.
 if hasattr(time, "tzset"):
+    os.environ["TZ"] = "America/Argentina/Buenos_Aires"
     time.tzset()
 
 import bcrypt
@@ -51,7 +52,9 @@ if _URL_POSTGRES:
 else:
     _DB = os.path.join(tempfile.mkdtemp(prefix=f"boxly-tests-{_WORKER}-"), "test.db")
     os.environ["DATABASE_URL"] = f"sqlite:///{_DB}"
-for _clave in ("SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM_EMAIL"):
+for _clave in (
+    "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM_EMAIL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME",
+):
     os.environ[_clave] = ""
 # Rate limit apagado por defecto en tests; los tests que lo ejercitan lo
 # activan explícitamente (ver tests/test_auth_seguridad.py).

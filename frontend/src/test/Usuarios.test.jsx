@@ -118,7 +118,7 @@ describe('Usuarios', () => {
     // Plan sin límite por defecto: estos tests no ejercitan el tope (eso va en
     // LimitePersonal.test.jsx).
     limite.obtener.mockResolvedValue({
-      plan: { codigo: 'profesional', nombre: 'Profesional', max_personal: null },
+      plan: { codigo: 'profesional', nombre: 'Box Total', max_personal: null },
       personal_activo: 4,
       max_personal: null,
     })

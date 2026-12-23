@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import VistaPrevia from '@/components/landing/VistaPrevia'
+import PantallaEjemplo from '@/components/landing/PantallaEjemplo'
 
 function abrir(titulo = 'La orden') {
   const boton = screen.getByRole('button', { name: `Ampliar: ${titulo}` })
@@ -12,8 +12,14 @@ function abrir(titulo = 'La orden') {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Ampliación de las pantallas de ejemplo', () => {
-  it.each(['La orden', 'El seguimiento del cliente', 'El tablero de hoy'])('abre %s como diálogo con contenido legible y lo cierra', (titulo) => {
-    render(<VistaPrevia />)
+  it.each([
+    ['orden', 'La orden'],
+    ['portal', 'El seguimiento del cliente'],
+    ['hoy', 'El tablero de hoy'],
+    ['mecanico', 'Mi trabajo'],
+    ['metricas', 'Las métricas del taller'],
+  ])('abre %s como diálogo con contenido legible y lo cierra', (id, titulo) => {
+    render(<PantallaEjemplo id={id} />)
     const { boton, dialogo } = abrir(titulo)
     expect(dialogo).toHaveAttribute('aria-modal', 'true')
     expect(dialogo).toHaveAccessibleDescription()
@@ -28,7 +34,7 @@ describe('Ampliación de las pantallas de ejemplo', () => {
   })
 
   it('amplía con controles o teclado, respeta los límites y permite restablecer', () => {
-    render(<VistaPrevia />)
+    render(<PantallaEjemplo id="orden" />)
     const { dialogo } = abrir()
     const visor = within(dialogo).getByRole('region')
     const aumentar = within(dialogo).getByRole('button', { name: 'Aumentar zoom' })
@@ -56,7 +62,7 @@ describe('Ampliación de las pantallas de ejemplo', () => {
   })
 
   it('cierra con Escape o con el fondo y devuelve el foco al disparador', () => {
-    render(<VistaPrevia />)
+    render(<PantallaEjemplo id="orden" />)
     const { boton } = abrir()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -71,7 +77,7 @@ describe('Ampliación de las pantallas de ejemplo', () => {
   it('mantiene el recorrido del teclado dentro del diálogo', () => {
     // JSDOM no calcula layout; en navegador los controles tienen offsetParent.
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body)
-    render(<VistaPrevia />)
+    render(<PantallaEjemplo id="orden" />)
     const { dialogo } = abrir()
     const cerrar = within(dialogo).getByRole('button', { name: 'Cerrar' })
     const visor = within(dialogo).getByRole('region')

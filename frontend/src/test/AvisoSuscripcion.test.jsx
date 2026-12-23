@@ -49,7 +49,7 @@ function montar(ruta = '/hoy') {
 
 function suscripcionCon(estado, extra = {}) {
   return {
-    plan: { codigo: 'esencial', nombre: 'Esencial', precio_mensual: 35000, max_personal: 3 },
+    plan: { codigo: 'esencial', nombre: 'Box', precio_mensual: 35000, max_personal: 3 },
     vence_en: '2026-11-20',
     estado,
     dias_para_vencer: -3,

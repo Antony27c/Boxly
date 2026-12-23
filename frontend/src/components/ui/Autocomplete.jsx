@@ -179,7 +179,7 @@ export default function Autocomplete({
           role="listbox"
           className={`${
             flotante
-              ? 'absolute z-20 mt-1 max-h-60 w-full animate-pop-in overflow-y-auto rounded-box border border-graphite-600 bg-graphite-800 py-1 shadow-lift'
+              ? 'absolute z-20 mt-1 max-h-60 w-full origin-top animate-pop-in overflow-y-auto rounded-box border border-graphite-600 bg-graphite-800 py-1 shadow-lift'
               : 'mt-1 max-h-60 w-full overflow-y-auto rounded-box border border-graphite-600 bg-graphite-800 py-1'
           }`}
         >

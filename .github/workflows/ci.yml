@@ -63,11 +63,13 @@ jobs:
         run: ruff check .
 
       # Vulnerabilidades conocidas en las dependencias de producción (lock con hashes).
+      # Excepción CVE-2026-137940 (Pillow 13.0.0, sin versión corregida al 2026-12-23): falla en
+      # ImageMath, que Boxly no usa. Sacarla al actualizar Pillow.
       - name: Auditoría de dependencias (pip-audit)
         working-directory: backend
         run: |
           pip install pip-audit==2.10.1
-          pip-audit -r requirements.lock --require-hashes --disable-pip
+          pip-audit -r requirements.lock --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-latest

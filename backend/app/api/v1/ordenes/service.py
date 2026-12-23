@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from functools import partial
 from typing import List, Optional
 
 import anyio
@@ -10,10 +11,12 @@ from sqlalchemy.orm import Session
 from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.pagos.service import cobra_online, marcar_aprobado, puede_pagar
 from app.api.v1.repuestos.service import registrar_movimiento_stock
+from app.api.v1.telegram.service import programar_aviso_orden
 from app.core import imagenes
 from app.core.config import UPLOADS_DIR, get_settings
 from app.core.email import enviar_notificacion_cambio_estado, enviar_notificacion_cobro, pesos
 from app.core.errores import COBRO_EMITIDO, ORDEN_PAGADA, ErrorConCodigo
+from app.core.marca import con_marca
 from app.db.session import SessionLocal, fijar_taller
 from app.models.detalle_orden import DetalleOrden
 from app.models.imagen_orden import ImagenOrden
@@ -148,6 +151,8 @@ class OrdenService:
         return True
 
     def _avisar_cobro(self, orden: Orden, background_tasks: BackgroundTasks | None) -> None:
+        # Telegram va antes: si la tarea del correo falla, corta las siguientes.
+        programar_aviso_orden(background_tasks, orden.id, tipo="cobro")
         if background_tasks is None or not orden.cliente or not orden.cliente.email:
             return
         background_tasks.add_task(self.enviar_y_registrar_aviso, orden.id, "", None, "cobro")
@@ -462,6 +467,8 @@ class OrdenService:
         orden = orden_repository.guardar_cambios(db, orden)
         if cobro_emitido:
             self._avisar_cobro(orden, background_tasks)
+        if notificar_estado:
+            programar_aviso_orden(background_tasks, orden.id, datos.comentario_cambio.strip())
         if notificar_estado and background_tasks is not None and orden.cliente and orden.cliente.email:
             background_tasks.add_task(
                 self.enviar_y_registrar_aviso, orden.id, datos.comentario_cambio.strip(), None
@@ -497,13 +504,15 @@ class OrdenService:
                 if cobra_online(orden.taller_id)
                 else ""
             )
+            marca = con_marca(db, orden.taller_id)
             if tipo == "cobro":
                 envio = anyio.from_thread.run(
-                    enviar_notificacion_cobro, *datos_comunes, pesos(orden.costo_final), enlace_pago
+                    partial(enviar_notificacion_cobro, **marca),
+                    *datos_comunes, pesos(orden.costo_final), enlace_pago,
                 )
             else:
                 envio = anyio.from_thread.run(
-                    enviar_notificacion_cambio_estado,
+                    partial(enviar_notificacion_cambio_estado, **marca),
                     *datos_comunes,
                     comentario,
                     orden.estado,

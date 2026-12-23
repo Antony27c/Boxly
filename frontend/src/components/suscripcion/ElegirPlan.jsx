@@ -91,10 +91,10 @@ function ConfirmarPlan({
   )
 }
 
-/* Tarjetas de los planes y su elección. Pro va "Recomendado". Con una demo
-   (de Pro), Pro queda preseleccionado y destacado con "Seguí con Pro", y el
+/* Tarjetas de los planes y su elección. Box Plus va "Recomendado". Con una demo
+   (de Box Plus), Box Plus queda preseleccionado y destacado con "Seguí con Box Plus", y el
    resto como opción secundaria; elegir un plan en la demo activa el cobro. */
-export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
+export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, correoMp }) {
   const { token } = useAuth()
   const { avisar } = useToast()
   const cargarPlanes = useCallback((t) => suscripcionService.planes(t), [])
@@ -114,7 +114,7 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
   async function irAPagar() {
     if (suscripcion?.cobro_automatico) return false
     antesDeIrAPagar?.()
-    const { init_point } = await suscripcionService.activarCobro(token)
+    const { init_point } = await suscripcionService.activarCobro(token, correoMp)
     if (!init_point) throw new Error(AVISO_SIN_LINK_DE_PAGO)
     window.location.assign(init_point)
     return true
@@ -155,7 +155,7 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar }) {
     setAConfirmar(plan)
   }
 
-  // En la demo, Pro sigue sin preguntar si no se pierde nada; si no, se confirma.
+  // En la demo, Box Plus sigue sin preguntar si no se pierde nada; si no, se confirma.
   function seguirConPro(plan) {
     if (plan.codigo === planActual) elegir(plan)
     else abrir(plan)

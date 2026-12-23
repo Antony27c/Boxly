@@ -19,6 +19,7 @@ import {
   textoPagada,
   textoPagoDuplicado,
 } from '@/services/ordenes'
+import { urlArchivo } from '@/lib/api'
 import { pesos } from '@/utils/formato'
 import '@/styles/ticket.css'
 import AnularCobro from './AnularCobro'
@@ -235,6 +236,13 @@ export default function CobroOrden({ orden, esMostrador, onListo, onCancelar, on
         <div className="ticket-caja space-y-2 border-x border-graphite-700 bg-graphite-900 px-4 py-5 text-sm">
           {taller?.nombre && (
             <div className="space-y-0.5 border-b border-dashed border-graphite-600 pb-2 text-center">
+              {taller.marca_logo_url && (
+                <img
+                  src={urlArchivo(taller.marca_logo_url)}
+                  alt=""
+                  className="mx-auto mb-2 max-h-16 max-w-[10rem] rounded bg-white object-contain p-1"
+                />
+              )}
               <p className="font-semibold text-ink">{taller.nombre}</p>
               {taller.direccion && <p className="text-muted">{taller.direccion}</p>}
               {taller.telefono && <p className="text-muted">Tel: {taller.telefono}</p>}
