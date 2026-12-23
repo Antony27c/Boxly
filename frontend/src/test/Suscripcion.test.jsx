@@ -292,7 +292,7 @@ describe('Suscripcion', () => {
       montar()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
-      await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalledWith('tok'))
+      await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalledWith('tok', 'ana@taller.com'))
       expect(servicio.cambiarPlan).not.toHaveBeenCalled()
       await waitFor(() => expect(window.location.hash).toBe('#mp-init'))
     })
@@ -430,7 +430,7 @@ describe('Suscripcion', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Activar cobro automático' }))
 
-    await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalledWith('tok'))
+    await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalledWith('tok', 'ana@taller.com'))
     // jsdom no navega a URLs reales: con un fragmento se observa el assign.
     await waitFor(() => expect(window.location.hash).toBe('#mp-init'))
   })

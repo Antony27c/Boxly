@@ -37,6 +37,9 @@ logger = logging.getLogger(__name__)
 
 DETALLE_SIN_TOKEN = "El cobro automático todavía no está configurado"
 DETALLE_MP = "No pudimos comunicarnos con Mercado Pago"
+DETALLE_RECHAZO = (
+    "Mercado Pago no aceptó la suscripción. Revisá que el correo sea el de tu cuenta de Mercado Pago."
+)
 
 # Topics de webhook de la cuenta de Boxly (docs de MP para preapproval).
 _TIPOS_PREAPPROVAL = {"preapproval", "subscription_preapproval"}
@@ -136,7 +139,9 @@ def _token_boxly() -> str:
 # --- Activar / cancelar (administrador del taller) ----------------------------
 
 
-def activar_cobro(db: Session, usuario: Usuario) -> CobroAutomaticoResponse:
+def activar_cobro(
+    db: Session, usuario: Usuario, correo: str | None = None
+) -> CobroAutomaticoResponse:
     """Crea la preapproval mensual del plan a cobrar (el elegido para el
     próximo período o el actual) y devuelve su init_point."""
     token = _token_boxly()
@@ -147,7 +152,10 @@ def activar_cobro(db: Session, usuario: Usuario) -> CobroAutomaticoResponse:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "El taller ya tiene el cobro automático activo"
         )
-    back_url = f"{settings.frontend_url.rstrip('/')}/suscripcion"
+    # Sin ruta: MP rechaza las direcciones con ruta si el dominio termina en algo
+    # largo como .systems. Agrega ?preapproval_id=... y el frontend, al verlo en
+    # la raíz, lleva a /suscripcion (routes/Raiz.jsx).
+    back_url = settings.frontend_url.rstrip("/")
     # Si un intento anterior creó la preapproval pero se perdió la respuesta
     # (timeout, corte de red), MP ya la tiene viva: la reutilizamos en vez de
     # crear otra, que quedaría huérfana sin referencia local (P5, ver
@@ -161,6 +169,14 @@ def activar_cobro(db: Session, usuario: Usuario) -> CobroAutomaticoResponse:
             taller.id,
             exc,
         )
+        vigente = None
+    if vigente is not None and correo and vigente.get("status") == "pending":
+        # El pagador no se puede cambiar: la pendiente, que quizás tiene otro
+        # correo, se cancela y se crea una nueva.
+        try:
+            cliente_mp.cancelar_preapproval(token, str(vigente["id"]))
+        except cliente_mp.MercadoPagoError:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, DETALLE_MP) from None
         vigente = None
     if vigente is not None:
         preapproval_id = str(vigente["id"])
@@ -192,10 +208,13 @@ def activar_cobro(db: Session, usuario: Usuario) -> CobroAutomaticoResponse:
                 monto=plan.precio_mensual,
                 back_url=back_url,
                 external_reference=_referencia_taller(taller.id),
-                payer_email=usuario.email,
+                payer_email=correo or usuario.email,
             )
-        except cliente_mp.MercadoPagoError:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, DETALLE_MP) from None
+        except cliente_mp.MercadoPagoError as exc:
+            logger.warning("Mercado Pago no creó la suscripción del taller %s: %s", taller.id, exc)
+            if exc.transitorio:
+                raise HTTPException(status.HTTP_502_BAD_GATEWAY, DETALLE_MP) from None
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, DETALLE_RECHAZO) from None
     taller.mp_preapproval_id = str(preapproval.get("id") or "") or None
     # Solo queda activo cuando MP la autoriza (avisa por webhook).
     taller.cobro_automatico = preapproval.get("status") == "authorized"

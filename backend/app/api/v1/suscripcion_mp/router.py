@@ -6,6 +6,7 @@ from app.api.v1.suscripcion_mp import service
 from app.core.dependencies import DbSession, require_roles
 from app.models.usuario import RolUsuario, Usuario
 from app.schemas.suscripcion import (
+    CobroAutomaticoRequest,
     CobroAutomaticoResponse,
     SimularCobroRequest,
     SimularCobroResponse,
@@ -25,8 +26,10 @@ AdminUser = Annotated[Usuario, Depends(require_roles(RolUsuario.administrador))]
     status_code=status.HTTP_201_CREATED,
     summary="Activar el cobro automático de la suscripción",
 )
-def activar_cobro(db: DbSession, usuario: AdminUser) -> CobroAutomaticoResponse:
-    return service.activar_cobro(db, usuario)
+def activar_cobro(
+    db: DbSession, usuario: AdminUser, datos: CobroAutomaticoRequest | None = None
+) -> CobroAutomaticoResponse:
+    return service.activar_cobro(db, usuario, datos.correo if datos else None)
 
 
 @router.delete(

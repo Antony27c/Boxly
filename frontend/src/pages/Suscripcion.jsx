@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import CorreoMercadoPago from '@/components/suscripcion/CorreoMercadoPago'
 import ElegirPlan, { ListaFunciones } from '@/components/suscripcion/ElegirPlan'
 import {
   AVISO_COBRO_NO_HABILITADO,
@@ -72,7 +73,7 @@ function quienRegistro(pago) {
 }
 
 export default function Suscripcion() {
-  const { token } = useAuth()
+  const { token, usuario } = useAuth()
   const { avisar } = useToast()
   const { suscripcion, cargando, error, recargar } = useSuscripcion()
 
@@ -82,6 +83,7 @@ export default function Suscripcion() {
   const [confirmarBaja, setConfirmarBaja] = useState(false)
   const [cancelando, setCancelando] = useState(false)
   const [activando, setActivando] = useState(false)
+  const [correoMp, setCorreoMp] = useState(usuario?.email ?? '')
   const [errorCobro, setErrorCobro] = useState('')
   const [avisoCobro, setAvisoCobro] = useState('')
 
@@ -93,7 +95,7 @@ export default function Suscripcion() {
     // mientras navega pedía otra preapproval.
     let yendoAPagar = false
     try {
-      const { init_point } = await suscripcionService.activarCobro(token)
+      const { init_point } = await suscripcionService.activarCobro(token, correoMp)
       if (!init_point) {
         setErrorCobro(AVISO_SIN_LINK_DE_PAGO)
         return
@@ -232,7 +234,7 @@ export default function Suscripcion() {
             ? 'Elegí cómo seguir cuando termine la demo.'
             : 'El plan que elijas rige desde tu próximo pago: hasta entonces seguís con el actual.'}
         </p>
-        <ElegirPlan suscripcion={suscripcion} onCambio={recargar} />
+        <ElegirPlan suscripcion={suscripcion} onCambio={recargar} correoMp={correoMp} />
       </section>
 
       <section className={CLASE_TARJETA} aria-labelledby="cobro-suscripcion">
@@ -255,6 +257,7 @@ export default function Suscripcion() {
               Activá el débito automático y Mercado Pago cobra el plan cada mes: te olvidás del
               vencimiento y evitás cortes.
             </p>
+            <CorreoMercadoPago value={correoMp} onChange={setCorreoMp} />
             <Button cargando={activando} onClick={activarCobro}>
               Activar cobro automático
             </Button>

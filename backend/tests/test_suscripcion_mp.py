@@ -140,7 +140,8 @@ def test_activar_devuelve_init_point_y_guarda_preapproval(api, datos, monkeypatc
     assert llamadas[0]["reason"] == "Boxly · plan Box · Taller principal"
     assert llamadas[0]["external_reference"] == "taller-1"
     assert llamadas[0]["monto"] == Decimal("35000.00")
-    assert llamadas[0]["back_url"] == "http://front.test/suscripcion"
+    assert llamadas[0]["back_url"] == "http://front.test"
+    assert llamadas[0]["payer_email"] == "admin@x.com"
     with SessionLocal() as db:
         taller = _taller(db)
         assert taller.mp_preapproval_id == "pre-1"
