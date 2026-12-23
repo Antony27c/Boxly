@@ -17,6 +17,10 @@ const turnos = vi.hoisted(() => ({ listar: vi.fn() }))
 vi.mock('@/services/vehiculos', () => ({ vehiculosService: vehiculos }))
 vi.mock('@/services/clientes', () => ({ clientesService: clientes }))
 vi.mock('@/services/turnos', () => ({ turnosService: turnos }))
+// Sin esto el panel "Próximos services" sale a la red de verdad.
+vi.mock('@/services/recordatorios', () => ({
+  recordatoriosService: { listar: vi.fn().mockResolvedValue({ disponible: false, contacto: null, items: [] }) },
+}))
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
     token: 'tok',

@@ -19,6 +19,10 @@ vi.mock('@/services/ordenes', async (importOriginal) => ({
 }))
 vi.mock('@/services/repuestos', () => ({ repuestosService: { listar: vi.fn().mockResolvedValue([]) } }))
 vi.mock('@/hooks/useTaller', () => ({ default: () => ({ taller: null }) }))
+// Sin esto el panel "Próximos services" sale a la red de verdad.
+vi.mock('@/services/recordatorios', () => ({
+  recordatoriosService: { listar: vi.fn().mockResolvedValue({ disponible: false, contacto: null, items: [] }) },
+}))
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
     token: 'tok',
