@@ -20,7 +20,7 @@ def en_horario(ahora: datetime | None = None) -> bool:
     return HORA_DESDE <= ahora.hour < HORA_HASTA
 
 
-def _taller_operativo(taller: Taller) -> bool:
+def taller_operativo(taller: Taller) -> bool:
     estado = estado_suscripcion(taller.suscripcion_vence_en, tipo_acceso=taller.tipo_acceso)
     return taller.activo and estado != SUSPENDIDA
 
@@ -78,7 +78,7 @@ def recordar_turnos_de_manana() -> tuple[int, int]:
         try:
             with SessionLocal() as db:
                 turno = db.get(Turno, turno_id)
-                if turno is None or not _taller_operativo(db.get(Taller, turno.taller_id)):
+                if turno is None or not taller_operativo(db.get(Taller, turno.taller_id)):
                     continue
                 chat_id = service.chat_del_cliente(db, turno.cliente_id, turno.taller_id)
                 if chat_id is None:

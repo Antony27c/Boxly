@@ -31,6 +31,7 @@ TABLAS_CSV = [
     "historial_estado",
     "repuestos",
     "turnos",
+    "recordatorios_service",
     "pagos",
     "horarios_mecanico",
     "configuracion_taller",

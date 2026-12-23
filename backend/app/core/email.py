@@ -541,3 +541,21 @@ async def enviar_aviso_solicitud(
         settings.solicitudes_email or settings.soporte_email, "", asunto,
         "Nueva solicitud", cuerpo, "aviso de solicitud",
     )
+
+
+async def enviar_recordatorio_service(
+    email: str, nombre: str, taller: str, auto: str, trabajo: str, cuando: str, telefono: str | None
+) -> ResultadoEnvio:
+    """Al dueño del auto, unos días antes: le toca el próximo service."""
+    contacto = f" al <strong>{escape(telefono)}</strong>" if telefono else ""
+    cuerpo = (
+        f"<p>A tu <strong>{escape(auto)}</strong> le toca: <strong>{escape(trabajo)}</strong>.</p>"
+        f"<p>Fecha sugerida: {escape(cuando)}.</p>"
+        f"<p>Para pedir turno, comunicate con <strong>{escape(taller)}</strong>{contacto}.</p>"
+        '<p style="font-size: 13px; color: #666;">Si no querés recibir estos recordatorios, '
+        "avisale al taller.</p>"
+    )
+    asunto = " ".join(f"{taller}: le toca service a tu {auto}".split())
+    return await _enviar_aviso_cuenta(
+        email, nombre, asunto, "Se acerca el próximo service", cuerpo, "recordatorio de service"
+    )

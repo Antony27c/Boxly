@@ -352,6 +352,17 @@ export const PREGUNTAS = [
     enlace: { a: '/turnos', texto: 'Turnos' },
   },
   {
+    id: 'programar-service',
+    categoria: 'turnos',
+    roles: ['mostrador'],
+    pregunta: '¿Cómo le recuerdo al cliente el próximo service?',
+    respuesta: [
+      'Si tu plan incluye los recordatorios de service, entrá al vehículo (o a la orden lista o entregada) y en "Próximos services" tocá "Programar service". Elegís qué le toca y cuándo.',
+      'Boxly le avisa al dueño 7 días antes, por Telegram si lo activó o por correo. No le escribe si el auto ya tiene un turno o pasó por el taller hace menos de 30 días.',
+    ],
+    enlace: { a: '/vehiculos', texto: 'Vehículos' },
+  },
+  {
     id: 'estados-turno',
     categoria: 'turnos',
     roles: ['mostrador'],

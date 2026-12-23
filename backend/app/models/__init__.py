@@ -10,6 +10,7 @@ from app.models.modelo import Modelo
 from app.models.notificacion import Notificacion
 from app.models.orden import Historial_estado, Orden
 from app.models.pago import Pago
+from app.models.recordatorio_service import RecordatorioService
 from app.models.repuesto import Repuesto
 from app.models.solicitud_contacto import SolicitudContacto
 from app.models.suscripcion import AdicionalTaller, PagoSuscripcion, Plan
@@ -46,4 +47,5 @@ __all__ = [
     "SolicitudContacto",
     "EncuestaDemo",
     "VinculoTelegram",
+    "RecordatorioService",
 ]

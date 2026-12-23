@@ -17,6 +17,7 @@ import Loader from '@/components/ui/Loader'
 import MenuDesplegable from '@/components/ui/MenuDesplegable'
 import Modal from '@/components/ui/Modal'
 import Patente from '@/components/ui/Patente'
+import ProximosServices from '@/components/vehiculos/ProximosServices'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import useRecurso from '@/hooks/useRecurso'
@@ -402,6 +403,11 @@ export default function OrdenDetalle() {
             </>
           )}
         </div>
+      )}
+
+      {/* El momento de programar el próximo service: el trabajo ya está hecho. */}
+      {['Listo', 'Entregado'].includes(orden.estado) && orden.vehiculo_id && (
+        <ProximosServices vehiculoId={orden.vehiculo_id} puedeEditar={esMostrador} />
       )}
 
       {accion && (

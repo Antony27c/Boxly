@@ -49,7 +49,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 | 13 | WhatsApp automático | no existe | solo código de plan en Box Plus/Box Total; sin integración | solo `test_funciones_plan` (flag) |
 | 13b | Telegram automático | existe | bot propio (`core/telegram.py`, `api/v1/telegram`): estados, cobros y turnos; el cliente lo activa en su portal; exige `telegram_automatico`. Recordatorio del turno el día anterior por cron (`scripts/recordar_turnos.py`) | `test_telegram`, `AvisosTelegram.test.jsx` |
 | 14 | Facturación electrónica ARCA | no existe | solo flag + CRUD de adicional `arca` para superadmin | `test_funciones_plan`, `test_acceso_adicionales` (adicional) |
-| 15 | Recordatorios de service | no existe | solo flag en Box Total; sin km ni scheduler | solo `test_funciones_plan` (flag) |
+| 15 | Recordatorios de service | existe | `recordatorios_service` por vehículo (trabajo, fecha y km informativos); aviso 7 días antes por Telegram o correo, por cron (`scripts/recordar_services.py`) | `test_recordatorios_service`, `ProximosServices.test.jsx` |
 | 16 | Personalización de marca | no existe | `ConfiguracionTaller` tiene textos, no logo ni colores | `test_taller` (config) |
 | 17 | Pago online de clientes | parcial | MP completo pero hardcodeado a `TALLER_PRINCIPAL_ID` | `test_pagos_*`, `test_servicios_por_taller` |
 | 18 | Débito automático del abono | existe | preapproval MP de la cuenta de Boxly + webhook idempotente | `test_suscripcion_mp`, `test_acceso_adicionales`, `test_suscripciones` |
@@ -308,15 +308,12 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 - **Landing vs realidad:** honesta — "Todavía no: está en desarrollo" y chip
   "Próximamente". El "cupo mensual" de `Planes.jsx` es promesa futura.
 
-## 15. Recordatorios de service — no existe
+## 15. Recordatorios de service — existe
 
-- **Solo hay:** el código de plan `recordatorios_service` en Box Total.
-- **No hay:** campo de kilometraje en `Vehiculo` ni en ningún modelo (0
-  resultados de `km`/`kilometraje`/`odometro`), ni scheduler ni jobs (la app
-  no tiene tareas periódicas). El "Service de 60.000 km" del frontend es
-  texto libre del motivo del turno.
-- **Tests:** solo `test_funciones_plan.py` (flag).
-- **Landing vs realidad:** "Próximamente" — correcto.
+- **Uso:** en la ficha del vehículo y en la orden lista o entregada, mostrador programa qué le toca y cuándo (`api/v1/recordatorios_service`).
+- **Aviso:** 7 días antes, una sola vez, por Telegram si el dueño lo activó y si no por correo. No sale si el auto ya tiene turno o pasó por el taller en los últimos 30 días.
+- **Límite:** es por fecha. Los km son informativos: Boxly no sabe cuánto anduvo el auto entre visitas.
+- **Tests:** `test_recordatorios_service.py`, `ProximosServices.test.jsx`.
 
 ## 16. Personalización de marca — no existe
 

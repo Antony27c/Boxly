@@ -129,6 +129,12 @@ el script solo manda entre las 18 y las 21 de Argentina y una vez por turno.
 # 0 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_turnos >> backups/recordatorios.log 2>&1
 ```
 
+Los recordatorios de service van igual (manda entre las 10 y las 13, por Telegram o correo):
+
+```bash
+# 5 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_services >> backups/recordatorios.log 2>&1
+```
+
 Un backup que queda solo en el VPS se pierde junto con el VPS, y sin cifrar
 expone los datos de todos los talleres. Cifrado y copia externa se activan con
 variables del `.env` (o del entorno del cron); sin ellas el backup es local y

@@ -41,6 +41,7 @@ from app.models import (
     Orden,
     Pago,
     PagoSuscripcion,
+    RecordatorioService,
     Repuesto,
     Taller,
     Turno,
@@ -111,6 +112,14 @@ CASOS_PARAMS = [
     ("GET", "/api/v1/vehiculos/{vehiculo_id}/ordenes", None, None),
     ("PUT", "/api/v1/vehiculos/{vehiculo_id}", {}, None),
     ("DELETE", "/api/v1/vehiculos/{vehiculo_id}", None, None),
+    ("GET", "/api/v1/vehiculos/{vehiculo_id}/recordatorios", None, None),
+    (
+        "POST",
+        "/api/v1/vehiculos/{vehiculo_id}/recordatorios",
+        {"trabajo": "Aceite", "fecha": "2030-01-01"},
+        None,
+    ),
+    ("DELETE", "/api/v1/vehiculos/{vehiculo_id}/recordatorios/{recordatorio_id}", None, None),
     # repuestos
     ("GET", "/api/v1/repuestos/{repuesto_id}", None, None),
     ("PUT", "/api/v1/repuestos/{repuesto_id}", {}, None),
@@ -519,7 +528,11 @@ def datos():
                 entidad="ordenes", entidad_id=datos_b["orden"].id, estado_http=200,
             ),
         ]
-        db.add_all([acceso_a, acceso_b, *auditorias])
+        recordatorio_b = RecordatorioService(
+            vehiculo_id=datos_b["vehiculo"].id, trabajo="ServiceB-centinela",
+            fecha=(ahora + timedelta(days=90)).date(), taller_id=taller_b.id,
+        )
+        db.add_all([acceso_a, acceso_b, recordatorio_b, *auditorias])
         db.commit()
 
         # Nombres de path-param -> id de la entidad del taller B.
@@ -537,6 +550,7 @@ def datos():
             "horario_id": datos_b["horario"].id,
             "acceso_id": acceso_b.id,
             "aviso_id": datos_b["aviso_interno"].id,
+            "recordatorio_id": recordatorio_b.id,
         }
         headers = {
             "admin": datos_a["admin"],
@@ -842,6 +856,7 @@ TABLAS_RESPALDO = [
     "turnos",
     "pagos",
     "horarios_mecanico",
+    "recordatorios_service",
     "configuracion_taller",
 ]
 
