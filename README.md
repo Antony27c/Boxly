@@ -269,6 +269,8 @@ Todas se definen en `backend/.env` (partir de `.env.example`; en producción, el
 | `SMTP_TLS` | `true` | Conexión cifrada. |
 | `RESEND_API_KEY` | — | Opcional. Si está, los correos salen por la API HTTPS de Resend y se ignora el SMTP. El remitente tiene que ser de un dominio verificado en Resend. |
 | `BREVO_API_KEY` | — | Opcional. Igual que Resend, con la API de Brevo; el remitente tiene que estar verificado en Brevo. |
+| `TELEGRAM_BOT_TOKEN` | — | Opcional. Clave del bot de Telegram de Boxly (@BotFather). Sin ella, los avisos por Telegram no se ofrecen. |
+| `TELEGRAM_BOT_USERNAME` | — | Opcional. Usuario del bot, para armar los enlaces del portal. |
 
 Se usan para: invitación al portal del cliente, aviso de activación de cuenta, notificación de cambio de estado de la orden, aviso de cobro y la **clave temporal** del alta de un taller y del restablecimiento de clave del superadmin (esa clave solo viaja por correo: en producción, si el correo no sale, la operación responde 502 y no cambia nada).
 
@@ -296,6 +298,8 @@ Se usan para: invitación al portal del cliente, aviso de activación de cuenta,
 ### Email con Gmail
 
 Los correos salen por SMTP de Gmail. Gmail no acepta la contraseña normal: hay que generar una **App Password** (requiere verificación en 2 pasos) y ponerla en `SMTP_PASSWORD`. Si el servidor bloquea el SMTP saliente, con `RESEND_API_KEY` o `BREVO_API_KEY` los correos salen por HTTPS (`python -m scripts.probar_email destinatario@ejemplo.com` manda uno de prueba). Si falta configuración, los avisos quedan registrados como `omitido`/`fallido` en la tabla `notificaciones` sin romper la operación.
+
+**Telegram.** Un solo bot de Boxly manda los avisos de todos los talleres con la función `telegram_automatico`: cambios de estado, cobros y turnos (nuevo, movido, confirmado, cancelado). El cliente lo activa desde su portal con un enlace de un solo uso y lo apaga ahí o con `/baja`. Para probarlo en local: `python -m scripts.telegram_bot escuchar`; en el servidor, `python -m scripts.telegram_bot webhook` una sola vez (y de nuevo si cambia la clave).
 
 ## API
 

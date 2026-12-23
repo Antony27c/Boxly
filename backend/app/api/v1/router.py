@@ -21,6 +21,7 @@ from app.api.v1.suscripcion.router import router as suscripcion_router
 from app.api.v1.suscripcion_encuesta.router import router as suscripcion_encuesta_router
 from app.api.v1.suscripcion_mp.router import router as suscripcion_mp_router
 from app.api.v1.taller.router import router as taller_router
+from app.api.v1.telegram.router import router as telegram_router
 from app.api.v1.terminos.router import router as terminos_router
 from app.api.v1.turnos.router import router as turnos_router
 from app.api.v1.users.router import router as users_router
@@ -37,6 +38,7 @@ api_router.include_router(ordenes_router, prefix="/api/v1/ordenes", tags=["Orden
 api_router.include_router(catalogo_router, prefix="/api/v1")
 api_router.include_router(metricas_router,prefix="/api/v1")
 api_router.include_router(portal_router, prefix="/api/v1")
+api_router.include_router(telegram_router, prefix="/api/v1")
 api_router.include_router(pagos_router, prefix="/api/v1")
 api_router.include_router(mecanicos_router, prefix="/api/v1")
 api_router.include_router(admin_auditoria_router, prefix="/api/v1")

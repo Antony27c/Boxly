@@ -17,13 +17,16 @@ RESULTADOS_NOTIFICACION = ("enviado", "fallido", "omitido")
 
 
 class Notificacion(TallerMixin, Base):
-    """Comprobante de cada aviso por email que se intentó mandar al cliente."""
+    """Comprobante de cada aviso (correo o Telegram) que se intentó mandar al cliente."""
 
     __tablename__ = "notificaciones"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     orden_id: Mapped[int] = mapped_column(ForeignKey("ordenes.id"), nullable=False, index=True)
     tipo: Mapped[str] = mapped_column(String(30), nullable=False, default="cambio_estado")
+    canal: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="email", server_default="email"
+    )
     estado_orden: Mapped[str] = mapped_column(String(30), nullable=False)
     destinatario: Mapped[str] = mapped_column(String(120), nullable=False)
     asunto: Mapped[str] = mapped_column(String(200), nullable=False)

@@ -24,6 +24,7 @@ LIMITE_IMAGEN_BYTES = MAX_BYTES_IMAGEN + 1024 * 1024
 _RUTAS_SENSIBLES = {
     ("POST", "/api/v1/pagos/webhook"),
     ("POST", "/api/v1/suscripcion/webhook"),
+    ("POST", "/api/v1/telegram/webhook"),
     ("POST", "/api/v1/publico/contacto"),
     ("POST", "/api/v1/auth/login"),
 }

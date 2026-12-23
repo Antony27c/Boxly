@@ -23,6 +23,12 @@ export const portalService = {
   miOrden: (id, token) => api.get(`/api/v1/mis-ordenes/${id}`, token).then(detalleDesdeApi),
 }
 
+export const telegramService = {
+  estado: (token) => api.get('/api/v1/mi-telegram', token),
+  crearEnlace: (token) => api.post('/api/v1/mi-telegram/enlace', undefined, token),
+  desactivar: (token) => api.del('/api/v1/mi-telegram', token),
+}
+
 export const pagosService = {
   crear: (ordenId, token) => api.post(`/api/v1/pagos/ordenes/${ordenId}`, undefined, token),
   obtener: (pagoId, token) => api.get(`/api/v1/pagos/${pagoId}`, token),

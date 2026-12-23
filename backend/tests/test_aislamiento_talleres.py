@@ -196,6 +196,7 @@ CASOS_LISTAS = [
     ("GET", "/api/v1/metricas/mejor-mecanico"),
     ("GET", "/api/v1/mis-ordenes"),
     ("GET", "/api/v1/mis-vehiculos"),
+    ("GET", "/api/v1/mi-telegram"),
     ("GET", "/api/v1/ordenes"),
     ("GET", "/api/v1/ordenes/estados"),
     ("GET", "/api/v1/repuestos"),
@@ -261,6 +262,9 @@ CASOS_CREACIONES = [
     ("POST", "/api/v1/suscripcion/simular-cobro", {"estado": "aprobado"}),
     # datos del taller: P3 lo pasó al administrador del taller
     ("PUT", "/api/v1/taller", {"nombre": "Intento de cambio"}),
+    # avisos por Telegram del cliente de la sesión (el cruce, en test_telegram.py)
+    ("POST", "/api/v1/mi-telegram/enlace", {}),
+    ("DELETE", "/api/v1/mi-telegram", {}),
 ]
 
 # Rutas neutras: datos globales/de catálogo, no pertenecen a un taller.
@@ -278,6 +282,7 @@ PERSONAS = ("admin", "recepcion", "mecanico", "cliente")
 PERSONAS_LISTA = {
     "/api/v1/mis-ordenes": ("cliente",),
     "/api/v1/mis-vehiculos": ("cliente",),
+    "/api/v1/mi-telegram": ("cliente",),
 }
 
 # Rutas que hoy explotan con 500 por un bug ajeno (no son fugas de datos):

@@ -17,7 +17,8 @@ vi.mock('@/hooks/useTaller', () => ({
 
 vi.mock('@/services/portal', async (importOriginal) => {
   const real = await importOriginal()
-  return { ...real, portalService: portal, pagosService: pagos }
+  const telegramService = { estado: () => Promise.resolve({ disponible: false, vinculado: false }) }
+  return { ...real, portalService: portal, pagosService: pagos, telegramService }
 })
 
 vi.mock('@/context/AuthContext', () => ({

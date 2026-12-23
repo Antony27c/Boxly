@@ -322,7 +322,7 @@ export const PREGUNTAS = [
     roles: ['admin'],
     pregunta: '¿Cómo le aviso al cliente que su auto está listo?',
     respuesta: [
-      'En la pestaña "Historial" de la orden, el administrador tiene el botón "Enviar aviso al cliente": le manda un email con el estado actual del trabajo. Ahí mismo se ve el registro de los avisos enviados y si alguno falló.',
+      'En la pestaña "Historial" de la orden, el administrador tiene el botón "Enviar aviso por email": le manda un email con el estado actual del trabajo. Ahí mismo se ve el registro de los avisos enviados y si alguno falló.',
       'Además, el cliente sigue el estado solo desde su portal: cada cambio de etapa con su comentario queda en el "Seguimiento" que él ve.',
     ],
     enlace: { a: '/ordenes', texto: 'Órdenes' },

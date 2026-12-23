@@ -17,6 +17,7 @@ from app.models.taller import AccesoSoporte, Taller, TallerMixin
 from app.models.turno import Turno
 from app.models.usuario import RolUsuario, Usuario
 from app.models.vehiculo import Vehiculo
+from app.models.vinculo_telegram import VinculoTelegram
 
 __all__ = [
     "Plan",
@@ -44,4 +45,5 @@ __all__ = [
     "ConfiguracionTaller",
     "SolicitudContacto",
     "EncuestaDemo",
+    "VinculoTelegram",
 ]

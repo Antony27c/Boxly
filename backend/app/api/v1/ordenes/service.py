@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.pagos.service import cobra_online, marcar_aprobado, puede_pagar
 from app.api.v1.repuestos.service import registrar_movimiento_stock
+from app.api.v1.telegram.service import programar_aviso_orden
 from app.core import imagenes
 from app.core.config import UPLOADS_DIR, get_settings
 from app.core.email import enviar_notificacion_cambio_estado, enviar_notificacion_cobro, pesos
@@ -148,6 +149,8 @@ class OrdenService:
         return True
 
     def _avisar_cobro(self, orden: Orden, background_tasks: BackgroundTasks | None) -> None:
+        # Telegram va antes: si la tarea del correo falla, corta las siguientes.
+        programar_aviso_orden(background_tasks, orden.id, tipo="cobro")
         if background_tasks is None or not orden.cliente or not orden.cliente.email:
             return
         background_tasks.add_task(self.enviar_y_registrar_aviso, orden.id, "", None, "cobro")
@@ -462,6 +465,8 @@ class OrdenService:
         orden = orden_repository.guardar_cambios(db, orden)
         if cobro_emitido:
             self._avisar_cobro(orden, background_tasks)
+        if notificar_estado:
+            programar_aviso_orden(background_tasks, orden.id, datos.comentario_cambio.strip())
         if notificar_estado and background_tasks is not None and orden.cliente and orden.cliente.email:
             background_tasks.add_task(
                 self.enviar_y_registrar_aviso, orden.id, datos.comentario_cambio.strip(), None

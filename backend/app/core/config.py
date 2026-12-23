@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     brevo_api_key: str = ""
 
+    # Bot de Telegram de Boxly (avisos automáticos). Sin las dos, la función no aparece.
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
+
     # SOLO DEMO: la contraseña inicial de cada cliente es su DNI/CUIT y no hace falta el correo
     # de verificación. Es insegura (el DNI no es secreto): apagarla antes de uso real.
     cliente_password_dni: bool = False

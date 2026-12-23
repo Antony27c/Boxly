@@ -7,6 +7,7 @@ import { Chip, Chips, Ficha, FichaCabecera, FichaLink, FichaPie, FichaSeccion } 
 import Loader from '@/components/ui/Loader'
 import Patente from '@/components/ui/Patente'
 import Vacio from '@/components/ui/Vacio'
+import AvisosTelegram from '@/components/portal/AvisosTelegram'
 import { pasosDesdeEstado } from '@/components/portal/pasosRuta'
 import RutaSeguimiento from '@/components/portal/RutaSeguimiento'
 import { useAuth } from '@/context/AuthContext'
@@ -331,6 +332,8 @@ export default function Portal() {
           </p>
         )
       )}
+
+      <AvisosTelegram />
 
       {(taller?.telefono || (taller?.hora_apertura && taller?.hora_cierre)) && (
         <footer className="mt-10 border-t border-graphite-700 pt-4 text-sm text-muted">

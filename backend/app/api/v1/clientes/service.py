@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.clientes import repository
+from app.api.v1.telegram.service import borrar_vinculo_de_cliente
 from app.api.v1.users import repository as users_repository
 from app.api.v1.users import service as users_service
 from app.core.config import get_settings
@@ -111,6 +112,7 @@ def delete_cliente(db: Session, cliente_id: int) -> None:
             status_code=status.HTTP_409_CONFLICT,
             detail="No se puede eliminar: el cliente tiene un usuario de acceso.",
         )
+    borrar_vinculo_de_cliente(db, cliente)
     repository.delete(db, cliente)
 
 
