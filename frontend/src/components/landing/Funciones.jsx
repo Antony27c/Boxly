@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import Icono from '@/components/ui/Icono'
+import HerramientasRol from '@/components/landing/HerramientasRol'
 import PantallaEjemplo from '@/components/landing/PantallaEjemplo'
 import '@/styles/producto.css'
 
@@ -142,76 +143,85 @@ export default function Funciones() {
   return (
     <section id="funciones" aria-labelledby="funciones-titulo" className="landing-seccion producto-inicio scroll-mt-20">
       <div className="landing-caja">
-        <h1 id="funciones-titulo" className="producto-titulo">
-          Cómo funciona Boxly en tu taller
-        </h1>
-        <p className="landing-bajada">
-          Recepción, mecánicos, administración y clientes comparten Boxly. Cada persona abre su
-          propia pantalla, con lo que necesita para su parte del trabajo.
-        </p>
-
-        <div id="producto" className="scroll-mt-24">
-          <h2 className="sr-only">Funciones por rol</h2>
-          <div
-            role="tablist"
-            aria-label="Funciones por rol"
-            aria-orientation="horizontal"
-            className="producto-roles"
-            style={{ '--i': activo, '--columna': activo % 2, '--fila': Math.floor(activo / 2) }}
-          >
-            {ROLES_LANDING.map((rol, indice) => {
-              const seleccionada = indice === activo
-              return (
-                <button
-                  key={rol.id}
-                  ref={(nodo) => {
-                    pestanas.current[indice] = nodo
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`funciones-pestana-${rol.id}`}
-                  aria-selected={seleccionada}
-                  aria-controls={`funciones-panel-${rol.id}`}
-                  tabIndex={seleccionada ? 0 : -1}
-                  onClick={() => setActivo(indice)}
-                  onKeyDown={alTeclear}
-                >
-                  {rol.nombre}
-                </button>
-              )
-            })}
-          </div>
-
-          {ROLES_LANDING.map((rol, indice) => (
-            <div
-              key={rol.id}
-              role="tabpanel"
-              id={`funciones-panel-${rol.id}`}
-              aria-labelledby={`funciones-pestana-${rol.id}`}
-              hidden={indice !== activo}
-              tabIndex={0}
-              className="producto-panel"
-            >
-              <div className="producto-lista">
-                <p className="producto-resumen">{rol.resumen}</p>
-                <ul>
-                  {rol.funciones.map((funcion) => (
-                    <li key={funcion.titulo}>
-                      <h3>{funcion.titulo}</h3>
-                      <p>{funcion.texto}</p>
-                    </li>
-                  ))}
-                </ul>
-                {rol.enlace && (
-                  <a href={rol.enlace.href} className="producto-enlace">
-                    {rol.enlace.texto}
-                    <Icono nombre="flecha" className="h-4 w-4" />
-                  </a>
-                )}
-              </div>
-              <PantallaEjemplo id={rol.pantalla} className="producto-pantalla" />
+        <div className="caja-herramientas">
+          <span className="caja-manija" aria-hidden="true" />
+          <div className="caja-tapa">
+            <div>
+              <h1 id="funciones-titulo" className="producto-titulo">
+                Cómo funciona Boxly en tu taller
+              </h1>
+              <p className="landing-bajada">
+                Recepción, mecánicos, administración y clientes comparten Boxly. Cada persona abre su
+                propia pantalla, con lo que necesita para su parte del trabajo.
+              </p>
             </div>
-          ))}
+            <HerramientasRol activo={activo} />
+          </div>
+          <div className="caja-cierre" aria-hidden="true"><span /><span /></div>
+
+          <div id="producto" className="caja-cajones scroll-mt-24">
+            <h2 className="sr-only">Funciones por rol</h2>
+            <div
+              role="tablist"
+              aria-label="Funciones por rol"
+              aria-orientation="horizontal"
+              className="producto-roles"
+              style={{ '--i': activo, '--columna': activo % 2, '--fila': Math.floor(activo / 2) }}
+            >
+              {ROLES_LANDING.map((rol, indice) => {
+                const seleccionada = indice === activo
+                return (
+                  <button
+                    key={rol.id}
+                    ref={(nodo) => {
+                      pestanas.current[indice] = nodo
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`funciones-pestana-${rol.id}`}
+                    aria-selected={seleccionada}
+                    aria-controls={`funciones-panel-${rol.id}`}
+                    tabIndex={seleccionada ? 0 : -1}
+                    onClick={() => setActivo(indice)}
+                    onKeyDown={alTeclear}
+                  >
+                    {rol.nombre}
+                  </button>
+                )
+              })}
+            </div>
+
+            {ROLES_LANDING.map((rol, indice) => (
+              <div
+                key={rol.id}
+                role="tabpanel"
+                id={`funciones-panel-${rol.id}`}
+                aria-labelledby={`funciones-pestana-${rol.id}`}
+                hidden={indice !== activo}
+                tabIndex={0}
+                className="producto-panel"
+              >
+                <div className="producto-lista">
+                  <p className="producto-resumen">{rol.resumen}</p>
+                  <ul>
+                    {rol.funciones.map((funcion) => (
+                      <li key={funcion.titulo}>
+                        <h3>{funcion.titulo}</h3>
+                        <p>{funcion.texto}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {rol.enlace && (
+                    <a href={rol.enlace.href} className="producto-enlace">
+                      {rol.enlace.texto}
+                      <Icono nombre="flecha" className="h-4 w-4" />
+                    </a>
+                  )}
+                </div>
+                <PantallaEjemplo id={rol.pantalla} className="producto-pantalla" />
+              </div>
+            ))}
+          </div>
         </div>
 
         <nav aria-label="Explorá el producto" className="producto-atajos">

@@ -48,7 +48,7 @@ export default function MaquetaHoy({ enColumnas = false, entregaRegistrada = fal
         <p className="text-xl font-extrabold tracking-tight">Hoy</p>
         <p className="text-xs text-muted">martes{interactiva ? ' · ejemplo' : ''}</p>
       </div>
-      <div className={`mt-3 grid gap-3 ${enColumnas ? 'sm:grid-cols-2' : ''}`}>
+      <div className={`mt-3 grid grid-cols-1 gap-3 ${enColumnas ? 'sm:grid-cols-2' : ''}`}>
         {BLOQUES.map((bloque) => {
           const filas = bloque.id === 'listos' ? listos : bloque.filas
           return (

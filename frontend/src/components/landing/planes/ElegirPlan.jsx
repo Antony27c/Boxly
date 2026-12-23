@@ -25,7 +25,7 @@ export default function ElegirPlan({ planes, personas, necesidades, sugerido, si
           max={maximo}
           value={personas}
           aria-valuetext={texto}
-          style={{ '--lleno': `${((personas - 1) / Math.max(1, maximo - 1)) * 100}%` }}
+          style={{ '--pasos': Math.max(1, maximo - 1), '--lleno': `${((personas - 1) / Math.max(1, maximo - 1)) * 100}%` }}
           onChange={(evento) => onPersonas(Number(evento.target.value))}
         />
         <fieldset>

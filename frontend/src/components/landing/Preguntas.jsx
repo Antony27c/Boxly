@@ -1,5 +1,4 @@
 import { useId, useRef, useState } from 'react'
-import Icono from '@/components/ui/Icono'
 import '@/styles/producto.css'
 
 // Sección "preguntas" de la landing (tarea L3, docs/Landing.md). Respuestas basadas en
@@ -162,12 +161,7 @@ export default function Preguntas() {
                     className="flex min-h-[44px] w-full items-center justify-between gap-4 py-4 text-left font-semibold text-ink"
                   >
                     <span>{item.pregunta}</span>
-                    <Icono
-                      nombre="abajo"
-                      className={`h-5 w-5 text-amber-texto transition-transform duration-200 ${
-                        expandida ? 'rotate-180' : ''
-                      }`}
-                    />
+                    <span aria-hidden="true" className="tornillo" />
                   </button>
                 </h3>
                 <div
