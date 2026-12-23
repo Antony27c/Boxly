@@ -38,6 +38,21 @@ describe('Avisos por Telegram en el portal', () => {
     expect(screen.queryByRole('link', { name: 'Abrir Telegram' })).not.toBeInTheDocument()
   })
 
+  it('ofrece mandar el mensaje a mano si Telegram no se abre', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    telegram.estado.mockResolvedValue({ disponible: true, vinculado: false })
+    render(<AvisosTelegram />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Recibir avisos por Telegram' }))
+    expect(await screen.findByText('/start abc')).toBeInTheDocument()
+    expect(screen.getByText('@BoxlyBot')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar mensaje' }))
+    expect(await screen.findByRole('button', { name: 'Copiado' })).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith('/start abc')
+    vi.unstubAllGlobals()
+  })
+
   it('se desactiva desde el portal', async () => {
     telegram.estado.mockResolvedValueOnce({ disponible: true, vinculado: true })
     telegram.estado.mockResolvedValue({ disponible: true, vinculado: false })

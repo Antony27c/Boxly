@@ -7,6 +7,41 @@ import { useAuth } from '@/context/AuthContext'
 import useRecurso from '@/hooks/useRecurso'
 import { telegramService } from '@/services/portal'
 
+// "Abrir Telegram" necesita la aplicación instalada. Con Telegram Web, o el celular
+// en otra mano, sirve mandarle al bot el mismo mensaje que manda el botón Iniciar.
+function MensajeManual({ enlace }) {
+  const [copiado, setCopiado] = useState(false)
+  const url = new URL(enlace)
+  const bot = url.pathname.slice(1)
+  const mensaje = `/start ${url.searchParams.get('start')}`
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(mensaje)
+      setCopiado(true)
+    } catch {
+      // Sin permiso para copiar, el mensaje se puede seleccionar a mano.
+      setCopiado(false)
+    }
+  }
+
+  return (
+    <div className="basis-full border-t border-graphite-700 pt-3 text-sm">
+      <p className="text-muted">
+        ¿No se abre? Buscá <strong className="text-ink">@{bot}</strong> en tu Telegram y mandale este mensaje:
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <code className="min-w-0 select-all break-all rounded-box bg-graphite-700 px-3 py-2 font-mono text-xs text-ink">
+          {mensaje}
+        </code>
+        <Button variante="secundario" className="!py-2" onClick={copiar}>
+          {copiado ? 'Copiado' : 'Copiar mensaje'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 // Activar es en dos pasos: el navegador bloquea las ventanas que se abren
 // después de esperar al servidor, así que el enlace lo toca la persona.
 export default function AvisosTelegram() {
@@ -85,6 +120,7 @@ export default function AvisosTelegram() {
           Recibir avisos por Telegram
         </Button>
       )}
+      {enlace && !datos.vinculado && <MensajeManual enlace={enlace} />}
       {error && (
         <div className="basis-full">
           <Alert>{error}</Alert>
