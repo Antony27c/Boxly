@@ -65,7 +65,7 @@ function PaginaPublica({ pagina, ancla }) {
     }, { rootMargin: '-64px 0px 0px', threshold: [0, 0.001] })
 
     const piezas = contenido.current.querySelectorAll(
-      '.taller-elevador-carga, .landing-paso-trazo, [data-animar-en-vista]',
+      '.landing-paso-trazo, [data-animar-en-vista]',
     )
     piezas.forEach((pieza) => observador.observe(pieza))
     return () => observador.disconnect()
@@ -73,13 +73,13 @@ function PaginaPublica({ pagina, ancla }) {
 
   const alternarPausa = () => setPausada((previa) => !previa)
   return (
-    <div className="landing min-h-screen bg-g900 text-ink" data-pausada={pausada}>
+    <div className="landing min-h-screen bg-g900 text-ink" data-pausada={pausada && pagina !== 'inicio'}>
       <FondoTaller engranajes={pagina !== 'inicio'} />
       <Encabezado pagina={pagina} pausada={pausada} alternarPausa={alternarPausa} />
       <main id="contenido" ref={contenido} tabIndex={-1}>
         {pagina === 'inicio' && (
           <>
-            <Hero pausada={pausada} alternarPausa={alternarPausa} />
+            <Hero />
             <RecorridoInicio />
             <TableroInicio />
             <Planes resumen />

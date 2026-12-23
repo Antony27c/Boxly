@@ -30,37 +30,6 @@
   padding-block: clamp(3.25rem, 7vw, 5.5rem);
 }
 
-/* El elevador ocupa su espacio encima de la orden y deja libre el titular. */
-.landing-escena {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  padding: 0.5rem 2.5rem 0;
-  background: radial-gradient(ellipse at 50% 100%, rgb(var(--c-amber) / 0.1), transparent 68%);
-}
-
-.landing-escena-dibujo {
-  width: min(100%, 20rem);
-  height: auto;
-}
-
-.landing-escena-control {
-  position: absolute;
-  right: 0.25rem;
-  bottom: 0.5rem;
-  display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  place-items: center;
-  border: 1px solid rgb(var(--c-g600));
-  border-radius: 50%;
-  background: rgb(var(--c-g800));
-  color: rgb(var(--c-muted));
-}
-
-.landing-escena-control:hover { color: rgb(var(--c-ink)); }
-
-
 /* La textura queda entre el fondo base y las secciones translúcidas.
    El recorte sólo afecta a la decoración, no al encabezado sticky. */
 .landing {
@@ -166,10 +135,6 @@
   .landing[data-pausada="false"] #funciones [role="tabpanel"]:not([hidden]) {
     animation: landing-cambiar-rol 220ms ease-out;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-escena-control { display: none; }
 }
 
 /* Fondo alterno automático: secciones pares dentro de <main>. */
