@@ -10,6 +10,7 @@ from app.api.v1.telegram import service as telegram_service
 from app.api.v1.telegram.recordatorios import taller_operativo
 from app.core.email import enviar_recordatorio_service
 from app.core.funciones import FUNCION_RECORDATORIOS_SERVICE, taller_tiene
+from app.core.marca import con_marca
 from app.core.suscripcion import ZONA_ARGENTINA, hoy
 from app.db.session import SessionLocal
 from app.models import ConfiguracionTaller, Orden, RecordatorioService, Taller, Turno
@@ -64,7 +65,8 @@ def _mandar(db, fila: RecordatorioService, canal: str) -> bool:
         return telegram_service.mandar(db, chat_id, texto).resultado == "enviado"
     envio = asyncio.run(
         enviar_recordatorio_service(
-            cliente.email, cliente.nombre, taller, auto, fila.trabajo, cuando, telefono
+            cliente.email, cliente.nombre, taller, auto, fila.trabajo, cuando, telefono,
+            **con_marca(db, fila.taller_id),
         )
     )
     return envio.resultado == "enviado"

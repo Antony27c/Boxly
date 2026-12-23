@@ -2,8 +2,8 @@
 
 Cada plan tiene una lista de códigos de función (``planes.funciones``) y el
 taller puede sumar funciones con adicionales vigentes (``adicionales_taller``).
-Las funciones que todavía no existen en el producto ya tienen su código: nada
-las usa hasta que se construyan.
+Las que todavía no existen en el producto (WhatsApp automático y ARCA) ya
+tienen su código: nada las usa hasta que se construyan.
 """
 from datetime import date
 

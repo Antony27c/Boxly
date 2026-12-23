@@ -271,6 +271,10 @@ CASOS_CREACIONES = [
     ("POST", "/api/v1/suscripcion/simular-cobro", {"estado": "aprobado"}),
     # datos del taller: P3 lo pasó al administrador del taller
     ("PUT", "/api/v1/taller", {"nombre": "Intento de cambio"}),
+    # marca propia del taller de la sesión (test_marca_propia.py)
+    ("PUT", "/api/v1/taller/marca", {"color": "#c62828"}),
+    ("POST", "/api/v1/taller/logo", {}),
+    ("DELETE", "/api/v1/taller/logo", {}),
     # avisos por Telegram del cliente de la sesión (el cruce, en test_telegram.py)
     ("POST", "/api/v1/mi-telegram/enlace", {}),
     ("DELETE", "/api/v1/mi-telegram", {}),

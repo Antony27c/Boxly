@@ -67,7 +67,7 @@ Decisiones del dueño del 2026-11-23. **Este documento reemplaza** las partes de
 
 **Cupo de facturas ARCA por plan:** es un campo `cupo_facturas_arca` en `planes`, entero o null, que edita el superadmin. Mientras sea null, la landing no muestra ningún número (los cupos siguen pendientes).
 
-**Cómo se muestran las funciones de cada plan:** todas como parte del plan, con el mismo tilde de incluido y sin la etiqueta "Próximamente". Lo decidió el dueño el 2026-11-23. Las que todavía no existen (WhatsApp automático, ARCA y marca propia) están listadas en `docs/Disponibilidad.md` y hay que construirlas.
+**Cómo se muestran las funciones de cada plan:** todas como parte del plan, con el mismo tilde de incluido y sin la etiqueta "Próximamente". Lo decidió el dueño el 2026-11-23. Las que todavía no existen (WhatsApp automático y ARCA) están listadas en `docs/Disponibilidad.md` y hay que construirlas.
 
 El helper `taller_tiene(db, taller, funcion) -> bool` mira el plan y los adicionales del taller. Las funciones que todavía no existen tienen su código, pero nada las usa hasta que se construyan.
 

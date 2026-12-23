@@ -50,7 +50,7 @@ function Grupo({ titulo, items }) {
  * Es solo otra distribución del mismo menú: mismas páginas y mismas acciones
  * de cuenta que el menú de arriba y la barra inferior del celular.
  */
-export default function BarraLateral({ usuario, rol, inicio, principales, mas, onCerrarSesion }) {
+export default function BarraLateral({ usuario, rol, inicio, marca, principales, mas, onCerrarSesion }) {
   return (
     <aside
       aria-label="Navegación principal"
@@ -62,7 +62,7 @@ export default function BarraLateral({ usuario, rol, inicio, principales, mas, o
           aria-label="Ir al inicio"
           className="inline-block rounded-box transition-transform duration-200 hover:scale-[1.03] active:scale-95"
         >
-          <Logo tamano="sm" />
+          <Logo tamano="sm" marca={marca} />
         </Link>
       </div>
 

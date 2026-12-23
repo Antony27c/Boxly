@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useSoporte } from '@/context/SoporteContext'
 import { ZonaSoloLectura } from '@/context/SoloLecturaContext'
 import { formatearHora } from '@/lib/fechas'
+import useMarcaCliente from '@/hooks/useMarcaCliente'
 import useSuscripcion from '@/hooks/useSuscripcion'
 import useTallerSuspendido from '@/hooks/useTallerSuspendido'
 import AvisoSuscripcion from '@/components/suscripcion/AvisoSuscripcion'
@@ -50,6 +51,9 @@ export default function AppLayout() {
   const rolMenu = soporte.activo ? 'administrador' : usuario?.rol
   const inicio = inicioSegunRol(rolMenu)
   const { principales, mas } = useMemo(() => menuSegunRol(rolMenu), [rolMenu])
+
+  // La marca del taller viste el portal de sus clientes; el personal ve Boxly.
+  const marca = useMarcaCliente(usuario?.rol === 'cliente')
 
   const esAdmin = ROLES_ADMIN.includes(usuario?.rol ?? '')
   const esPersonal = ROLES_TALLER.includes(usuario?.rol ?? '')
@@ -108,6 +112,7 @@ export default function AppLayout() {
         usuario={usuario}
         rol={usuario?.rol ? etiquetaRol(usuario.rol) : ''}
         inicio={inicio}
+        marca={marca}
         principales={principales}
         mas={mas}
         onCerrarSesion={cerrarSesion}
@@ -126,7 +131,7 @@ export default function AppLayout() {
             }}
             className="shrink-0 rounded-box transition-transform duration-200 hover:scale-[1.03] active:scale-95"
           >
-            <Logo tamano="sm" />
+            <Logo tamano="sm" marca={marca} />
           </Link>
           <nav className="hidden items-center gap-1 sm:flex" aria-label="Secciones">
             {principales.map((item) => (

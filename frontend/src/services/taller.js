@@ -45,6 +45,16 @@ function pedir(token) {
   return promesa
 }
 
+// Cada escritura devuelve el TallerResponse completo: renueva el cache.
+function escribir(token, pedido) {
+  version += 1
+  const clave = contexto(token)
+  return pedido.then((actualizado) => {
+    cache = { clave, datos: actualizado }
+    return actualizado
+  })
+}
+
 export const tallerService = {
   obtener: (token, forzar = false) => {
     if (!forzar) {
@@ -56,13 +66,14 @@ export const tallerService = {
   },
 
   // Actualización parcial: el llamador manda solo los campos que cambiaron.
-  // La respuesta ya es el TallerResponse completo, así que renueva el cache.
-  actualizar: (datos, token) => {
-    version += 1
-    const clave = contexto(token)
-    return api.put(RECURSO, datos, token).then((actualizado) => {
-      cache = { clave, datos: actualizado }
-      return actualizado
-    })
+  actualizar: (datos, token) => escribir(token, api.put(RECURSO, datos, token)),
+
+  // Marca propia (docs/Disponibilidad.md, 16).
+  cambiarColor: (color, token) => escribir(token, api.put(`${RECURSO}/marca`, { color }, token)),
+  subirLogo: (archivo, token) => {
+    const formulario = new FormData()
+    formulario.append('archivo', archivo)
+    return escribir(token, api.subir(`${RECURSO}/logo`, formulario, token))
   },
+  quitarLogo: (token) => escribir(token, api.del(`${RECURSO}/logo`, token)),
 }

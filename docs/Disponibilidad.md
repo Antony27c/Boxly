@@ -50,7 +50,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 | 13b | Telegram automático | existe | bot propio (`core/telegram.py`, `api/v1/telegram`): estados, cobros y turnos; el cliente lo activa en su portal; exige `telegram_automatico`. Recordatorio del turno el día anterior por cron (`scripts/recordar_turnos.py`) | `test_telegram`, `AvisosTelegram.test.jsx` |
 | 14 | Facturación electrónica ARCA | no existe | solo flag + CRUD de adicional `arca` para superadmin | `test_funciones_plan`, `test_acceso_adicionales` (adicional) |
 | 15 | Recordatorios de service | existe | `recordatorios_service` por vehículo (trabajo, fecha y km informativos); aviso 7 días antes por Telegram o correo, por cron (`scripts/recordar_services.py`) | `test_recordatorios_service`, `ProximosServices.test.jsx` |
-| 16 | Personalización de marca | no existe | `ConfiguracionTaller` tiene textos, no logo ni colores | `test_taller` (config) |
+| 16 | Personalización de marca | existe | logo y color por taller (`core/marca.py`) en el portal, los correos al cliente y el ticket | `test_marca_propia`, `Marca.test.jsx` |
 | 17 | Pago online de clientes | parcial | MP completo pero hardcodeado a `TALLER_PRINCIPAL_ID` | `test_pagos_*`, `test_servicios_por_taller` |
 | 18 | Débito automático del abono | existe | preapproval MP de la cuenta de Boxly + webhook idempotente | `test_suscripcion_mp`, `test_acceso_adicionales`, `test_suscripciones` |
 | 19 | Acceso de soporte | existe | `AccesoSoporte` + modo soporte solo-lectura con enmascarado | `test_soporte`, `test_auditoria`, `test_aislamiento_talleres` |
@@ -315,20 +315,18 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 - **Límite:** es por fecha. Los km son informativos: Boxly no sabe cuánto anduvo el auto entre visitas.
 - **Tests:** `test_recordatorios_service.py`, `ProximosServices.test.jsx`.
 
-## 16. Personalización de marca — no existe
+## 16. Personalización de marca — existe
 
-- **Existe (parcial de textos):** `ConfiguracionTaller`
-  (`app/models/configuracion_taller.py`) con `nombre`, `razon_social`,
-  `cuit`, `direccion`, `telefono`, `email`, `sitio_web`, horarios,
-  `mensaje_portal`, `pie_ticket`, `dias_garantia`; editable por admin en
-  `GET/PUT /api/v1/taller`. El portal lee esos datos (el cliente puede ver
-  `GET /taller`).
-- **No existe:** logo, colores, dominio propio ni número de WhatsApp propio.
-  El código `marca_propia` solo está en Box Total y nada lo usa.
-- **Tests:** `test_taller.py` (config); nada de marca.
-- **Landing vs realidad:** "Próximamente" para marca — correcto; el
-  `mensaje_portal`/`pie_ticket` existen pero la landing no los anuncia como
-  personalización de marca.
+- **Qué incluye:** logo y un color, que carga el administrador en Panel del
+  taller → Datos del taller. Se ven en el portal del cliente (logo, nombre y
+  color), en los correos a clientes (también el nombre del remitente) y en el
+  ticket de cobro. Si el taller cambia a un plan sin la función se dejan de
+  mostrar, pero no se borran.
+- **Lectura:** el color se ajusta solo para que los textos se lean
+  (contraste 4,5:1) en claro, oscuro y correos.
+- **No incluye:** dominio propio, número de WhatsApp propio ni la pantalla de
+  ingreso, que es la misma para todos los talleres.
+- **Tests:** `test_marca_propia.py`, `Marca.test.jsx`.
 
 ## 17. Pago online de los clientes — parcial
 

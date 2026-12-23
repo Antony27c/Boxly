@@ -3,6 +3,7 @@ import Button from '@/components/ui/Button'
 import Loader from '@/components/ui/Loader'
 import { formatearFechaHora } from '@/lib/fechas'
 import { SeccionAtencion, SeccionContacto, SeccionIdentidad, SeccionTextos } from './SeccionesTaller'
+import MarcaTaller from './MarcaTaller'
 import useConfigTaller from './useConfigTaller'
 
 /* Datos del taller (ticket y portal). El estado, la validación y el guardado
@@ -61,6 +62,8 @@ export default function ConfigTaller() {
           </Button>
         </div>
       </form>
+
+      {taller.marca_disponible && <MarcaTaller taller={taller} />}
     </div>
   )
 }

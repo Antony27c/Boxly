@@ -70,6 +70,11 @@ class TallerUpdate(BaseModel):
         return self
 
 
+class MarcaColorUpdate(BaseModel):
+    # null = volver al color de Boxly.
+    color: Optional[str] = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
 class TallerResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -88,3 +93,7 @@ class TallerResponse(BaseModel):
     actualizado_en: Optional[datetime] = None
     # Si el taller puede cobrar online (hoy solo el principal, docs/Plataforma.md).
     pago_online: bool = False
+    # Marca propia: si el plan no la incluye, color y logo van en null.
+    marca_disponible: bool = False
+    marca_color: Optional[str] = None
+    marca_logo_url: Optional[str] = None

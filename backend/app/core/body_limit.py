@@ -5,7 +5,7 @@ Dos niveles:
 - global: ``LIMITE_GLOBAL_BYTES`` (1 MB) para cualquier request;
 - rutas sensibles sin autenticación (webhooks de Mercado Pago, contacto de la
   landing, login): ``LIMITE_RUTA_SENSIBLE_BYTES`` (64 KB);
-- subida de imágenes de órdenes: ``LIMITE_IMAGEN_BYTES`` (el archivo de 5 MB
+- subida de imágenes de órdenes y del logo del taller: ``LIMITE_IMAGEN_BYTES`` (el archivo de 5 MB
   más el overhead del multipart).
 
 Se mira ``Content-Length`` y además se cuentan los bytes reales del stream: un
@@ -33,6 +33,8 @@ _RUTAS_SENSIBLES = {
 def _limite_para(method: str, path: str) -> int:
     if (method, path) in _RUTAS_SENSIBLES:
         return LIMITE_RUTA_SENSIBLE_BYTES
+    if (method, path) == ("POST", "/api/v1/taller/logo"):
+        return LIMITE_IMAGEN_BYTES
     if (
         method == "POST"
         and path.startswith("/api/v1/ordenes/")

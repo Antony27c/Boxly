@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from functools import partial
 from typing import List, Optional
 
 import anyio
@@ -15,6 +16,7 @@ from app.core import imagenes
 from app.core.config import UPLOADS_DIR, get_settings
 from app.core.email import enviar_notificacion_cambio_estado, enviar_notificacion_cobro, pesos
 from app.core.errores import COBRO_EMITIDO, ORDEN_PAGADA, ErrorConCodigo
+from app.core.marca import con_marca
 from app.db.session import SessionLocal, fijar_taller
 from app.models.detalle_orden import DetalleOrden
 from app.models.imagen_orden import ImagenOrden
@@ -502,13 +504,15 @@ class OrdenService:
                 if cobra_online(orden.taller_id)
                 else ""
             )
+            marca = con_marca(db, orden.taller_id)
             if tipo == "cobro":
                 envio = anyio.from_thread.run(
-                    enviar_notificacion_cobro, *datos_comunes, pesos(orden.costo_final), enlace_pago
+                    partial(enviar_notificacion_cobro, **marca),
+                    *datos_comunes, pesos(orden.costo_final), enlace_pago,
                 )
             else:
                 envio = anyio.from_thread.run(
-                    enviar_notificacion_cambio_estado,
+                    partial(enviar_notificacion_cambio_estado, **marca),
                     *datos_comunes,
                     comentario,
                     orden.estado,

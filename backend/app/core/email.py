@@ -7,6 +7,7 @@ import httpx
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
 from app.core.config import get_settings
+from app.core.marca import Marca
 from app.schemas.orden import ESTADOS_ORDEN
 
 logger = logging.getLogger(__name__)
@@ -208,9 +209,11 @@ async def _post_json(url: str, headers: dict, payload: dict) -> tuple[int, str]:
     return respuesta.status_code, respuesta.text
 
 
-async def _enviar_http(proveedor: str, email: str, asunto: str, html: str) -> None:
+async def _enviar_http(
+    proveedor: str, email: str, asunto: str, html: str, nombre: str | None = None
+) -> None:
     settings = get_settings()
-    nombre = settings.smtp_from_name
+    nombre = nombre or settings.smtp_from_name
     if proveedor == "resend":
         url = "https://api.resend.com/emails"
         headers = {"Authorization": f"Bearer {settings.resend_api_key}"}
@@ -230,8 +233,37 @@ async def _enviar_http(proveedor: str, email: str, asunto: str, html: str) -> No
         raise RuntimeError(f"{proveedor} respondió {estado}: {cuerpo[:300]}")
 
 
-async def _enviar(email: str, asunto: str, html: str, orden_codigo: str) -> ResultadoEnvio:
+_TITULO_BOXLY = "<h1>🔧 Boxly Taller Mecánico</h1>"
+_PIE_BOXLY = "Boxly Taller Mecánico - "
+_COLOR_BOXLY = "#2563eb"
+
+
+def _vestir(html: str, marca: Marca) -> str:
+    """El mismo correo con el logo, el nombre y el color del taller."""
+    nombre = escape(marca.nombre)
+    titulo = f"<h1>{nombre}</h1>"
+    if marca.logo_url:
+        # Sobre blanco: un logo pensado para papel no se pierde en el color de fondo.
+        titulo = (
+            f'<img src="{escape(marca.logo_url, quote=True)}" alt="{nombre}" '
+            'style="max-height: 72px; max-width: 220px; background: #fff; padding: 8px; '
+            'border-radius: 6px;">' + titulo
+        )
+    html = html.replace(_TITULO_BOXLY, titulo).replace(_PIE_BOXLY, f"{nombre} · con Boxly - ")
+    return html.replace(_COLOR_BOXLY, marca.color) if marca.color else html
+
+
+def _nombre_remitente(marca: Marca) -> str:
+    """Va en un encabezado: sin los caracteres que lo romperían."""
+    return " ".join("".join(c for c in marca.nombre if c not in '<>",;:@\\()[]').split())
+
+
+async def _enviar(
+    email: str, asunto: str, html: str, orden_codigo: str, marca: Marca | None = None
+) -> ResultadoEnvio:
     """Manda el correo. Nunca lanza: devuelve cómo salió."""
+    if marca is not None:
+        html = _vestir(html, marca)
     settings = get_settings()
     proveedor = _proveedor()
     if proveedor == "smtp":
@@ -246,11 +278,16 @@ async def _enviar(email: str, asunto: str, html: str, orden_codigo: str) -> Resu
             message = MessageSchema(subject=asunto, recipients=[email], body=html, subtype=MessageType.html)
             await _get_fastmail().send_message(message)
         else:
-            await _enviar_http(proveedor, email, asunto, html)
+            extra = {"nombre": _nombre_remitente(marca)} if marca else {}
+            await _enviar_http(proveedor, email, asunto, html, **extra)
     except Exception as problema:
         logger.exception("No se pudo enviar el aviso de la orden %s a %s", orden_codigo, email)
         return ResultadoEnvio("fallido", asunto, f"{type(problema).__name__}: {problema}"[:500])
     return ResultadoEnvio("enviado", asunto)
+
+
+def _extra(marca: Marca | None) -> dict:
+    return {"marca": marca} if marca else {}
 
 
 def _fecha() -> str:
@@ -270,6 +307,7 @@ async def enviar_notificacion_cambio_estado(
     monto: str | None = None,
     pagada: bool = False,
     enlace_pago: str = "",
+    marca: Marca | None = None,
 ) -> ResultadoEnvio:
     """Aviso al cliente de que cambió el estado de su orden.
 
@@ -289,7 +327,8 @@ async def enviar_notificacion_cambio_estado(
         fecha=_fecha(),
     )
     return await _enviar(
-        email, f"Actualización de orden {orden_codigo} - {estado_nombre}", html, orden_codigo
+        email, f"Actualización de orden {orden_codigo} - {estado_nombre}", html, orden_codigo,
+        **_extra(marca),
     )
 
 
@@ -303,6 +342,7 @@ async def enviar_notificacion_cobro(
     estado_nombre: str,
     monto: str,
     enlace_pago: str = "",
+    marca: Marca | None = None,
 ) -> ResultadoEnvio:
     """Aviso al cliente de que se emitió (aprobó) el cobro de su orden, con cómo pagarlo."""
     html = COBRO_TEMPLATE.format(
@@ -316,7 +356,9 @@ async def enviar_notificacion_cobro(
         pago=f'<div style="{_CAJA}">{_TITULO_PAGO}{_como_pagar(enlace_pago)}</div>',
         fecha=_fecha(),
     )
-    return await _enviar(email, f"Cobro emitido - orden {orden_codigo}", html, orden_codigo)
+    return await _enviar(
+        email, f"Cobro emitido - orden {orden_codigo}", html, orden_codigo, **_extra(marca)
+    )
 
 
 INVITACION_TEMPLATE = """
@@ -358,7 +400,9 @@ INVITACION_TEMPLATE = """
 """
 
 
-async def enviar_invitacion_portal(email: str, cliente_nombre: str, enlace: str) -> ResultadoEnvio:
+async def enviar_invitacion_portal(
+    email: str, cliente_nombre: str, enlace: str, marca: Marca | None = None
+) -> ResultadoEnvio:
     """Invitación para que el cliente confirme sus datos y cree su contraseña."""
     from app.core.security import INVITACION_HORAS
 
@@ -368,7 +412,7 @@ async def enviar_invitacion_portal(email: str, cliente_nombre: str, enlace: str)
         horas=INVITACION_HORAS,
         fecha=_fecha(),
     )
-    return await _enviar(email, "Activá tu cuenta de Boxly", html, "invitación")
+    return await _enviar(email, "Activá tu cuenta de Boxly", html, "invitación", **_extra(marca))
 
 
 PASSWORD_TEMPORAL_TEMPLATE = """
@@ -457,12 +501,13 @@ AVISO_CUENTA_TEMPLATE = """
 
 
 async def _enviar_aviso_cuenta(
-    email: str, nombre: str, asunto: str, titulo: str, cuerpo: str, motivo: str
+    email: str, nombre: str, asunto: str, titulo: str, cuerpo: str, motivo: str,
+    marca: Marca | None = None,
 ) -> ResultadoEnvio:
     """Correo de seguridad de la cuenta. ``cuerpo`` es HTML ya escapado por quien llama."""
     saludo = f"Hola <strong>{escape(nombre)}</strong>," if nombre else "Hola,"
     html = AVISO_CUENTA_TEMPLATE.format(titulo=titulo, saludo=saludo, cuerpo=cuerpo, fecha=_fecha())
-    return await _enviar(email, asunto, html, motivo)
+    return await _enviar(email, asunto, html, motivo, **_extra(marca))
 
 
 async def enviar_confirmacion_cambio_email(
@@ -544,7 +589,8 @@ async def enviar_aviso_solicitud(
 
 
 async def enviar_recordatorio_service(
-    email: str, nombre: str, taller: str, auto: str, trabajo: str, cuando: str, telefono: str | None
+    email: str, nombre: str, taller: str, auto: str, trabajo: str, cuando: str,
+    telefono: str | None, marca: Marca | None = None,
 ) -> ResultadoEnvio:
     """Al dueño del auto, unos días antes: le toca el próximo service."""
     contacto = f" al <strong>{escape(telefono)}</strong>" if telefono else ""
@@ -557,5 +603,6 @@ async def enviar_recordatorio_service(
     )
     asunto = " ".join(f"{taller}: le toca service a tu {auto}".split())
     return await _enviar_aviso_cuenta(
-        email, nombre, asunto, "Se acerca el próximo service", cuerpo, "recordatorio de service"
+        email, nombre, asunto, "Se acerca el próximo service", cuerpo, "recordatorio de service",
+        **_extra(marca),
     )

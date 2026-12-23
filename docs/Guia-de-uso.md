@@ -269,7 +269,7 @@ los superiores suman automatización.
 | --- | --- |
 | **Box** | Clientes, vehículos, turnos, órdenes con fotos, historial de órdenes del vehículo, inventario con avisos de stock mínimo, cobros con registro del pago en el local, métricas básicas, portal del cliente, avisos por email y WhatsApp manual (Boxly arma el mensaje y el taller lo manda desde su teléfono). |
 | **Box Plus** | Todo Box, más avisos automáticos por WhatsApp de turnos y estados (*próximamente*) y facturas electrónicas ARCA emitidas desde Boxly (*próximamente*). |
-| **Box Total** | Todo Box Plus, más recordatorios automáticos de service y personalización de marca (*próximamente*). |
+| **Box Total** | Todo Box Plus, más recordatorios automáticos de service y personalización de marca (logo y color del taller). |
 
 **Adicional ARCA** (*próximamente*): en Box, la facturación electrónica
 ARCA se va a poder sumar como adicional mensual. Sirve para emitir la
@@ -380,7 +380,7 @@ mínimo, cobros con registro del pago en el local, métricas básicas, portal de
 cliente y avisos por email y WhatsApp manual. **Box Plus** suma avisos automáticos
 por WhatsApp y facturas electrónicas ARCA (los dos *próximamente*).
 **Box Total** suma recordatorios automáticos de service y personalización de
-marca (*próximamente*). El detalle está en la
+marca (logo y color del taller). El detalle está en la
 sección Suscripción.
 
 **¿Qué es el adicional ARCA?**
