@@ -114,7 +114,7 @@ def desvincular(db: Session, usuario: Usuario) -> None:
 # --- Mensajes que recibe el bot ---------------------------------------------------
 
 
-def _nombre_taller(db: Session, taller_id: int) -> str:
+def nombre_taller(db: Session, taller_id: int) -> str:
     config = db.scalar(
         select(ConfiguracionTaller).where(ConfiguracionTaller.taller_id == taller_id)
     )
@@ -136,7 +136,7 @@ def _vincular_chat(db: Session, chat_id: int, codigo: str) -> str:
     vinculo.codigo_vence_en = None
     db.commit()
     return (
-        f"¡Listo! Vas a recibir acá los avisos de {_nombre_taller(db, vinculo.taller_id)}: "
+        f"¡Listo! Vas a recibir acá los avisos de {nombre_taller(db, vinculo.taller_id)}: "
         "cambios de tu auto, turnos y cobros.\n\nPara dejar de recibirlos, mandá /baja."
     )
 
@@ -173,31 +173,35 @@ def procesar_mensaje(db: Session, update: dict) -> tuple[int, str] | None:
 # --- Avisos al cliente ------------------------------------------------------------
 
 
-def _chat_del_cliente(db: Session, cliente_id: int, taller_id: int) -> int | None:
+def chat_del_cliente(db: Session, cliente_id: int, taller_id: int) -> int | None:
     vinculo = _vinculo(db, cliente_id)
     if vinculo is None or vinculo.chat_id is None or not _habilitado(db, taller_id):
         return None
     return vinculo.chat_id
 
 
-def _mandar(db: Session, chat_id: int, texto: str) -> telegram.ResultadoTelegram:
+def mandar(db: Session, chat_id: int, texto: str) -> telegram.ResultadoTelegram:
     envio = telegram.enviar(chat_id, texto)
     if envio.chat_perdido:
         _dar_de_baja(db, chat_id)
     return envio
 
 
-def _auto(vehiculo) -> str:
+def cuando(fecha: datetime) -> str:
+    return f"{DIAS[fecha.weekday()]} {fecha:%d/%m} a las {fecha:%H:%M}"
+
+
+def auto(vehiculo) -> str:
     return f"{vehiculo.marca} {vehiculo.modelo} ({vehiculo.patente})" if vehiculo else "auto"
 
 
 def _texto_orden(db: Session, orden: Orden, comentario: str, tipo: str) -> str:
-    lineas = [_nombre_taller(db, orden.taller_id)]
-    auto = _auto(orden.vehiculo)
+    lineas = [nombre_taller(db, orden.taller_id)]
+    vehiculo = auto(orden.vehiculo)
     if tipo == "cobro":
-        lineas.append(f"El total de tu {auto} es {pesos(orden.costo_final)}.")
+        lineas.append(f"El total de tu {vehiculo} es {pesos(orden.costo_final)}.")
     else:
-        lineas.append(f"Tu {auto} cambió de estado: {ESTADOS_ORDEN[orden.estado][0]}.")
+        lineas.append(f"Tu {vehiculo} cambió de estado: {ESTADOS_ORDEN[orden.estado][0]}.")
         if comentario:
             lineas.append(f"«{comentario}»")
         if puede_pagar(orden):
@@ -218,7 +222,7 @@ def avisar_orden(orden_id: int, comentario: str, tipo: str = "cambio_estado") ->
             if orden is None:
                 return
             fijar_taller(db, orden.taller_id)
-            chat_id = _chat_del_cliente(db, orden.cliente_id, orden.taller_id)
+            chat_id = chat_del_cliente(db, orden.cliente_id, orden.taller_id)
             if chat_id is None:
                 return
             estado_orden = orden.estado
@@ -227,7 +231,7 @@ def avisar_orden(orden_id: int, comentario: str, tipo: str = "cambio_estado") ->
                 if tipo == "cobro"
                 else f"Orden {orden.codigo}: {ESTADOS_ORDEN[estado_orden][0]}"
             )
-            envio = _mandar(db, chat_id, _texto_orden(db, orden, comentario, tipo))
+            envio = mandar(db, chat_id, _texto_orden(db, orden, comentario, tipo))
             db.add(
                 Notificacion(
                     orden_id=orden_id, tipo=tipo, canal="telegram", estado_orden=estado_orden,
@@ -250,7 +254,7 @@ def programar_aviso_orden(
 def _mandar_turno(chat_id: int, texto: str) -> None:
     try:
         with SessionLocal() as db:
-            _mandar(db, chat_id, texto)
+            mandar(db, chat_id, texto)
     except Exception:
         logger.exception("Falló el aviso de Telegram de un turno")
 
@@ -278,13 +282,14 @@ def programar_aviso_turno(
     if fecha < ahora:
         return
     try:
-        chat_id = _chat_del_cliente(db, turno.cliente_id, turno.taller_id)
+        chat_id = chat_del_cliente(db, turno.cliente_id, turno.taller_id)
         if chat_id is None:
             return
-        cuando = f"{DIAS[fecha.weekday()]} {fecha:%d/%m} a las {fecha:%H:%M}"
-        lineas = [_nombre_taller(db, turno.taller_id), _TEXTO_TURNO[evento].format(cuando=cuando)]
+        lineas = [
+            nombre_taller(db, turno.taller_id), _TEXTO_TURNO[evento].format(cuando=cuando(fecha))
+        ]
         if turno.vehiculo is not None:
-            lineas.append(f"Auto: {_auto(turno.vehiculo)}")
+            lineas.append(f"Auto: {auto(turno.vehiculo)}")
         tareas.add_task(_mandar_turno, chat_id, "\n\n".join(lineas))
     except Exception:
         logger.exception("Falló el aviso de Telegram de un turno")

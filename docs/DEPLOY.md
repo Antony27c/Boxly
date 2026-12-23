@@ -122,6 +122,13 @@ crontab -e
 # 0 3 * * *  cd /ruta/al/proyecto && bash scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
+Si usás el bot de Telegram, sumá el recordatorio de los turnos de mañana. Va cada hora:
+el script solo manda entre las 18 y las 21 de Argentina y una vez por turno.
+
+```bash
+# 0 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_turnos >> backups/recordatorios.log 2>&1
+```
+
 Un backup que queda solo en el VPS se pierde junto con el VPS, y sin cifrar
 expone los datos de todos los talleres. Cifrado y copia externa se activan con
 variables del `.env` (o del entorno del cron); sin ellas el backup es local y

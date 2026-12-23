@@ -299,7 +299,7 @@ Se usan para: invitación al portal del cliente, aviso de activación de cuenta,
 
 Los correos salen por SMTP de Gmail. Gmail no acepta la contraseña normal: hay que generar una **App Password** (requiere verificación en 2 pasos) y ponerla en `SMTP_PASSWORD`. Si el servidor bloquea el SMTP saliente, con `RESEND_API_KEY` o `BREVO_API_KEY` los correos salen por HTTPS (`python -m scripts.probar_email destinatario@ejemplo.com` manda uno de prueba). Si falta configuración, los avisos quedan registrados como `omitido`/`fallido` en la tabla `notificaciones` sin romper la operación.
 
-**Telegram.** Un solo bot de Boxly manda los avisos de todos los talleres con la función `telegram_automatico`: cambios de estado, cobros y turnos (nuevo, movido, confirmado, cancelado). El cliente lo activa desde su portal con un enlace de un solo uso y lo apaga ahí o con `/baja`. Para probarlo en local: `python -m scripts.telegram_bot escuchar`; en el servidor, `python -m scripts.telegram_bot webhook` una sola vez (y de nuevo si cambia la clave).
+**Telegram.** Un solo bot de Boxly manda los avisos de todos los talleres con la función `telegram_automatico`: cambios de estado, cobros y turnos (nuevo, movido, confirmado, cancelado y recordatorio el día anterior, por cron: `docs/DEPLOY.md`). El cliente lo activa desde su portal con un enlace de un solo uso y lo apaga ahí o con `/baja`. Para probarlo en local: `python -m scripts.telegram_bot escuchar`; en el servidor, `python -m scripts.telegram_bot webhook` una sola vez (y de nuevo si cambia la clave).
 
 ## API
 

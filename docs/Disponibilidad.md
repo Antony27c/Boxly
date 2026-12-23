@@ -47,7 +47,7 @@ funciones que diferencian planes (`whatsapp_automatico`, `arca`,
 | 11 | Avisos por email | existe | `core/email.py` (SMTP), 4 eventos reales con comprobante | `test_email`, `test_notificaciones`, `test_activacion` |
 | 12 | WhatsApp manual | existe | botón WhatsApp en orden, turno y cliente (`frontend/src/lib/whatsapp.js`, link `wa.me`); sin backend ni integración | `BotonWhatsApp.test.jsx`, `TarjetaCliente.test.jsx`, `test_funciones_plan` (flag) |
 | 13 | WhatsApp automático | no existe | solo código de plan en Box Plus/Box Total; sin integración | solo `test_funciones_plan` (flag) |
-| 13b | Telegram automático | existe | bot propio (`core/telegram.py`, `api/v1/telegram`): estados, cobros y turnos; el cliente lo activa en su portal; exige `telegram_automatico`. Sin recordatorio del día anterior | `test_telegram`, `AvisosTelegram.test.jsx` |
+| 13b | Telegram automático | existe | bot propio (`core/telegram.py`, `api/v1/telegram`): estados, cobros y turnos; el cliente lo activa en su portal; exige `telegram_automatico`. Recordatorio del turno el día anterior por cron (`scripts/recordar_turnos.py`) | `test_telegram`, `AvisosTelegram.test.jsx` |
 | 14 | Facturación electrónica ARCA | no existe | solo flag + CRUD de adicional `arca` para superadmin | `test_funciones_plan`, `test_acceso_adicionales` (adicional) |
 | 15 | Recordatorios de service | no existe | solo flag en Box Total; sin km ni scheduler | solo `test_funciones_plan` (flag) |
 | 16 | Personalización de marca | no existe | `ConfiguracionTaller` tiene textos, no logo ni colores | `test_taller` (config) |

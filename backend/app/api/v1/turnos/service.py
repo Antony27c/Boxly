@@ -239,6 +239,9 @@ def update_turno(
     if nuevo_estado != "cancelado" and "fecha_hora" in payload:
         _validar_disponibilidad(db, fecha_hora, excluir_id=turno.id)
 
+    # Otra fecha u otro cliente: el recordatorio que salió ya no vale.
+    if hora_cambiada or cliente_id != cliente_anterior:
+        payload["recordatorio_en"] = None
     turno = _guardar(db, lambda: repository.update(db, turno, payload), fecha_hora, turno.id)
     # Un solo aviso por edición, el que más le importa al cliente.
     if turno.estado != estado_anterior and turno.estado == "cancelado":
