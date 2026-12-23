@@ -117,6 +117,17 @@ def _preapproval_vigente_mp(token: str, taller: Taller) -> dict | None:
     encuentra y la reutiliza en vez de crear otra (la primera quedaría viva
     en MP sin referencia local).
     """
+    if taller.mp_preapproval_id:
+        # Primero la que ya conocemos: el search de MP tarda en mostrar las
+        # recién creadas y dos clics seguidos dejaban dos suscripciones pagables.
+        try:
+            conocida = cliente_mp.obtener_preapproval(token, taller.mp_preapproval_id)
+        except cliente_mp.MercadoPagoError as exc:
+            if exc.transitorio:
+                raise HTTPException(status.HTTP_502_BAD_GATEWAY, DETALLE_MP) from None
+            conocida = {}  # MP ya no la tiene.
+        if str(conocida.get("status") or "") in _ESTADOS_VIVOS_PREAPPROVAL:
+            return {"id": taller.mp_preapproval_id, **conocida}
     referencia = _referencia_taller(taller.id)
     for preapproval in _preapprovals_mp(token):
         if str(preapproval.get("external_reference") or "") != referencia:
