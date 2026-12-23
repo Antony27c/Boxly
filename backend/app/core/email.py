@@ -516,3 +516,28 @@ async def enviar_aviso_email_en_uso(email: str) -> ResultadoEnvio:
         email, "", "Intentaron usar tu correo en Boxly", "Intento de uso de tu correo",
         cuerpo, "aviso de correo en uso",
     )
+
+
+async def enviar_aviso_solicitud(
+    nombre: str, taller: str, email: str, telefono: str | None, ciudad: str | None, mensaje: str | None
+) -> ResultadoEnvio:
+    """A quien atiende las ventas: alguien pidió una demo o un plan desde la landing."""
+    settings = get_settings()
+    panel = f"{settings.frontend_url.rstrip('/')}/plataforma/solicitudes"
+    correo = escape(email)
+    cuerpo = (
+        "<p>Llegó un pedido nuevo desde la página de Boxly.</p><ul>"
+        f"<li>Taller: <strong>{escape(taller)}</strong></li>"
+        f"<li>Nombre: {escape(nombre)}</li>"
+        f'<li>Correo: <a href="mailto:{correo}">{correo}</a></li>'
+        f"<li>Teléfono: {escape(telefono or '(no lo dejó)')}</li>"
+        f"<li>Ciudad: {escape(ciudad or '(no la dejó)')}</li>"
+        f"<li>Mensaje: {escape(mensaje or '(sin mensaje)')}</li></ul>"
+        f'<p><a href="{escape(panel)}">Ver la solicitud en el panel</a></p>'
+    )
+    # El asunto es un encabezado: sin saltos de línea aunque el nombre los traiga.
+    asunto = " ".join(f"Nueva solicitud de Boxly: {taller}".split())
+    return await _enviar_aviso_cuenta(
+        settings.solicitudes_email or settings.soporte_email, "", asunto,
+        "Nueva solicitud", cuerpo, "aviso de solicitud",
+    )

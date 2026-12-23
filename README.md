@@ -263,6 +263,8 @@ Todas se definen en `backend/.env` (partir de `.env.example`; en producción, el
 | `SMTP_USER` | — | Cuenta de Gmail que envía los correos. |
 | `SMTP_PASSWORD` | — | **App Password** de Google (no la contraseña de la cuenta). Se genera en la cuenta de Google → Seguridad → Verificación en 2 pasos → Contraseñas de aplicaciones. |
 | `SMTP_FROM_NAME` | `Boxly Taller Mecánico` | Nombre del remitente. |
+| `SOPORTE_EMAIL` | `soporte@boxly.systems` | Casilla de soporte de Boxly. |
+| `SOLICITUDES_EMAIL` | vacío | Casilla que recibe un aviso por cada pedido de demo o de plan de la landing. Vacía: van a `SOPORTE_EMAIL`. |
 | `SMTP_FROM_EMAIL` | — | Dirección del remitente; si está vacía usa `SMTP_USER`. |
 | `SMTP_TLS` | `true` | Conexión cifrada. |
 | `RESEND_API_KEY` | — | Opcional. Si está, los correos salen por la API HTTPS de Resend y se ignora el SMTP. El remitente tiene que ser de un dominio verificado en Resend. |

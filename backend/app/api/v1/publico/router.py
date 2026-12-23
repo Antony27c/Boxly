@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, BackgroundTasks, Request, status
 
 from app.api.v1.publico import service
 from app.core.dependencies import DbSession
@@ -25,6 +25,8 @@ def listar_planes(db: DbSession) -> list[PlanPublico]:
     status_code=status.HTTP_201_CREATED,
     summary="Pedido de demo desde la landing",
 )
-def enviar_contacto(data: ContactoCreate, request: Request, db: DbSession) -> ContactoRespuesta:
-    service.registrar_contacto(db, data, request)
+def enviar_contacto(
+    data: ContactoCreate, request: Request, db: DbSession, tareas: BackgroundTasks
+) -> ContactoRespuesta:
+    service.registrar_contacto(db, data, request, tareas)
     return ContactoRespuesta()

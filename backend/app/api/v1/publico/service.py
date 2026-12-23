@@ -1,13 +1,17 @@
 """Lógica de la API pública de la landing (docs/Landing.md, L5)."""
+import logging
 from datetime import datetime, timedelta, timezone
 
-from fastapi import HTTPException, Request, status
+from fastapi import BackgroundTasks, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.email import enviar_aviso_solicitud
 from app.core.ip import ip_cliente
 from app.models import Plan, SolicitudContacto
 from app.schemas.publico import ContactoCreate
+
+logger = logging.getLogger(__name__)
 
 LIMITE_POR_IP = 5
 VENTANA_LIMITE = timedelta(hours=1)
@@ -22,8 +26,25 @@ def planes_activos(db: Session) -> list[Plan]:
     )
 
 
-def registrar_contacto(db: Session, data: ContactoCreate, request: Request) -> None:
-    """Guarda la solicitud. Con el campo trampa lleno no guarda nada (y no avisa)."""
+async def avisar_solicitud(data: ContactoCreate) -> None:
+    """Corre después de responder: si el correo falla, la solicitud ya está guardada."""
+    try:
+        envio = await enviar_aviso_solicitud(
+            data.nombre, data.taller, str(data.email), data.telefono, data.ciudad, data.mensaje
+        )
+    except Exception:
+        logger.exception("Solicitud guardada, pero falló el aviso por correo")
+        return
+    if envio.resultado != "enviado":
+        logger.error(
+            "Solicitud guardada, pero el aviso no salió (%s): %s", envio.resultado, envio.error
+        )
+
+
+def registrar_contacto(
+    db: Session, data: ContactoCreate, request: Request, tareas: BackgroundTasks
+) -> None:
+    """Guarda la solicitud y avisa por correo. Con el campo trampa lleno no hace nada."""
     if data.sitio_web:
         return
 
@@ -55,3 +76,4 @@ def registrar_contacto(db: Session, data: ContactoCreate, request: Request) -> N
         )
     )
     db.commit()
+    tareas.add_task(avisar_solicitud, data)

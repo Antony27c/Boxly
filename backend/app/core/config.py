@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from_name: str = "Boxly Taller Mecánico"
+    # Casilla de soporte de Boxly.
+    soporte_email: str = "soporte@boxly.systems"
+    # Casilla que recibe los pedidos de demo y de planes. Vacía: van a soporte_email.
+    solicitudes_email: str = ""
     smtp_from_email: str = ""
     smtp_tls: bool = True
 
