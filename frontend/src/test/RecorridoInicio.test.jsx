@@ -56,6 +56,15 @@ describe('La misma orden a través del taller', () => {
     for (const paso of screen.getAllByRole('listitem')) expect(paso.querySelector('p')).toBeVisible()
   })
 
+  it('apila las etapas según la dirección del recorrido y sólo expone la activa', () => {
+    render(<RecorridoInicio />)
+    const lugares = () => [...document.querySelectorAll('.recorrido-documento')]
+      .map((pieza) => [pieza.dataset.lugar, pieza.getAttribute('aria-hidden')])
+    expect(lugares()).toEqual([['activa', 'false'], ['despues', 'true'], ['despues', 'true']])
+    fireEvent.click(selector().getByRole('button', { name: 'Mecánico' }))
+    expect(lugares()).toEqual([['antes', 'true'], ['activa', 'false'], ['despues', 'true']])
+  })
+
   it('recorre las etapas con flechas, Inicio y Fin conservando el foco en sus controles', () => {
     render(<RecorridoInicio />)
     const recepcion = selector().getByRole('button', { name: 'Recepción' })

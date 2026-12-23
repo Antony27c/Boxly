@@ -129,67 +129,76 @@ function FotoInspeccion({ activa }) {
           decoding="async"
           draggable="false"
         />
-        {activa && (
-          <>
-            <span className="recorrido-lupa" aria-hidden="true">
-              <img src={frenos} alt="" width="1280" height="853" draggable="false" />
-              <span className="recorrido-lupa-mira" />
-            </span>
-            <span className="recorrido-optica-aumento" aria-hidden="true">Lupa ×2</span>
-          </>
-        )}
+        {/* Queda montada en todas las etapas: así entra y sale con una transición. */}
+        <span className="recorrido-lupa" aria-hidden="true">
+          <img src={frenos} alt="" width="1280" height="853" draggable="false" />
+          <span className="recorrido-lupa-mira" />
+        </span>
+        <span className="recorrido-optica-aumento" aria-hidden="true">Lupa ×2</span>
       </div>
-      {activa && (
-        <p id="recorrido-ayuda-lupa" className="recorrido-lupa-ayuda">
-          Mové el mouse o tocá la foto para ampliar. Con el teclado, usá las flechas.
-          Inicio vuelve al disco.
-        </p>
-      )}
     </div>
   )
 }
 
-function DocumentoEtapa({ etapa }) {
-  if (etapa === 'recepcion') {
-    return (
-      <>
-        <p className="recorrido-documento-tipo">Ingreso al taller</p>
-        <dl className="recorrido-ingreso-datos">
-          <div>
-            <dt>Motivo de la visita</dt>
-            <dd>Ruido al frenar</dd>
-          </div>
-          <div>
-            <dt>Trabajo a revisar</dt>
-            <dd>Cambio de pastillas delanteras</dd>
-          </div>
-          <div>
-            <dt>Próximo paso</dt>
-            <dd>Diagnóstico del mecánico</dd>
-          </div>
-        </dl>
-      </>
-    )
-  }
-
-  if (etapa === 'mecanico') {
-    return (
-      <div className="recorrido-registro">
-        <span>En la misma orden</span>
-        <strong>Trabajo, repuesto y foto.</strong>
-        <p>El mecánico registra la reparación. Recepción completa la cotización.</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="recorrido-aviso">
-      <span>Correo de ejemplo</span>
+const DOCUMENTOS = {
+  recepcion: (
+    <>
+      <p className="recorrido-documento-tipo">Ingreso al taller</p>
+      <dl className="recorrido-ingreso-datos">
+        <div>
+          <dt>Motivo de la visita</dt>
+          <dd>Ruido al frenar</dd>
+        </div>
+        <div>
+          <dt>Trabajo a revisar</dt>
+          <dd>Cambio de pastillas delanteras</dd>
+        </div>
+        <div>
+          <dt>Próximo paso</dt>
+          <dd>Diagnóstico del mecánico</dd>
+        </div>
+      </dl>
+    </>
+  ),
+  mecanico: (
+    <>
+      <p id="recorrido-ayuda-lupa" className="recorrido-lupa-ayuda">
+        Mové el mouse o tocá la foto para ampliar. Con el teclado, usá las flechas.
+        Inicio vuelve al disco.
+      </p>
+      <p className="recorrido-documento-rotulo">En la misma orden</p>
+      <strong>Trabajo, repuesto y foto.</strong>
+      <p>El mecánico registra la reparación. Recepción completa la cotización.</p>
+    </>
+  ),
+  cliente: (
+    <>
+      <p className="recorrido-documento-rotulo">Correo de ejemplo</p>
       <strong>Tu Cronos está listo para retirar.</strong>
       <p>Podés ver la etapa y las fotos del trabajo en tu portal.</p>
       <span className="recorrido-sello">LISTO</span>
+      <p className="recorrido-ficha-pie">
+        Después del pago y la entrega, la reparación queda en el historial.
+      </p>
+    </>
+  ),
+}
+
+// Las tres versiones de cada pieza están apiladas y sólo se ve la activa. Las demás
+// esperan arriba ("antes") o abajo ("despues"): por eso el cambio sigue la dirección
+// del scroll y se puede interrumpir a mitad de camino.
+function PorEtapa({ activa, className = '', children }) {
+  return ESCENAS.map((etapa, indice) => (
+    <div
+      key={etapa.id}
+      className={`recorrido-pieza ${className}`}
+      data-de={etapa.id}
+      data-lugar={indice === activa ? 'activa' : indice < activa ? 'antes' : 'despues'}
+      aria-hidden={indice !== activa}
+    >
+      {children(etapa)}
     </div>
-  )
+  ))
 }
 
 // Caso ficticio coherente con la portada. Foto local de Gustavo Fring,
@@ -246,8 +255,12 @@ export default function RecorridoInicio() {
         <figure className="recorrido-ficha-figura" data-animar-en-vista>
           <div id="recorrido-ficha" className="recorrido-ficha" data-etapa={escena.id}>
             <div className="recorrido-ficha-cabecera">
-              <span>{escena.documento}</span>
-              <span className="recorrido-ficha-estado">{escena.estado}</span>
+              <div className="recorrido-pila recorrido-ficha-documento">
+                <PorEtapa activa={activa}>{(etapa) => etapa.documento}</PorEtapa>
+              </div>
+              <div className="recorrido-pila recorrido-ficha-estado">
+                <PorEtapa activa={activa}>{(etapa) => etapa.estado}</PorEtapa>
+              </div>
             </div>
             <div className="recorrido-ficha-vehiculo">
               <div>
@@ -260,14 +273,11 @@ export default function RecorridoInicio() {
               </span>
             </div>
             <FotoInspeccion activa={escena.id === 'mecanico'} />
-            <div key={escena.id} className="recorrido-documento">
-              <DocumentoEtapa etapa={escena.id} />
+            <div className="recorrido-pila recorrido-documentos">
+              <PorEtapa activa={activa} className="recorrido-documento">
+                {(etapa) => DOCUMENTOS[etapa.id]}
+              </PorEtapa>
             </div>
-            {escena.id === 'cliente' && (
-              <p className="recorrido-ficha-pie">
-                Después del pago y la entrega, la reparación queda en el historial.
-              </p>
-            )}
           </div>
           <figcaption>Una reparación de ejemplo.</figcaption>
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
