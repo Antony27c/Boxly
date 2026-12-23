@@ -74,7 +74,7 @@ function PaginaPublica({ pagina, ancla }) {
   const alternarPausa = () => setPausada((previa) => !previa)
   return (
     <div className="landing min-h-screen bg-g900 text-ink" data-pausada={pausada}>
-      <FondoTaller />
+      <FondoTaller engranajes={pagina !== 'inicio'} />
       <Encabezado pagina={pagina} pausada={pausada} alternarPausa={alternarPausa} />
       <main id="contenido" ref={contenido} tabIndex={-1}>
         {pagina === 'inicio' && (

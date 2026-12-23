@@ -82,7 +82,7 @@ function textos(nombre) {
 
 async function montar(planes = PLANES) {
   servicio.obtenerPlanesPublicos.mockResolvedValue(planes)
-  render(<Planes />)
+  render(<Planes />, { wrapper: MemoryRouter })
   await screen.findByText(/35\.000/)
 }
 
@@ -232,7 +232,7 @@ describe('Planes de la landing', () => {
 
   it('si falla la API muestra los planes sin precio y "Consultanos"', async () => {
     servicio.obtenerPlanesPublicos.mockRejectedValue(new Error('sin conexión'))
-    render(<Planes />)
+    render(<Planes />, { wrapper: MemoryRouter })
 
     expect(await screen.findAllByText('Consultanos')).toHaveLength(3)
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('Planes de la landing', () => {
 
   it('Inicio muestra todas las tarjetas compactas y el enlace al detalle sin repetir el manómetro', async () => {
     servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES)
-    render(<Planes resumen />)
+    render(<Planes resumen />, { wrapper: MemoryRouter })
     await screen.findByText(/35\.000/)
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
     for (const plan of PLANES) {
@@ -275,7 +275,7 @@ describe('Planes de la landing', () => {
     contacto.id = 'contacto'
     contacto.scrollIntoView = vi.fn()
     document.body.appendChild(contacto)
-    render(<Planes resumen />)
+    render(<Planes resumen />, { wrapper: MemoryRouter })
     await screen.findByText(/35\.000/)
     const boton = screen.getByRole('link', { name: 'Quiero el plan Pro' })
     expect(boton).toHaveAttribute('href', '#contacto?plan=pro')
@@ -289,7 +289,7 @@ describe('Planes de la landing', () => {
     servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES.map((plan) => plan.codigo === 'pro'
       ? { ...plan, nombre: 'Equipo', precio_mensual: '91000.00', max_personal: 7, funciones: ['gestion'] }
       : plan))
-    render(<Planes resumen />)
+    render(<Planes resumen />, { wrapper: MemoryRouter })
     const card = (await screen.findByRole('heading', { name: 'Equipo' })).closest('li')
     expect(within(card).getByText(/91\.000/)).toBeInTheDocument()
     expect(within(card).getByText('Hasta 7 personas del equipo')).toBeInTheDocument()
@@ -300,7 +300,7 @@ describe('Planes de la landing', () => {
   it('el resumen ofrece el descuento anual real y no esconde las otras tarjetas al cambiar período', async () => {
     servicio.obtenerPlanesPublicos.mockResolvedValue(PLANES.map((plan) => plan.codigo === 'pro'
       ? { ...plan, descuento_anual_pct: 15 } : plan))
-    render(<Planes resumen />)
+    render(<Planes resumen />, { wrapper: MemoryRouter })
     await screen.findByText(/35\.000/)
     fireEvent.click(screen.getByRole('button', { name: 'Anual' }))
     expect(within(tarjeta('Pro')).getByText(/805\.800/)).toBeInTheDocument()
@@ -320,7 +320,7 @@ describe('Planes de la landing', () => {
 
   it('el resumen mantiene tres opciones sin inventar precios si falla la API', async () => {
     servicio.obtenerPlanesPublicos.mockRejectedValue(new Error('sin conexión'))
-    render(<Planes resumen />)
+    render(<Planes resumen />, { wrapper: MemoryRouter })
     expect(await screen.findAllByText('Consultanos')).toHaveLength(3)
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3)
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument()

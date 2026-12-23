@@ -127,16 +127,23 @@ describe('Landing', () => {
     expect(document.getElementById('contenido')).not.toBeNull()
   })
 
-  it('"Pedí una demo" queda a mano también en tablet, sin abrir el menú', () => {
+  it('"Pedí una demo" queda a mano también en celular y tablet, sin abrir el menú', () => {
     montarLanding()
     const encabezado = screen.getByRole('navigation', { name: 'Secciones' }).closest('header')
-    // Uno para escritorio (lg) y otro compacto para tablet (sm a lg).
+    // Uno para escritorio (lg) y otro compacto para celular y tablet.
     const demos = within(encabezado).getAllByRole('link', { name: 'Pedí una demo' })
     expect(demos).toHaveLength(2)
     demos.forEach((demo) => {
       expect(demo).toHaveAttribute('href', '#contacto')
       expect(demo.className).toContain('whitespace-nowrap')
+      expect(demo).not.toHaveClass('hidden')
     })
+  })
+
+  it('Inicio va sin engranajes de fondo', () => {
+    montarLanding()
+    expect(document.querySelector('.landing-fondo')).toBeInTheDocument()
+    expect(document.querySelector('.landing-engranajes')).not.toBeInTheDocument()
   })
 
   it('"Ingresar" apunta a /login', () => {

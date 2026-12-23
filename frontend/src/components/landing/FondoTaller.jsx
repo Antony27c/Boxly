@@ -35,11 +35,12 @@ const ruedas = [
   { dientes: 20, x: 182, fase: 9, huecos: 5, contorno: perfil(20), vuelta: '40s' },
 ]
 
-export default function FondoTaller() {
+// En Inicio van sin engranajes: giraban detrás del texto y competían con el recorrido.
+export default function FondoTaller({ engranajes = true }) {
   return (
     <div className="landing-fondo" aria-hidden="true">
       <div className="landing-chapa chapa-melon" />
-      <svg className="landing-engranajes" viewBox="0 0 340 278" fill="none" focusable="false">
+      {engranajes && <svg className="landing-engranajes" viewBox="0 0 340 278" fill="none" focusable="false">
         <g transform="translate(228 100) rotate(143.13)">
           {ruedas.map(({ dientes, x, fase, huecos, contorno, vuelta }) => {
             const radio = dientes * MODULO / 2
@@ -61,7 +62,7 @@ export default function FondoTaller() {
             )
           })}
         </g>
-      </svg>
+      </svg>}
     </div>
   )
 }

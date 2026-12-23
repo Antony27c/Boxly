@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import frenos from '@/assets/taller/revision-frenos.jpg'
+import useEtapaPorScroll from './useEtapaPorScroll'
 import '@/styles/recorrido-inicio.css'
 
 const ESCENAS = [
@@ -197,13 +198,18 @@ export default function RecorridoInicio() {
   const [activa, setActiva] = useState(0)
   const botones = useRef({ ficha: [], escenas: [] })
   const escena = ESCENAS[activa]
+  const { lista, irA } = useEtapaPorScroll(setActiva)
+
+  function elegir(indice) {
+    if (!irA(indice)) setActiva(indice)
+  }
 
   function recorrerEtapas(evento, indice, grupo) {
     const destinos = { ArrowRight: indice + 1, ArrowDown: indice + 1, ArrowLeft: indice - 1, ArrowUp: indice - 1, Home: 0, End: ESCENAS.length - 1 }
     if (!(evento.key in destinos) || evento.ctrlKey || evento.metaKey || evento.altKey) return
     evento.preventDefault()
     const siguiente = (destinos[evento.key] + ESCENAS.length) % ESCENAS.length
-    setActiva(siguiente)
+    elegir(siguiente)
     botones.current[grupo][siguiente]?.focus({ preventScroll: true })
   }
 
@@ -220,22 +226,24 @@ export default function RecorridoInicio() {
           </p>
         </header>
 
+        {/* En celular elige la etapa; con la ficha fija la reemplazan los títulos y el scroll. */}
+        <div className="recorrido-selector" role="group" aria-label="Elegir la etapa de la ficha">
+          {ESCENAS.map((paso, indice) => (
+            <button
+              key={paso.id}
+              ref={(nodo) => { botones.current.ficha[indice] = nodo }}
+              type="button"
+              aria-pressed={activa === indice}
+              aria-controls="recorrido-ficha"
+              onClick={() => elegir(indice)}
+              onKeyDown={(evento) => recorrerEtapas(evento, indice, 'ficha')}
+            >
+              {paso.rol}
+            </button>
+          ))}
+        </div>
+
         <figure className="recorrido-ficha-figura" data-animar-en-vista>
-          <div className="recorrido-selector" role="group" aria-label="Elegir la etapa de la ficha">
-            {ESCENAS.map((paso, indice) => (
-              <button
-                key={paso.id}
-                ref={(nodo) => { botones.current.ficha[indice] = nodo }}
-                type="button"
-                aria-pressed={activa === indice}
-                aria-controls="recorrido-ficha"
-                onClick={() => setActiva(indice)}
-                onKeyDown={(evento) => recorrerEtapas(evento, indice, 'ficha')}
-              >
-                {paso.rol}
-              </button>
-            ))}
-          </div>
           <div id="recorrido-ficha" className="recorrido-ficha" data-etapa={escena.id}>
             <div className="recorrido-ficha-cabecera">
               <span>{escena.documento}</span>
@@ -261,13 +269,13 @@ export default function RecorridoInicio() {
               </p>
             )}
           </div>
-          <figcaption>Una reparación de ejemplo. Elegí una etapa para ver su ficha.</figcaption>
+          <figcaption>Una reparación de ejemplo.</figcaption>
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {escena.documento}: {escena.estado}.
           </span>
         </figure>
 
-        <ol className="recorrido-inicio-escenas" aria-label="Recorrido de la misma orden">
+        <ol ref={lista} className="recorrido-inicio-escenas" aria-label="Recorrido de la misma orden">
           {ESCENAS.map(({ id, titulo, texto }, indice) => (
             <li key={id} data-activa={activa === indice}>
               <h3>
@@ -276,7 +284,7 @@ export default function RecorridoInicio() {
                   type="button"
                   aria-pressed={activa === indice}
                   aria-controls="recorrido-ficha"
-                  onClick={() => setActiva(indice)}
+                  onClick={() => elegir(indice)}
                   onKeyDown={(evento) => recorrerEtapas(evento, indice, 'escenas')}
                 >
                   {titulo}

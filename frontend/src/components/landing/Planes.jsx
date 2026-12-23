@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PLANES_RESPALDO } from '@/lib/funcionesPlan'
 import { obtenerPlanesPublicos } from '@/services/publico'
 import TarjetaPlan from './planes/TarjetaPlan'
@@ -112,10 +113,10 @@ export default function Planes({ resumen = false }) {
         </ul>
 
         {resumen && (
-          <a href="/boxly/planes" className="landing-boton landing-boton--secundario mt-8">
+          <Link to="/boxly/planes" className="landing-boton landing-boton--secundario mt-8">
             Ver todos los detalles de los planes
             <span aria-hidden="true">→</span>
-          </a>
+          </Link>
         )}
         <div className="mt-8 space-y-1 text-xs leading-relaxed text-muted">
           <p className="font-medium text-ink">Precios de referencia, sujetos a cambios.</p>

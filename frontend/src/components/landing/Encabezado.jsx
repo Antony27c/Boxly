@@ -104,7 +104,7 @@ export default function Encabezado({ pagina, pausada, alternarPausa }) {
           <EnlaceDemo
             pagina={pagina}
             onClick={cerrarMenu}
-            className="landing-boton mr-1 hidden whitespace-nowrap !px-3.5 !py-2 text-sm sm:inline-flex"
+            className="landing-boton mr-1 min-h-10 whitespace-nowrap !px-3 !py-2 !text-sm max-[339px]:!hidden sm:!px-3.5"
           >
             Pedí una demo
           </EnlaceDemo>

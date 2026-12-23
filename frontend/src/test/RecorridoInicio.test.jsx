@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import RecorridoInicio from '@/components/landing/RecorridoInicio'
 
 beforeEach(() => {
@@ -73,6 +73,46 @@ describe('La misma orden a través del taller', () => {
     const titulo = screen.getByRole('button', { name: 'Recepción abre la orden' })
     fireEvent.keyDown(titulo, { key: 'ArrowUp' })
     expect(screen.getByRole('button', { name: 'El cliente sabe cuándo retirarlo' })).toHaveFocus()
+  })
+})
+
+describe('Recorrido que avanza con el scroll', () => {
+  let cruzar
+  function simularPantalla(fichaFija) {
+    vi.stubGlobal('matchMedia', (consulta) => ({ matches: fichaFija && consulta.includes('min-height') }))
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(aviso) { cruzar = (paso) => act(() => aviso([{ target: paso, isIntersecting: true }])) }
+      observe() {}
+      disconnect() {}
+    })
+    Element.prototype.scrollIntoView = vi.fn()
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete Element.prototype.scrollIntoView
+  })
+
+  it('con la ficha fija, bajar cambia la etapa y elegir un título lleva el scroll hasta ella', () => {
+    simularPantalla(true)
+    render(<RecorridoInicio />)
+    const pasos = screen.getAllByRole('listitem')
+    cruzar(pasos[1])
+    expect(ficha()).toHaveAttribute('data-etapa', 'mecanico')
+
+    fireEvent.click(screen.getByRole('button', { name: 'El cliente sabe cuándo retirarlo' }))
+    expect(Element.prototype.scrollIntoView.mock.contexts[0]).toBe(pasos[2])
+    cruzar(pasos[2])
+    expect(ficha()).toHaveAttribute('data-etapa', 'cliente')
+  })
+
+  it('en celular el scroll no cambia la etapa y tocar no mueve la página', () => {
+    simularPantalla(false)
+    render(<RecorridoInicio />)
+    cruzar(screen.getAllByRole('listitem')[2])
+    expect(ficha()).toHaveAttribute('data-etapa', 'recepcion')
+    fireEvent.click(selector().getByRole('button', { name: 'Cliente' }))
+    expect(ficha()).toHaveAttribute('data-etapa', 'cliente')
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
   })
 })
 

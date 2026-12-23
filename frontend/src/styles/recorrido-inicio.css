@@ -1,14 +1,14 @@
 .recorrido-inicio {
   display: grid;
-  grid-template-areas: 'entrada' 'foto' 'escenas';
-  gap: 1.75rem;
+  grid-template-areas: 'entrada' 'selector' 'escenas' 'foto';
+  gap: 1.25rem;
   min-width: 0;
 }
 
 .recorrido-inicio-entrada { grid-area: entrada; min-width: 0; }
 .recorrido-inicio-bajada { max-width: 35rem; margin-top: 1.125rem; color: rgb(var(--c-muted)); font-size: 1rem; line-height: 1.7; }
 .recorrido-ficha-figura { grid-area: foto; min-width: 0; align-self: start; }
-.recorrido-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; border: 1px solid rgb(var(--c-g600)); border-radius: 0.625rem; background: rgb(var(--c-g900)); }
+.recorrido-selector { grid-area: selector; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; padding: 0.25rem; border: 1px solid rgb(var(--c-g600)); border-radius: 0.625rem; background: rgb(var(--c-g900)); }
 .recorrido-selector button { min-height: 2.75rem; padding: 0.5rem 0.25rem; border: 1px solid transparent; border-radius: 0.375rem; color: rgb(var(--c-muted)); font-size: 0.8125rem; font-weight: 600; }
 .recorrido-selector button:hover { color: rgb(var(--c-ink)); background: rgb(var(--c-g700) / 0.55); }
 .recorrido-selector button[aria-pressed='true'] { border-color: rgb(var(--c-amber) / 0.65); background: rgb(var(--c-g800)); color: rgb(var(--c-amber-texto)); box-shadow: 0 2px 5px rgb(0 0 0 / 0.04); }
@@ -74,14 +74,47 @@
 
 @media (min-width: 768px) {
   .recorrido-inicio { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); grid-template-rows: auto 1fr; grid-template-areas: 'foto entrada' 'foto escenas'; gap: 2rem clamp(2rem, 5vw, 4.5rem); }
-  .recorrido-ficha { min-height: 40rem; padding: 1.375rem; }
+  .recorrido-selector { display: none; }
+  .recorrido-ficha { min-height: 33rem; padding: 1.25rem; }
   .recorrido-patente { width: 9rem; }
   .recorrido-patente strong { font-size: 1.25rem; }
   .recorrido-optica-foto { height: 8rem; }
+  .recorrido-ficha[data-etapa='mecanico'] .recorrido-optica-foto { aspect-ratio: 2 / 1; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .landing[data-pausada='false'] .recorrido-ficha-figura[data-en-vista='true'] .recorrido-documento { animation: recorrido-documento 220ms ease-out both; }
+/* En celular se lee sólo la etapa elegida, entre el selector y la ficha: así el
+   cambio siempre queda a la vista. */
+@media (max-width: 767px) {
+  .recorrido-inicio-escenas li[data-activa='false'] { display: none; }
+  .recorrido-inicio-escenas li { min-height: 9.5rem; border-top: 0; padding-top: 0; }
+  .recorrido-ficha { min-height: 30rem; }
 }
-@keyframes recorrido-documento { from { opacity: 0.5; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-html.reducir-movimiento .recorrido-documento { animation: none !important; }
+
+/* La ficha queda fija y avanza con el scroll. Condiciones y línea de lectura (65%)
+   iguales a las de components/landing/useEtapaPorScroll.js. */
+@media (min-width: 768px) and (min-height: 660px) {
+  .recorrido-ficha-figura { position: sticky; top: 5rem; }
+  .recorrido-inicio-escenas { position: relative; gap: 0; }
+  .recorrido-inicio-escenas li,
+  .recorrido-inicio-escenas li[data-activa='true'] { display: flex; flex-direction: column; justify-content: center; min-height: max(19rem, 54vh); border-top: 0; border-left-color: rgb(var(--c-g600)); padding: 0 0 0 1.5rem; }
+  .recorrido-inicio-escenas h3 { font-size: 1.375rem; }
+  .recorrido-inicio-escenas h3 > button { transition: color 200ms ease; }
+  .recorrido-inicio-texto { max-width: 30rem; font-size: 1rem; }
+
+  @supports (animation-timeline: view()) {
+    .recorrido-inicio-escenas::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; background: rgb(var(--c-amber)); transform-origin: top; animation: recorrido-avance linear both; animation-timeline: view(block 65% 35%); animation-range: cover; }
+  }
+  @supports not (animation-timeline: view()) {
+    .recorrido-inicio-escenas li[data-activa='true'] { border-left-color: rgb(var(--c-amber)); }
+  }
+}
+@keyframes recorrido-avance { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-pausada='false'] .recorrido-ficha-figura[data-en-vista='true'] .recorrido-documento { animation: recorrido-documento 240ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .landing[data-pausada='false'] .recorrido-ficha-figura[data-en-vista='true'] .recorrido-sello { animation: recorrido-sellar 260ms cubic-bezier(0.23, 1, 0.32, 1) 160ms both; }
+}
+@keyframes recorrido-documento { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* El sello baja sobre el papel. */
+@keyframes recorrido-sellar { from { opacity: 0; transform: rotate(-5deg) scale(1.35); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
+html.reducir-movimiento :is(.recorrido-documento, .recorrido-sello) { animation: none !important; }
