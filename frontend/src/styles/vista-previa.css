@@ -14,26 +14,18 @@
   transition: box-shadow 160ms ease;
 }
 
-.vista-previa-abrir > span {
-  position: absolute;
-  top: 0.625rem;
-  left: 0.625rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid rgb(var(--c-g600));
-  border-radius: 999px;
-  background: rgb(var(--c-g800));
-  color: rgb(var(--c-ink));
-  font-size: 0.75rem;
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
-  transform: translateY(-65%);
+@media (hover: hover) and (pointer: fine) {
+  .vista-previa-abrir:hover { box-shadow: 0 0 0 2px rgb(var(--c-amber) / 0.7); }
 }
 
-.vista-previa-abrir:hover {
-  box-shadow: 0 0 0 2px rgb(var(--c-amber) / 0.6), 0 12px 26px -20px rgb(0 0 0 / 0.4);
+.vista-previa-pie {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  margin-top: 0.875rem;
+  color: rgb(var(--c-muted));
+  font-size: 0.75rem;
 }
 
 .vista-previa-herramientas {
@@ -109,11 +101,11 @@
   padding: 0.25rem;
 }
 
-.vista-previa-lienzo[data-pantalla='portal'] {
+.vista-previa-lienzo[data-celular='true'] {
   width: 21rem;
 }
 
-.vista-previa-lienzo[data-pantalla='portal'] > div {
+.vista-previa-lienzo[data-celular='true'] > div {
   max-width: none;
 }
 

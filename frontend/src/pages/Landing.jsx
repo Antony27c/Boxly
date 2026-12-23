@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import FondoTaller from '@/components/landing/FondoTaller'
 import Encabezado from '@/components/landing/Encabezado'
@@ -7,10 +7,10 @@ import RecorridoInicio from '@/components/landing/RecorridoInicio'
 import TableroInicio from '@/components/landing/TableroInicio'
 import Funciones from '@/components/landing/Funciones'
 import ComoFunciona from '@/components/landing/ComoFunciona'
-import VistaPrevia from '@/components/landing/VistaPrevia'
 import Confianza from '@/components/landing/Confianza'
 import Planes from '@/components/landing/Planes'
 import Preguntas from '@/components/landing/Preguntas'
+import CierreDemo from '@/components/landing/CierreDemo'
 import Contacto from '@/components/landing/Contacto'
 import Pie from '@/components/landing/Pie'
 import useMetaPagina from '@/hooks/useMetaPagina'
@@ -35,7 +35,6 @@ export default function Landing({ pagina = 'inicio' }) {
 }
 
 function PaginaPublica({ pagina, ancla }) {
-  const [pausada, setPausada] = useState(false)
   const contenido = useRef(null)
   const anterior = useRef(pagina)
   const { titulo, ruta } = PAGINAS[pagina]
@@ -64,18 +63,15 @@ function PaginaPublica({ pagina, ancla }) {
       }
     }, { rootMargin: '-64px 0px 0px', threshold: [0, 0.001] })
 
-    const piezas = contenido.current.querySelectorAll(
-      '.landing-paso-trazo, [data-animar-en-vista]',
-    )
+    const piezas = contenido.current.querySelectorAll('[data-animar-en-vista]')
     piezas.forEach((pieza) => observador.observe(pieza))
     return () => observador.disconnect()
   }, [pagina])
 
-  const alternarPausa = () => setPausada((previa) => !previa)
   return (
-    <div className="landing min-h-screen bg-g900 text-ink" data-pausada={pausada && pagina !== 'inicio'}>
-      <FondoTaller engranajes={pagina !== 'inicio'} />
-      <Encabezado pagina={pagina} pausada={pausada} alternarPausa={alternarPausa} />
+    <div className="landing min-h-screen bg-g900 text-ink">
+      <FondoTaller />
+      <Encabezado pagina={pagina} />
       <main id="contenido" ref={contenido} tabIndex={-1}>
         {pagina === 'inicio' && (
           <>
@@ -90,12 +86,17 @@ function PaginaPublica({ pagina, ancla }) {
           <>
             <Funciones />
             <ComoFunciona />
-            <VistaPrevia />
             <Confianza />
             <Preguntas />
+            <CierreDemo otra={{ ruta: '/boxly/planes', texto: 'Ver los planes' }} />
           </>
         )}
-        {pagina === 'planes' && <Planes />}
+        {pagina === 'planes' && (
+          <>
+            <Planes />
+            <CierreDemo otra={{ ruta: '/boxly/producto', texto: 'Ver cómo funciona' }} />
+          </>
+        )}
       </main>
       <Pie />
     </div>

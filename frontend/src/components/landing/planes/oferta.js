@@ -157,41 +157,103 @@ export function subtituloPlan(plan) {
   return 'Funciones y cupos para tu equipo de trabajo'
 }
 
-// Ayuda junto a la especificación, basada en los mismos códigos de la oferta.
-// Los límites y descuentos se leen del plan; nunca se inventa un cupo faltante.
-const AYUDA_FUNCIONES = {
-  gestion: () => `${DETALLE_GESTION.join('. ')}.`,
-  whatsapp_manual: () => 'Boxly prepara el mensaje. Una persona del taller lo revisa y lo envía desde su teléfono.',
-  whatsapp_automatico: () => 'Envío automático de avisos de turnos y estados de las órdenes por WhatsApp.',
-  telegram_automatico: () => 'Envío automático de avisos de turnos y estados de las órdenes por Telegram.',
-  arca: (plan) => {
-    const cupo = textoCupo(plan.cupo_facturas_arca)
-    return `Emisión de facturas electrónicas desde una reparación, con confirmación de una persona del taller. ${cupo ? `Este plan incluye ${cupo}.` : 'El cupo mensual no está informado; consultanos antes de contratar.'}`
-  },
-  recordatorios_service: () => 'Recordatorios automáticos para los próximos servicios de los vehículos.',
-  marca_propia: () => 'Personalización de la marca del taller en las pantallas que la admiten.',
+/* Tarjeta del detalle: el primer plan muestra lo que trae; los siguientes, lo que
+   suman sobre el anterior. Si un plan no contiene al anterior, muestra todo lo suyo. */
+export function itemsDetalle(planes, indice) {
+  const items = itemsResumen(planes, indice)
+  const anterior = planes[indice - 1]
+  if (!anterior) {
+    // Es la base de los demás: acá se cuenta qué incluye la gestión.
+    return {
+      base: null,
+      items: items.flatMap((item) => (
+        item.clave === 'gestion' ? DETALLE_GESTION.map((texto) => ({ clave: texto, texto, incluido: true })) : [item]
+      )),
+    }
+  }
+  const propias = new Set(funcionesDePlan(planes[indice]))
+  const previas = funcionesDePlan(anterior)
+  if (!previas.every((codigo) => propias.has(codigo))) return { base: null, items }
+  const repetidos = new Set(itemsResumen(planes, indice - 1).map((item) => item.texto))
+  return { base: anterior.nombre, items: items.filter((item) => !repetidos.has(item.texto)) }
 }
 
-export function ayudasDePlan(plan) {
-  const ayudas = [{
-    clave: 'personal',
-    titulo: 'Personal del taller',
-    texto: `${textoLimite(plan.max_personal)}. Los clientes que usan el portal no cuentan como personal.`,
-  }]
-  if (precioMensual(plan) != null) {
-    const pct = descuentoAnual(plan)
-    ayudas.push({
-      clave: 'precio',
-      titulo: 'Cómo leer el precio',
-      texto: `El importe mensual es el abono del plan en pesos argentinos. La referencia por día divide ese importe por 30 y redondea a la centena.${pct != null ? ` Al elegir Anual se abonan 12 meses juntos con el ${pct}% de descuento; el ahorro se compara con 12 abonos mensuales.` : ''}`,
-    })
+const AYUDA_FUNCIONES = {
+  personal: 'Los clientes que usan el portal no cuentan como personal.',
+  whatsapp_manual: 'Boxly prepara el mensaje. Una persona del taller lo revisa y lo envía desde su teléfono.',
+  avisos: 'Avisos de turnos y de estados de las órdenes, sin que nadie tenga que mandarlos.',
+  arca: 'Facturas electrónicas desde una reparación, con confirmación de una persona del taller.',
+  recordatorios_service: 'Le avisa al cliente cuando se acerca el próximo service.',
+  marca_propia: 'La marca del taller en las pantallas que la admiten.',
+}
+
+function textoCelda(plan, fila) {
+  if (fila.clave === 'personal') return plan.max_personal == null ? 'Sin límite' : `Hasta ${plan.max_personal}`
+  if (fila.clave === 'arca') {
+    const cupo = numeroValido(plan.cupo_facturas_arca)
+    return textoCupo(cupo) ? `Hasta ${cupo.toLocaleString('es-AR')} por mes` : null
   }
-  for (const codigo of funcionesDePlan(plan)) {
-    ayudas.push({
-      clave: codigo,
-      titulo: etiquetaFuncion(codigo),
-      texto: AYUDA_FUNCIONES[codigo]?.(plan) ?? 'Función incluida en la configuración actual de este plan.',
-    })
+  if (fila.clave === 'avisos') {
+    const propias = funcionesDePlan(plan)
+    const tiene = fila.codigos.filter((codigo) => propias.includes(codigo))
+    if (tiene.length < fila.codigos.length) return tiene[0] === 'whatsapp_automatico' ? 'Solo WhatsApp' : 'Solo Telegram'
   }
-  return ayudas
+  return null
+}
+
+/* Tabla comparativa: una fila por función con lo que trae cada plan. El texto de la
+   celda es opcional; sin él alcanza con el tilde. */
+export function filasTabla(planes) {
+  const porPlan = planes.map((_, indice) => itemsComparables(planes, indice))
+  return filasDeComparacion(planes).map((fila, posicion) => {
+    const celdas = planes.map((plan, indice) => {
+      const { incluido } = porPlan[indice][posicion]
+      return { codigo: plan.codigo, incluido, texto: incluido ? textoCelda(plan, fila) : null }
+    })
+    const titulos = { personal: 'Personas del equipo', arca: 'Facturación electrónica ARCA' }
+    let ayuda = AYUDA_FUNCIONES[fila.clave]
+    if (fila.clave === 'arca' && celdas.some((celda) => celda.incluido && !celda.texto)) {
+      ayuda = `${ayuda} Consultanos el cupo mensual antes de contratar.`
+    }
+    return {
+      clave: fila.clave,
+      titulo: titulos[fila.clave] ?? (fila.clave === 'avisos' ? textoAvisos(fila.codigos) : fila.texto ?? etiquetaFuncion(fila.clave)),
+      ayuda,
+      celdas,
+    }
+  })
+}
+
+const NECESIDADES = [
+  { clave: 'avisos', texto: 'Avisos automáticos a clientes', codigos: AVISOS },
+  { clave: 'arca', texto: 'Facturar con ARCA', codigos: ['arca'] },
+  { clave: 'recordatorios_service', texto: 'Recordatorios de service', codigos: ['recordatorios_service'] },
+  { clave: 'marca_propia', texto: 'Usar mi marca', codigos: ['marca_propia'] },
+]
+
+function cubre(plan, clave) {
+  const funciones = funcionesDePlan(plan)
+  return NECESIDADES.find((item) => item.clave === clave).codigos.some((codigo) => funciones.includes(codigo))
+}
+
+// Solo se pregunta por lo que diferencia a los planes: que alguno lo traiga y otro no.
+export function necesidadesDe(planes) {
+  return NECESIDADES.filter(({ clave }) => {
+    const cantidad = planes.filter((plan) => cubre(plan, clave)).length
+    return cantidad > 0 && cantidad < planes.length
+  })
+}
+
+// Tope del selector de personas: algo más que el mayor límite con número.
+export function maximoPersonas(planes) {
+  const mayor = Math.max(1, ...planes.map((plan) => plan.max_personal ?? 0))
+  return planes.some((plan) => plan.max_personal == null) ? mayor + 5 : mayor
+}
+
+// El primer plan (vienen de menor a mayor precio) que alcanza para el taller, o null.
+export function planParaTaller(planes, personas, necesidades = []) {
+  return planes.find((plan) => (
+    (plan.max_personal == null || plan.max_personal >= personas)
+    && necesidades.every((clave) => cubre(plan, clave))
+  )) ?? null
 }

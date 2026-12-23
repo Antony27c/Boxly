@@ -53,90 +53,6 @@
     radial-gradient(ellipse 24% 37% at -5% 104%, black 15%, transparent 100%);
 }
 
-.landing-engranajes {
-  position: absolute;
-  top: clamp(2.75rem, 6vh, 4rem);
-  right: clamp(-4rem, -2.5vw, -1rem);
-  width: clamp(15rem, 25vw, 28rem);
-  overflow: visible;
-  color: rgb(var(--c-muted));
-  stroke: currentColor;
-  stroke-width: 1.5;
-  opacity: 0.42;
-}
-
-.landing-rueda-metal {
-  fill: rgb(var(--c-g500) / 0.32);
-  stroke-width: 1.8;
-}
-
-.landing-rueda-vaciado {
-  fill: rgb(var(--c-g900));
-}
-
-.landing-marca-calado {
-  stroke: rgb(var(--c-amber-deep));
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-
-@media (max-width: 767px) {
-  .landing-engranajes {
-    width: clamp(10rem, 34vw, 15rem);
-    top: 3.3rem;
-    right: -2rem;
-    opacity: 0.32;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .landing-rueda {
-    transform-box: view-box;
-    transform-origin: 0 0;
-    animation: landing-giro var(--vuelta) linear infinite;
-  }
-}
-
-@keyframes landing-giro {
-  to { transform: rotate(1turn); }
-}
-
-.landing-paso-trazo {
-  fill: none;
-  stroke: rgb(var(--c-amber));
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-
-@keyframes landing-trazar-paso {
-  to { stroke-dashoffset: 0; }
-}
-
-@keyframes landing-cambiar-rol {
-  from { transform: translateY(6px); opacity: 0.85; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .landing-paso-trazo rect {
-    animation: landing-trazar-paso 650ms ease-out var(--demora-paso) forwards paused;
-  }
-
-  .landing[data-pausada="false"] .landing-paso-trazo[data-en-vista="true"] rect {
-    animation-play-state: running;
-  }
-
-  .landing[data-pausada="true"] .landing-rueda {
-    animation-play-state: paused;
-  }
-
-  .landing[data-pausada="false"] #funciones [role="tabpanel"]:not([hidden]) {
-    animation: landing-cambiar-rol 220ms ease-out;
-  }
-}
-
 /* Fondo alterno automático: secciones pares dentro de <main>. */
 main > section.landing-seccion:nth-of-type(even),
 .landing-seccion--acento {
@@ -275,25 +191,4 @@ main > section.landing-seccion:nth-of-type(even),
 
 .landing-saltar:focus-visible {
   transform: translateY(0);
-}
-
-/* Tarjetas de planes (components/landing/planes). Pro va destacado y, en
-   pantallas anchas, más alto que los demás; Profesional, con un borde superior
-   que le da peso de "lo más completo". Sin transform: la animación de
-   .landing-revelar ya lo usa. */
-.landing-plan--destacado {
-  border-color: rgb(var(--c-amber));
-  box-shadow: 0 18px 40px -22px rgb(var(--c-amber) / 0.55);
-}
-
-@media (min-width: 768px) {
-  .landing-plan--destacado {
-    z-index: 1;
-    margin-block: -1rem;
-    padding-block: 2.25rem;
-  }
-}
-
-.landing-plan--completo {
-  border-top: 3px solid rgb(var(--c-ink) / 0.55);
 }

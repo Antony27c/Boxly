@@ -1,18 +1,81 @@
-/* Dos lecturas de la misma oferta: resumen en Inicio y especificaciones completas. */
-.landing-planes--resumen .landing-plan--resumen { margin-block: 0; padding-block: 1.375rem; }
-.landing-plan--resumen > ul { font-size: 0.8125rem; line-height: 1.55; }
-.landing-plan--resumen > h3 + p { min-height: 3.9em; }
+/* Planes: tarjetas (Inicio y detalle), selector y tabla comparativa. */
+.landing-plan { position: relative; display: flex; flex-direction: column; }
+.landing-plan--destacado { border-color: rgb(var(--c-amber)); box-shadow: 0 0 0 1px rgb(var(--c-amber)), 0 1.25rem 2.5rem -1.5rem rgb(var(--c-amber) / 0.5); }
+.landing-plan-etiqueta { position: absolute; top: -0.75rem; left: 1.25rem; padding: 0.125rem 0.75rem; border-radius: 999px; background: rgb(var(--c-amber)); color: rgb(var(--c-sobre-amber)); font-size: 0.75rem; font-weight: 650; }
+.landing-plan-nombre { color: rgb(var(--c-ink)); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.025em; }
+.landing-plan-subtitulo { margin-top: 0.25rem; color: rgb(var(--c-muted)); font-size: 0.875rem; line-height: 1.5; }
+.landing-plan-incluye { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid rgb(var(--c-g600)); font-size: 0.875rem; line-height: 1.5; }
+.landing-plan-incluye > p { margin-bottom: 0.625rem; font-weight: 650; }
+.landing-plan-incluye ul { display: grid; gap: 0.5rem; }
 
-.landing-plan-ayuda { border: 1px solid rgb(var(--c-g600)); border-radius: 0.5rem; color: rgb(var(--c-muted)); }
-.landing-plan-ayuda summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; padding: 0.7rem 0.8rem; color: rgb(var(--c-ink)); font-size: 0.8125rem; font-weight: 600; cursor: pointer; list-style: none; }
-.landing-plan-ayuda summary::-webkit-details-marker { display: none; }
-.landing-plan-ayuda summary > span { font-size: 1rem; font-weight: 400; }
-.landing-plan-ayuda[open] summary > span { transform: rotate(45deg); }
-.landing-plan-ayuda dl { display: grid; gap: 0.9rem; border-top: 1px solid rgb(var(--c-g600)); padding: 0.8rem; font-size: 0.75rem; line-height: 1.65; }
-.landing-plan-ayuda dt { margin-bottom: 0.2rem; color: rgb(var(--c-ink)); font-weight: 600; }
-.landing-plan-ayuda dd { margin: 0; }
-.landing-plan-ayuda summary:focus-visible { outline-offset: 3px; }
+.landing-planes--detalle { padding-top: clamp(2.5rem, 5vw, 4rem); }
+.planes-titulo { max-width: 20ch; color: rgb(var(--c-ink)); font-size: clamp(2.25rem, 5vw, 3.5rem); font-weight: 700; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
 
-@media (max-width: 767px) {
-  .landing-plan--resumen > h3 + p { min-height: 0; }
+/* Selector: cuántas personas y qué necesita el taller. */
+.elegir-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: center; }
+.elegir-plan-controles { min-width: 0; }
+.elegir-plan .planes-titulo { margin-bottom: 1.75rem; }
+.elegir-plan-controles > label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; font-weight: 600; }
+.elegir-plan-controles > label > span { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.elegir-plan input[type='range'] { width: 100%; height: 2.75rem; margin: 0; background: none; appearance: none; cursor: pointer; touch-action: pan-y; }
+.elegir-plan input[type='range']::-webkit-slider-runnable-track { height: 0.5rem; border-radius: 1rem; background: linear-gradient(90deg, rgb(var(--c-amber)) var(--lleno), rgb(var(--c-g600)) var(--lleno)); }
+.elegir-plan input[type='range']::-moz-range-track { height: 0.5rem; border-radius: 1rem; background: rgb(var(--c-g600)); }
+.elegir-plan input[type='range']::-moz-range-progress { height: 0.5rem; border-radius: 1rem; background: rgb(var(--c-amber)); }
+.elegir-plan input[type='range']::-webkit-slider-thumb { width: 1.75rem; height: 1.75rem; margin-top: -0.625rem; border: 3px solid rgb(var(--c-amber)); border-radius: 50%; background: rgb(var(--c-ink)); appearance: none; }
+.elegir-plan input[type='range']::-moz-range-thumb { box-sizing: border-box; width: 1.75rem; height: 1.75rem; border: 3px solid rgb(var(--c-amber)); border-radius: 50%; background: rgb(var(--c-ink)); }
+.elegir-plan input[type='range']:focus-visible { outline: 2px solid rgb(var(--c-amber)); outline-offset: 2px; border-radius: 0.5rem; }
+.elegir-plan fieldset { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.elegir-plan legend { margin-bottom: 0.5rem; font-weight: 600; }
+.elegir-plan fieldset label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-inline: 0.875rem; border: 1px solid rgb(var(--c-g600)); border-radius: 0.5rem; background: rgb(var(--c-g800)); font-size: 0.875rem; font-weight: 550; cursor: pointer; }
+.elegir-plan fieldset label:has(:checked) { border-color: rgb(var(--c-amber)); background: rgb(var(--c-amber) / 0.14); }
+.elegir-plan fieldset label:has(:focus-visible) { outline: 2px solid rgb(var(--c-amber)); outline-offset: 2px; }
+.elegir-plan input[type='checkbox'] { flex-shrink: 0; width: 1.125rem; height: 1.125rem; accent-color: rgb(var(--c-amber)); }
+.elegir-plan-resultado { min-height: 1.75rem; margin-top: 1.25rem; font-size: 1.125rem; }
+.elegir-plan-resultado strong { color: rgb(var(--c-amber-texto)); font-weight: 700; }
+
+/* Tabla: los nombres de los planes quedan a la vista debajo del encabezado. */
+.tabla-planes { margin-top: clamp(4rem, 8vw, 6rem); }
+.tabla-planes table { width: 100%; margin-top: 1.5rem; border-collapse: separate; border-spacing: 0; text-align: left; }
+.tabla-planes thead th { position: sticky; z-index: 2; top: 4rem; padding: 0.875rem 0.75rem; border-bottom: 1px solid rgb(var(--c-g500)); background: rgb(var(--c-g900)); font-size: 1rem; font-weight: 700; }
+.tabla-planes thead th:not(:first-child),
+.tabla-planes td { width: 19%; text-align: center; }
+.tabla-planes thead th[data-elegido='true'] { box-shadow: inset 0 3px rgb(var(--c-amber)); }
+.tabla-planes tbody th { padding: 0.875rem 1rem 0.875rem 0; border-bottom: 1px solid rgb(var(--c-g600)); font-size: 0.9375rem; font-weight: 600; }
+.tabla-planes tbody th span { display: block; margin-top: 0.125rem; max-width: 52ch; color: rgb(var(--c-muted)); font-size: 0.8125rem; font-weight: 400; line-height: 1.5; }
+.tabla-planes td { padding: 0.875rem 0.5rem; border-bottom: 1px solid rgb(var(--c-g600)); font-size: 0.9375rem; font-weight: 600; }
+.tabla-planes td svg { display: inline-block; color: rgb(var(--c-amber-texto)); }
+.tabla-planes td[data-incluido='false'] { color: rgb(var(--c-muted)); }
+.tabla-planes td[data-elegido='true'] { background: rgb(var(--c-amber) / 0.08); }
+
+@media (max-width: 639px) {
+  .elegir-plan fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .elegir-plan fieldset label { padding-block: 0.375rem; line-height: 1.3; }
+  .tabla-planes table,
+  .tabla-planes thead,
+  .tabla-planes tbody { display: block; }
+  .tabla-planes tr { display: grid; grid-template-columns: repeat(var(--planes), minmax(0, 1fr)); }
+  .tabla-planes thead { position: sticky; z-index: 2; top: 4rem; }
+  .tabla-planes thead th { position: static; padding-inline: 0.25rem; font-size: 0.875rem; }
+  .tabla-planes thead th:first-child { display: none; }
+  .tabla-planes thead th:not(:first-child),
+  .tabla-planes td { width: auto; }
+  .tabla-planes tbody th { grid-column: 1 / -1; padding: 1rem 0 0.375rem; border: 0; }
+  .tabla-planes td { padding: 0.5rem 0.25rem 0.75rem; font-size: 0.875rem; }
 }
+
+@media (min-width: 640px) {
+  .elegir-plan { grid-template-columns: minmax(0, 1fr) clamp(12rem, 26vw, 18rem); gap: clamp(2rem, 6vw, 5rem); }
+}
+@media (min-width: 768px) {
+  .landing-plan-subtitulo { min-height: 3em; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reducir-movimiento) {
+    .landing-plan { transition: border-color 240ms ease, box-shadow 240ms ease; }
+    .landing-plan-etiqueta { animation: plan-etiqueta 280ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .tabla-planes td { transition: background-color 240ms ease; }
+    .elegir-plan fieldset label { transition: background-color 160ms ease, border-color 160ms ease; }
+  }
+}
+@keyframes plan-etiqueta { from { opacity: 0; transform: translateY(0.375rem); } }

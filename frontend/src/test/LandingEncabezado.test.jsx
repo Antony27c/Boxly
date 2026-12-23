@@ -99,7 +99,7 @@ describe('Landing', () => {
     ['producto', 'Producto', '/boxly#contacto'],
     ['planes', 'Planes', '/boxly#contacto'],
   ])('navega a las páginas y marca %s como actual', (pagina, actual, contacto) => {
-    render(<Encabezado pagina={pagina} pausada={false} alternarPausa={vi.fn()} />, { wrapper: MemoryRouter })
+    render(<Encabezado pagina={pagina} />, { wrapper: MemoryRouter })
     const nav = within(screen.getByRole('navigation', { name: 'Secciones' }))
     expect(nav.getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/boxly')
     expect(nav.getByRole('link', { name: 'Producto' })).toHaveAttribute('href', '/boxly/producto')
@@ -108,14 +108,11 @@ describe('Landing', () => {
     for (const cta of screen.getAllByRole('link', { name: 'Pedí una demo' })) {
       expect(cta).toHaveAttribute('href', contacto)
     }
-    expect(screen.queryAllByRole('button', { name: 'Pausar las animaciones del taller' }).length > 0)
-      .toBe(pagina !== 'inicio')
   })
 
   it('desde privacidad lleva al formulario de Inicio y no marca ninguna página comercial', () => {
     render(<Encabezado />, { wrapper: MemoryRouter })
     expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Pausar las animaciones del taller' })).not.toBeInTheDocument()
     for (const cta of screen.getAllByRole('link', { name: 'Pedí una demo' })) {
       expect(cta).toHaveAttribute('href', '/boxly#contacto')
     }
@@ -138,12 +135,6 @@ describe('Landing', () => {
       expect(demo.className).toContain('whitespace-nowrap')
       expect(demo).not.toHaveClass('hidden')
     })
-  })
-
-  it('Inicio va sin engranajes de fondo', () => {
-    montarLanding()
-    expect(document.querySelector('.landing-fondo')).toBeInTheDocument()
-    expect(document.querySelector('.landing-engranajes')).not.toBeInTheDocument()
   })
 
   it('"Ingresar" apunta a /login', () => {

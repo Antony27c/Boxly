@@ -37,11 +37,12 @@ También en `/boxly` siempre, para poder mostrarla estando logueado.
 | 2 | `inicio` | `components/landing/Hero.jsx` | L1 |
 | 3 | `funciones` | `components/landing/Funciones.jsx` (por rol: recepción, mecánico, administrador, cliente) | L2 |
 | 4 | `como-funciona` | `components/landing/ComoFunciona.jsx` (del turno a la entrega, pasos reales) | L2 |
-| 5 | `producto` | `components/landing/VistaPrevia.jsx` (maqueta en HTML/CSS de pantallas reales, no capturas) | L2 |
+| 5 | `producto` | dentro de `Funciones.jsx`: cada rol muestra su pantalla (`PantallaEjemplo.jsx`, maquetas en HTML/CSS, no capturas) | L2 |
 | 6 | `seguridad` | `components/landing/Confianza.jsx` (privacidad, soporte con permiso, respaldo, aislamiento entre talleres) | L3 |
-| 7 | `planes` | `components/landing/Planes.jsx` | L3 |
+| 7 | `planes` | `components/landing/Planes.jsx` (resumen en Inicio; en `/boxly/planes`, selector de plan y tabla comparativa) | L3 |
 | 8 | `preguntas` | `components/landing/Preguntas.jsx` (acordeón accesible) | L3 |
 | 9 | `contacto` | `components/landing/Contacto.jsx` (formulario de demo) | L4 |
+| — | — | `components/landing/CierreDemo.jsx` (invitación a la demo al final de Producto y Planes) | — |
 | 10 | — | `components/landing/Pie.jsx` (links a secciones, `/privacidad`, `/login`) | L1 |
 
 Página pública `/privacidad` (`src/pages/Privacidad.jsx`, L3): política de privacidad

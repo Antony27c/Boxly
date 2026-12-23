@@ -3,7 +3,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Funciones from '@/components/landing/Funciones'
 import ComoFunciona from '@/components/landing/ComoFunciona'
-import VistaPrevia from '@/components/landing/VistaPrevia'
 import Confianza from '@/components/landing/Confianza'
 import Preguntas from '@/components/landing/Preguntas'
 
@@ -28,13 +27,12 @@ describe('Inicio de la página Producto', () => {
       <MemoryRouter initialEntries={['/boxly/producto']}>
         <Funciones />
         <ComoFunciona />
-        <VistaPrevia />
         <Confianza />
         <Preguntas />
       </MemoryRouter>,
     )
     const enlaces = within(screen.getByRole('navigation', { name: 'Explorá el producto' })).getAllByRole('link')
-    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['#como-funciona', '#producto', '#seguridad', '#preguntas'])
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual(['#como-funciona', '#seguridad', '#preguntas'])
     for (const enlace of enlaces) {
       expect(document.querySelector(enlace.getAttribute('href'))).toBeInTheDocument()
     }
@@ -62,7 +60,7 @@ describe('Funciones por rol', () => {
     const paneles = screen.getAllByRole('tabpanel', { hidden: true })
     expect(paneles).toHaveLength(4)
     for (const panel of paneles) {
-      const funciones = within(panel).getAllByRole('listitem', { hidden: true })
+      const funciones = panel.querySelectorAll('.producto-lista li')
       expect(funciones.length).toBeGreaterThanOrEqual(3)
       expect(funciones.length).toBeLessThanOrEqual(5)
     }
@@ -74,7 +72,7 @@ describe('Funciones por rol', () => {
     expect(screen.getByRole('tab', { name: 'Mecánico' })).toHaveAttribute('aria-selected', 'true')
     const panel = panelVisible()
     expect(panel).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { name: 'Mecánico' }).id)
-    expect(within(panel).getByText('Mi trabajo')).toBeVisible()
+    expect(within(panel).getByRole('heading', { name: 'Mi trabajo' })).toBeVisible()
     expect(screen.getByText('Turnos sin superposiciones')).not.toBeVisible()
   })
 
@@ -133,12 +131,13 @@ describe('Cómo funciona', () => {
   })
 })
 
-describe('Vista previa del producto', () => {
-  it('las maquetas son decorativas y tienen su texto alternativo', () => {
-    const { container } = render(<VistaPrevia />)
-    expect(container.querySelector('section#producto')).toBeInTheDocument()
-    const figuras = screen.getAllByRole('figure')
-    expect(figuras).toHaveLength(3)
+describe('Pantallas de ejemplo', () => {
+  it('cada rol muestra su pantalla y la orden acompaña los pasos', () => {
+    const { container } = render(<><Funciones /><ComoFunciona /></>)
+    // Los enlaces viejos a #producto siguen llegando a las pantallas.
+    expect(container.querySelector('#producto')).toBeInTheDocument()
+    const figuras = screen.getAllByRole('figure', { hidden: true })
+    expect(figuras.map((figura) => figura.dataset.maqueta)).toEqual(['hoy', 'mecanico', 'metricas', 'portal', 'orden'])
     for (const figura of figuras) {
       const maqueta = figura.querySelector('[aria-hidden="true"]')
       expect(maqueta).toBeInTheDocument()
@@ -148,10 +147,26 @@ describe('Vista previa del producto', () => {
     }
   })
 
-  it('usa datos claramente ficticios', () => {
-    render(<VistaPrevia />)
-    expect(screen.getAllByText('AB 123 CD').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Cronos').length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Juan P\./).length).toBeGreaterThan(0)
+  it('el mecánico no ve precios', () => {
+    const { container } = render(<Funciones />)
+    expect(container.querySelector('[data-maqueta="mecanico"]')).not.toHaveTextContent('$')
+  })
+})
+
+describe('Demo del acceso de soporte', () => {
+  it('Boxly no ve nada sin permiso, ve los datos enmascarados con acceso y se puede revocar', () => {
+    render(<MemoryRouter><Confianza /></MemoryRouter>)
+    const demo = within(screen.getByRole('group', { name: 'Demostración: acceso de soporte' }))
+    expect(demo.getAllByText('Sin acceso')).toHaveLength(4)
+    expect(demo.getByRole('status')).toHaveTextContent('Sin tu permiso, nada.')
+
+    fireEvent.click(demo.getByRole('button', { name: 'Dar acceso por 4 horas' }))
+    expect(demo.queryByText('Sin acceso')).not.toBeInTheDocument()
+    expect(demo.getByText('****1222')).toBeVisible()
+    expect(demo.getByText('****0142')).toBeVisible()
+    expect(demo.getByRole('status')).toHaveTextContent('Solo lectura, durante 4 horas.')
+
+    fireEvent.click(demo.getByRole('button', { name: 'Revocar el acceso' }))
+    expect(demo.getAllByText('Sin acceso')).toHaveLength(4)
   })
 })

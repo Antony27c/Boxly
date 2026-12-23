@@ -125,7 +125,7 @@
 .recorrido-ficha[data-etapa='cliente'] .recorrido-ficha-estado { border-color: rgb(var(--c-ok) / 0.45); background: rgb(var(--c-ok) / 0.1); color: rgb(var(--c-ok)); }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.reducir-movimiento) .landing[data-pausada='false'] .recorrido-ficha {
+  html:not(.reducir-movimiento) .landing .recorrido-ficha {
     --entra: cubic-bezier(0.23, 1, 0.32, 1);
     --camara: cubic-bezier(0.77, 0, 0.175, 1);
 
