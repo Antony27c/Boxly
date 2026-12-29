@@ -271,9 +271,17 @@ def test_sin_conexion_no_rompe(monkeypatch):
 # --- Prueba en la terminal --------------------------------------------------------
 
 
-def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys):
+@pytest.mark.parametrize("estado, precio, aviso", [
+    (200, "*Box Único*: $ 129.000,00 por mes", False),
+    (503, "*Box*: $ 35.000,00 por mes", True),
+])
+def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys, estado, precio, aviso):
     from scripts import whatsapp_bot
 
+    planes = [{"codigo": "esencial", "nombre": "Box Único", "precio_mensual": "129000.00"}]
+    monkeypatch.setattr(httpx, "get", lambda url, timeout: httpx.Response(
+        estado, json=planes, request=httpx.Request("GET", url)
+    ))
     entradas = iter(["hola", "99", "7"])
     monkeypatch.setattr("builtins.input", lambda _: next(entradas))
     monkeypatch.setattr("app.db.session.engine.connect", None)
@@ -281,4 +289,5 @@ def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys):
         whatsapp_bot.probar()
     salida = capsys.readouterr().out
     assert "Elegí un número del 1 al 8." in salida
-    assert "por mes" in salida
+    assert precio in salida
+    assert ("Sin conexión" in salida) is aviso

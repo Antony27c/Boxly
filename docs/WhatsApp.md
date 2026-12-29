@@ -19,7 +19,7 @@ que sumar el de un taller no cambia lo que ya está.
 
 ## Verlo sin Meta
 
-Desde `backend/`: `python -m scripts.whatsapp_bot probar`. No manda nada ni sale a internet.
+Desde `backend/`: `python -m scripts.whatsapp_bot probar`. No manda nada; solo lee los precios publicados.
 
 ## Conectarlo
 
