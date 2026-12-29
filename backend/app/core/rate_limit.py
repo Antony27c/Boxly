@@ -99,6 +99,10 @@ class Intentos:
     def registrar_fallo(self, clave: str) -> None:
         self._correr("hit", clave)
 
+    def permitir(self, clave: str) -> bool:
+        """Suma uno y dice si todavía entra en el tope (en un solo paso, sin carreras)."""
+        return self._correr("hit", clave, por_defecto=True)
+
     def limpiar(self, clave: str) -> None:
         self._correr("clear", clave)
 

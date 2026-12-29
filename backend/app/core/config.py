@@ -98,6 +98,12 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
 
+    # Bot de WhatsApp de Boxly (docs/WhatsApp.md). Sin las cuatro, no atiende.
+    whatsapp_token: str = ""
+    whatsapp_numero_id: str = ""  # "Phone Number ID" de Meta, no el teléfono
+    whatsapp_app_secret: str = ""
+    whatsapp_verificacion: str = ""  # palabra que se inventa y se repite al dar de alta el webhook
+
     # SOLO DEMO: la contraseña inicial de cada cliente es su DNI/CUIT y no hace falta el correo
     # de verificación. Es insegura (el DNI no es secreto): apagarla antes de uso real.
     cliente_password_dni: bool = False

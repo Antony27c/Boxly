@@ -45,8 +45,10 @@ _METODOS_LECTURA = {"GET", "HEAD"}
 _PREFIJO = "/api/v1"
 _LOGIN = "/api/v1/auth/login"
 _HEADER_SOPORTE = b"x-taller-soporte"
-# Los webhooks de Mercado Pago y Telegram no exponen body útil para auditar.
-_RUTAS_SIN_BODY = {"/api/v1/pagos/webhook", "/api/v1/telegram/webhook"}
+# Los webhooks de Mercado Pago, Telegram y WhatsApp no exponen body útil para auditar.
+_RUTAS_SIN_BODY = {
+    "/api/v1/pagos/webhook", "/api/v1/telegram/webhook", "/api/v1/whatsapp/webhook",
+}
 
 
 def _entidad_y_id(ruta: str) -> tuple[str | None, int | None]:
