@@ -140,9 +140,9 @@ def test_tocar_una_opcion(api, salida, tipo):
     assert "ya está listo" in salida[0][2].texto
 
 
-def test_un_audio_recibe_el_menu(api, salida):
+def test_un_audio_recibe_el_saludo(api, salida):
     _mandar(api, _aviso(_mensaje(type="audio", text=None, audio={"id": "9"})))
-    assert salida[0][2].opciones == demo.OPCIONES_MENU
+    assert salida[0][2].texto == demo.BIENVENIDA
 
 
 @pytest.mark.parametrize("cuerpo", [
@@ -214,6 +214,8 @@ def test_cada_opcion_lleva_a_algo_y_entra_en_los_limites_de_meta(api):
             maximo = 20 if len(ids) <= whatsapp.MAX_BOTONES else 24
             assert all(len(o.titulo) <= maximo and len(o.detalle) <= 72 for o in respuesta.opciones)
             pendientes += [i for i in ids if i not in vistas]
+            # WhatsApp no acepta imágenes en las listas.
+            assert not respuesta.imagen or len(ids) <= whatsapp.MAX_BOTONES
             if clave in demo.EJEMPLOS:
                 assert respuesta.texto.startswith("_Ejemplo")
             if clave not in ("hola", "menu"):
@@ -237,6 +239,18 @@ def test_los_enlaces_llevan_a_paginas_y_secciones_que_existen(api):
     for ruta, seccion in enlaces:
         assert f'path="{ruta}"' in rutas
         assert not seccion or f'id="{seccion}"' in secciones
+
+
+def test_las_imagenes_existen_en_la_web(api):
+    publicos = Path(__file__).parents[2] / "frontend" / "public"
+    if not publicos.is_dir():
+        pytest.skip("sin el código del frontend")
+    with SessionLocal() as db:
+        imagenes = [demo.responder(db, opcion=c).imagen for c in ("hola", "estado")]
+    for imagen in imagenes:
+        archivo = publicos / imagen.removeprefix("https://boxly.test/")
+        assert archivo.suffix in (".png", ".jpg")
+        assert 0 < archivo.stat().st_size < 5 * 1024 * 1024
 
 
 # --- Envío a Meta -----------------------------------------------------------------
@@ -279,6 +293,14 @@ def test_formas_de_un_mensaje(meta):
     assert (lista["type"], len(lista["action"]["sections"][0]["rows"])) == ("list", 4)
 
 
+def test_un_mensaje_con_imagen(meta):
+    _enviar(Mensaje("Hola", (Opcion("a", "A"),), "https://boxly.test/foto.jpg"))
+    _enviar(Mensaje("Hola", tuple(Opcion(str(i), str(i)) for i in range(4)), "https://x.test/a.jpg"))
+    con_botones, lista = (p[2]["interactive"] for p in meta.pedidos)
+    assert con_botones["header"]["image"]["link"] == "https://boxly.test/foto.jpg"
+    assert "header" not in lista
+
+
 def test_con_el_numero_de_prueba_reintenta_sin_el_9(meta):
     meta.respuestas = [(400, {"error": {"code": 131030}})]
     assert _enviar(Mensaje("Hola")).resultado == "enviado"
@@ -317,12 +339,12 @@ def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys, estado, 
     monkeypatch.setattr(httpx, "get", lambda url, timeout: httpx.Response(
         estado, json=planes, request=httpx.Request("GET", url)
     ))
-    entradas = iter(["hola", "99", "7"])
+    entradas = iter(["hola", "99", "2"])
     monkeypatch.setattr("builtins.input", lambda _: next(entradas))
     monkeypatch.setattr("app.db.session.engine.connect", None)
     with pytest.raises(StopIteration):
         whatsapp_bot.probar()
     salida = capsys.readouterr().out
-    assert "Elegí un número del 1 al 10." in salida
+    assert "Elegí un número del 1 al 3." in salida
     assert precio in salida
     assert ("Sin conexión" in salida) is aviso

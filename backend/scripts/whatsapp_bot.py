@@ -27,6 +27,8 @@ SITIO = "https://boxly.systems"
 
 
 def _mostrar(mensaje: Mensaje) -> None:
+    if mensaje.imagen:
+        print(f"\n[imagen: {mensaje.imagen}]")
     print("\n" + mensaje.texto + "\n")
     for i, opcion in enumerate(mensaje.opciones, 1):
         print(f"  [{i}] {opcion.titulo}")

@@ -46,6 +46,10 @@ EJEMPLOS = {
     ),
 }
 
+# Archivos de frontend/public. Meta los descarga de la web cada vez que manda el mensaje.
+IMAGEN_SALUDO = "/og-boxly.png"
+IMAGENES = {"estado": "/whatsapp/avance.jpg"}
+
 # id, título de la lista (hasta 24 caracteres), respuesta y dónde seguir leyendo.
 PREGUNTAS = (
     (
@@ -112,7 +116,7 @@ BIENVENIDA = (
     "¡Hola! 👋 Soy el bot de *Boxly*, el sistema para talleres mecánicos.\n\n"
     "¿Tus clientes te escriben todo el día para saber cómo va el auto? "
     "Mirá cómo sería que el aviso les llegue solo.\n\n"
-    "Tocá *Ver opciones* y elegí un ejemplo 👇"
+    "Tocá *Ver ejemplos* 👇"
 )
 OTRO = "¿Qué querés ver? 👇"
 CHAU = "¡Gracias a vos! 🙌 Cuando quieras seguir, escribime *hola*."
@@ -165,6 +169,7 @@ def _ejemplo(clave: str) -> Mensaje:
         f"_Ejemplo de lo que recibiría tu cliente:_\n\n{EJEMPLOS[clave]}\n\n"
         f"―――――\n👉 Mirá cómo funciona: {_web('/boxly/producto#como-funciona')}",
         (MENU, PLANES, PROBAR),
+        _web(IMAGENES[clave]) if clave in IMAGENES else "",
     )
 
 
@@ -230,4 +235,6 @@ def responder(db: Session, texto: str = "", opcion: str = "") -> Mensaje:
         return _conocer()
     if clave == "chau":
         return Mensaje(CHAU)
-    return Mensaje(OTRO if clave == "menu" else BIENVENIDA, OPCIONES_MENU)
+    if clave == "menu":
+        return Mensaje(OTRO, OPCIONES_MENU)
+    return Mensaje(BIENVENIDA, (MENU, PLANES, PROBAR), _web(IMAGEN_SALUDO))
