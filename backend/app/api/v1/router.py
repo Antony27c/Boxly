@@ -27,6 +27,7 @@ from app.api.v1.terminos.router import router as terminos_router
 from app.api.v1.turnos.router import router as turnos_router
 from app.api.v1.users.router import router as users_router
 from app.api.v1.vehiculos.router import router as vehiculos_router
+from app.api.v1.whatsapp.router import router as whatsapp_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/api/v1")
@@ -41,6 +42,7 @@ api_router.include_router(catalogo_router, prefix="/api/v1")
 api_router.include_router(metricas_router,prefix="/api/v1")
 api_router.include_router(portal_router, prefix="/api/v1")
 api_router.include_router(telegram_router, prefix="/api/v1")
+api_router.include_router(whatsapp_router, prefix="/api/v1")
 api_router.include_router(pagos_router, prefix="/api/v1")
 api_router.include_router(mecanicos_router, prefix="/api/v1")
 api_router.include_router(admin_auditoria_router, prefix="/api/v1")

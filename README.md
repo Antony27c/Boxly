@@ -271,6 +271,7 @@ Todas se definen en `backend/.env` (partir de `.env.example`; en producción, el
 | `BREVO_API_KEY` | — | Opcional. Igual que Resend, con la API de Brevo; el remitente tiene que estar verificado en Brevo. |
 | `TELEGRAM_BOT_TOKEN` | — | Opcional. Clave del bot de Telegram de Boxly (@BotFather). Sin ella, los avisos por Telegram no se ofrecen. |
 | `TELEGRAM_BOT_USERNAME` | — | Opcional. Usuario del bot, para armar los enlaces del portal. |
+| `WHATSAPP_TOKEN`, `WHATSAPP_NUMERO_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFICACION` | — | Opcionales. Bot de WhatsApp de Boxly: [`docs/WhatsApp.md`](docs/WhatsApp.md). Si falta una, no atiende. |
 
 Se usan para: invitación al portal del cliente, aviso de activación de cuenta, notificación de cambio de estado de la orden, aviso de cobro y la **clave temporal** del alta de un taller y del restablecimiento de clave del superadmin (esa clave solo viaja por correo: en producción, si el correo no sale, la operación responde 502 y no cambia nada).
 

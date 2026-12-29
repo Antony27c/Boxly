@@ -25,6 +25,7 @@ _RUTAS_SENSIBLES = {
     ("POST", "/api/v1/pagos/webhook"),
     ("POST", "/api/v1/suscripcion/webhook"),
     ("POST", "/api/v1/telegram/webhook"),
+    ("POST", "/api/v1/whatsapp/webhook"),
     ("POST", "/api/v1/publico/contacto"),
     ("POST", "/api/v1/auth/login"),
 }
