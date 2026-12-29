@@ -4,16 +4,21 @@ Bot de WhatsApp de Boxly. Desde backend/, con el venv activo:
     python -m scripts.whatsapp_bot probar    # charlá con el bot acá, sin Meta ni internet
     python -m scripts.whatsapp_bot estado    # comprueba la conexión con Meta
 
-``probar`` no manda nada: escribí un mensaje, o el número de una opción.
+``probar`` no manda nada: escribí un mensaje, o el número de una opción. Usa una base
+vacía en memoria, así que los precios son los iniciales y no los cargados en Boxly.
 """
 import sys
 
 import httpx
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
+import app.models  # noqa: F401  (registra las tablas)
 from app.api.v1.whatsapp.demo import responder
 from app.core import whatsapp
 from app.core.whatsapp import Mensaje
-from app.db.session import SessionLocal
+from app.db.base import Base
 
 
 def _mostrar(mensaje: Mensaje) -> None:
@@ -23,14 +28,20 @@ def _mostrar(mensaje: Mensaje) -> None:
 
 
 def probar() -> None:
+    base = create_engine("sqlite://", poolclass=StaticPool)
+    Base.metadata.create_all(base)
+    print("Prueba local: los precios son de ejemplo, no los cargados en Boxly.")
     mensaje = Mensaje("(Escribí «hola» para empezar. Ctrl+C para salir.)")
     _mostrar(mensaje)
     while True:
         texto = input("\nVos: ").strip()
         elegida = ""
-        if texto.isdigit() and 1 <= int(texto) <= len(mensaje.opciones):
+        if texto.isdigit() and mensaje.opciones:
+            if not 1 <= int(texto) <= len(mensaje.opciones):
+                print(f"\nElegí un número del 1 al {len(mensaje.opciones)}.")
+                continue
             elegida = mensaje.opciones[int(texto) - 1].id
-        with SessionLocal() as db:
+        with Session(base) as db:
             mensaje = responder(db, texto, elegida)
         _mostrar(mensaje)
 

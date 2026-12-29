@@ -266,3 +266,19 @@ def test_sin_conexion_no_rompe(monkeypatch):
     monkeypatch.setattr(httpx, "post", caido)
     assert _enviar(Mensaje("Hola")).resultado == "fallido"
     assert TOKEN not in repr(NumeroWhatsApp(NUMERO, TOKEN))
+
+
+# --- Prueba en la terminal --------------------------------------------------------
+
+
+def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys):
+    from scripts import whatsapp_bot
+
+    entradas = iter(["hola", "99", "7"])
+    monkeypatch.setattr("builtins.input", lambda _: next(entradas))
+    monkeypatch.setattr("app.db.session.engine.connect", None)
+    with pytest.raises(StopIteration):
+        whatsapp_bot.probar()
+    salida = capsys.readouterr().out
+    assert "Elegí un número del 1 al 8." in salida
+    assert "por mes" in salida
