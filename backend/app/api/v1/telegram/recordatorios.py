@@ -28,11 +28,11 @@ def taller_operativo(taller: Taller) -> bool:
 def _texto(db, turno: Turno) -> str:
     fecha = turno.fecha_hora
     lineas = [
-        service.nombre_taller(db, turno.taller_id),
-        f"Te esperamos mañana, {service.cuando(fecha)}.",
+        service.titulo(db, turno.taller_id),
+        f"⏰ Te esperamos mañana, {service.cuando(fecha)}.",
     ]
     if turno.vehiculo is not None:
-        lineas.append(f"Auto: {service.auto(turno.vehiculo)}")
+        lineas.append(f"🚗 {service.auto(turno.vehiculo)}")
     telefono = db.scalar(
         select(ConfiguracionTaller.telefono).where(ConfiguracionTaller.taller_id == turno.taller_id)
     )

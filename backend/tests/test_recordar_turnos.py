@@ -91,7 +91,7 @@ def test_cada_taller_avisa_a_su_cliente(ids, mensajes):
         db.commit()
     assert recordar_turnos_de_manana() == (2, 0)
     assert {chat: texto.split("\n")[0] for chat, texto in mensajes} == {
-        101: "El Pistón", 202: "Taller Norte",
+        101: "🔧 El Pistón", 202: "🔧 Taller Norte",
     }
 
 

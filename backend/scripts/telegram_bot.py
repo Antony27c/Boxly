@@ -6,6 +6,7 @@ Desde backend/, con el venv activo:
     python -m scripts.telegram_bot estado     # comprueba la clave y muestra el webhook
     python -m scripts.telegram_bot escuchar   # en local: atiende el bot sin publicar la API
     python -m scripts.telegram_bot webhook    # en el servidor: Telegram le avisa a la API
+    python -m scripts.telegram_bot perfil     # carga la descripción y el menú del bot
 
 ``escuchar`` no funciona con un webhook activo: para probar en local usá otro bot.
 """
@@ -49,6 +50,22 @@ def webhook() -> None:
     print(f"Listo: {base}{RUTA_WEBHOOK}")
 
 
+def perfil() -> None:
+    """Lo que se ve al abrir el bot. La foto se carga a mano en @BotFather (/setuserpic)."""
+    _pedir("setMyDescription", {"description": (
+        "🔧 Te aviso por acá cómo va tu auto en el taller: cambios de estado, turnos y pagos.\n\n"
+        "Activá los avisos desde tu portal de Boxly.\n\nEste chat lo atiende un bot."
+    )})
+    _pedir("setMyShortDescription", {
+        "short_description": "Avisos de tu taller mecánico: cómo va tu auto, turnos y pagos.",
+    })
+    _pedir("setMyCommands", {"commands": [
+        {"command": "ayuda", "description": "Cómo funcionan los avisos"},
+        {"command": "baja", "description": "No recibir más avisos"},
+    ]})
+    print("Listo: descripción y menú cargados.")
+
+
 def escuchar() -> None:
     print("Escuchando al bot. Ctrl+C para cortar.", flush=True)
     siguiente = 0
@@ -72,7 +89,7 @@ def escuchar() -> None:
 
 
 if __name__ == "__main__":
-    acciones = {"estado": estado, "webhook": webhook, "escuchar": escuchar}
+    acciones = {"estado": estado, "webhook": webhook, "perfil": perfil, "escuchar": escuchar}
     if len(sys.argv) != 2 or sys.argv[1] not in acciones:
         sys.exit(__doc__)
     if not telegram.configurado():

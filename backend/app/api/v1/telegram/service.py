@@ -38,15 +38,34 @@ logger = logging.getLogger(__name__)
 VIDA_ENLACE = timedelta(minutes=30)
 DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
+# {web} es la dirección de Boxly. El bot manda texto plano: los enlaces van a la vista.
 AYUDA = (
-    "Este bot solo manda los avisos de tu taller; no lee respuestas. "
-    "Si necesitás algo, comunicate con el taller.\n\nPara dejar de recibirlos, mandá /baja."
+    "🔔 Los avisos de tu auto están activados: te escribo cuando cambie algo.\n\n"
+    "🚗 Para ver cómo va, entrá a tu portal:\n{web}/portal\n\n"
+    "💬 Tu taller no lee este chat. Si necesitás algo, comunicate directamente con ellos.\n\n"
+    "Para no recibir más avisos, mandá /baja."
 )
 SIN_CODIGO = (
-    "¡Hola! Para recibir los avisos de tu auto, entrá a tu portal de Boxly y tocá "
-    "«Recibir avisos por Telegram»."
+    "👋 ¡Hola! Soy el bot de Boxly. Te aviso por acá cómo va tu auto en el taller.\n\n"
+    "Para activar los avisos:\n"
+    "1️⃣ Entrá a tu portal: {web}/portal\n"
+    "2️⃣ Tocá «Recibir avisos por Telegram»\n\n"
+    "🔧 ¿Tenés un taller? Conocé Boxly: {web}/boxly"
 )
-ENLACE_VENCIDO = "Ese enlace ya se usó o venció. Pedí uno nuevo desde tu portal de Boxly."
+ENLACE_VENCIDO = (
+    "⌛ Ese enlace ya se usó o venció.\n\nPedí uno nuevo desde tu portal: {web}/portal"
+)
+
+# Qué significa cada estado para el dueño del auto.
+_ESTADO_PARA_EL_CLIENTE = {
+    "pendiente": ("📝", "Te esperamos: el auto todavía no entró al taller."),
+    "ingresado": ("📥", "Ya está en el taller. Ahora lo revisa un mecánico."),
+    "en_diagnostico": ("🔍", "Lo estamos revisando para encontrar la falla."),
+    "esperando_repuestos": ("📦", "Estamos esperando los repuestos para seguir."),
+    "listo": ("🎉", "¡Ya podés pasar a buscarlo!"),
+    "entregado": ("🤝", "¡Gracias por confiar en nosotros!"),
+    "cancelado": ("❌", "La orden se canceló. Si tenés dudas, hablá con el taller."),
+}
 
 
 # --- Vínculo desde el portal ------------------------------------------------------
@@ -123,21 +142,31 @@ def nombre_taller(db: Session, taller_id: int) -> str:
     return db.get(Taller, taller_id).nombre
 
 
+def titulo(db: Session, taller_id: int) -> str:
+    """Primera línea de cada aviso; ``telegram.enviar`` la pone en negrita."""
+    return telegram.TITULO + nombre_taller(db, taller_id)
+
+
+def _web() -> str:
+    return get_settings().frontend_url.rstrip("/")
+
+
 def _vincular_chat(db: Session, chat_id: int, codigo: str) -> str:
     vinculo = db.scalar(select(VinculoTelegram).where(VinculoTelegram.codigo_hash == _hash(codigo)))
     ahora = datetime.now(timezone.utc)
     if vinculo is None or vinculo.codigo_vence_en is None or vinculo.codigo_vence_en < ahora:
-        return ENLACE_VENCIDO
+        return ENLACE_VENCIDO.format(web=_web())
     if not _habilitado(db, vinculo.taller_id):
-        return "Tu taller ya no tiene los avisos por Telegram."
+        return "Tu taller ya no tiene los avisos por Telegram. Consultalo con ellos."
     vinculo.chat_id = chat_id
     vinculo.vinculado_en = ahora
     vinculo.codigo_hash = None
     vinculo.codigo_vence_en = None
     db.commit()
     return (
-        f"¡Listo! Vas a recibir acá los avisos de {nombre_taller(db, vinculo.taller_id)}: "
-        "cambios de tu auto, turnos y cobros.\n\nPara dejar de recibirlos, mandá /baja."
+        f"{titulo(db, vinculo.taller_id)}\n\n✅ ¡Listo! Desde ahora te avisamos por acá:\n\n"
+        "🚗 Cómo va tu auto\n📅 Tus turnos\n💵 Cuánto tenés que pagar\n\n"
+        "Para no recibir más avisos, mandá /baja."
     )
 
 
@@ -147,7 +176,8 @@ def _dar_de_baja(db: Session, chat_id: int) -> str:
         db.delete(vinculo)
     db.commit()
     return (
-        "Listo, no te mandamos más avisos. Podés volver a activarlos desde tu portal."
+        "🔕 Listo, no te mandamos más avisos.\n\n"
+        f"Si cambiás de idea, los activás de nuevo desde tu portal: {_web()}/portal"
         if vinculos
         else "No tenías avisos activados en este chat."
     )
@@ -161,12 +191,15 @@ def procesar_mensaje(db: Session, update: dict) -> tuple[int, str] | None:
         return None
     partes = str(mensaje.get("text") or "").split()
     comando = partes[0].lower() if partes else ""
-    if comando == "/start":
-        texto = _vincular_chat(db, chat["id"], partes[1]) if len(partes) > 1 else SIN_CODIGO
-    elif comando in ("/baja", "/stop"):
+    if comando == "/start" and len(partes) > 1:
+        texto = _vincular_chat(db, chat["id"], partes[1])
+    elif comando in ("/baja", "/stop", "baja"):
         texto = _dar_de_baja(db, chat["id"])
     else:
-        texto = AYUDA
+        vinculado = db.scalar(
+            select(VinculoTelegram.id).where(VinculoTelegram.chat_id == chat["id"]).limit(1)
+        )
+        texto = (AYUDA if vinculado else SIN_CODIGO).format(web=_web())
     return chat["id"], texto
 
 
@@ -195,22 +228,25 @@ def auto(vehiculo) -> str:
     return f"{vehiculo.marca} {vehiculo.modelo} ({vehiculo.patente})" if vehiculo else "auto"
 
 
+def precio(valor) -> str:
+    return pesos(valor).replace("$ ", "$").removesuffix(",00")
+
+
 def _texto_orden(db: Session, orden: Orden, comentario: str, tipo: str) -> str:
-    lineas = [nombre_taller(db, orden.taller_id)]
+    lineas = [titulo(db, orden.taller_id)]
     vehiculo = auto(orden.vehiculo)
     if tipo == "cobro":
-        lineas.append(f"El total de tu {vehiculo} es {pesos(orden.costo_final)}.")
+        lineas.append(f"💵 El total de tu {vehiculo} es {precio(orden.costo_final)}.")
     else:
-        lineas.append(f"Tu {vehiculo} cambió de estado: {ESTADOS_ORDEN[orden.estado][0]}.")
+        icono, frase = _ESTADO_PARA_EL_CLIENTE[orden.estado]
+        lineas.append(f"{icono} Tu {vehiculo}: {ESTADOS_ORDEN[orden.estado][0]}\n{frase}")
         if comentario:
-            lineas.append(f"«{comentario}»")
+            lineas.append(f"💬 «{comentario}»")
         if puede_pagar(orden):
-            lineas.append(f"Total a pagar: {pesos(orden.costo_final)}.")
+            lineas.append(f"💵 Total a pagar: {precio(orden.costo_final)}")
     if puede_pagar(orden) and not cobra_online(orden.taller_id):
         lineas.append("Pagás en el taller.")
-    lineas.append(
-        f"Seguimiento: {get_settings().frontend_url.rstrip('/')}/portal/orden/{orden.id}"
-    )
+    lineas.append(f"👉 Mirá el detalle: {_web()}/portal/orden/{orden.id}")
     return "\n\n".join(lineas)
 
 
@@ -260,10 +296,10 @@ def _mandar_turno(chat_id: int, texto: str) -> None:
 
 
 _TEXTO_TURNO = {
-    "nuevo": "Tenés un turno el {cuando}.",
-    "movido": "Tu turno cambió: ahora es el {cuando}.",
-    "confirmado": "Tu turno del {cuando} está confirmado.",
-    "cancelado": "Se canceló tu turno del {cuando}.",
+    "nuevo": "📅 Tenés un turno el {cuando}.",
+    "movido": "🔄 Tu turno cambió: ahora es el {cuando}.",
+    "confirmado": "✅ Tu turno del {cuando} está confirmado. ¡Te esperamos!",
+    "cancelado": "❌ Se canceló tu turno del {cuando}.\nPara pedir otro, comunicate con el taller.",
 }
 
 
@@ -286,10 +322,10 @@ def programar_aviso_turno(
         if chat_id is None:
             return
         lineas = [
-            nombre_taller(db, turno.taller_id), _TEXTO_TURNO[evento].format(cuando=cuando(fecha))
+            titulo(db, turno.taller_id), _TEXTO_TURNO[evento].format(cuando=cuando(fecha))
         ]
         if turno.vehiculo is not None:
-            lineas.append(f"Auto: {auto(turno.vehiculo)}")
+            lineas.append(f"🚗 {auto(turno.vehiculo)}")
         tareas.add_task(_mandar_turno, chat_id, "\n\n".join(lineas))
     except Exception:
         logger.exception("Falló el aviso de Telegram de un turno")
