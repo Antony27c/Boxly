@@ -4,7 +4,9 @@
 
 El bot **de Boxly**: atiende un solo número, el propio, y le muestra a un taller interesado cómo
 serían los mensajes que recibirían sus clientes. Los ejemplos son inventados y lo dicen. También
-pasa los precios (salen de los planes activos) y el enlace para pedir una demo.
+pasa los precios (salen de los planes activos), contesta preguntas comunes y enlaza cada tema con su
+página de la web. Esos textos repiten lo que dice la landing: si cambia allá, hay que cambiarlos en
+`app/api/v1/whatsapp/demo.py`.
 
 No guarda teléfonos ni conversaciones. Contesta solo a quien le escribe.
 

@@ -3,7 +3,9 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
+from pathlib import Path
 
 import httpx
 import pytest
@@ -135,12 +137,12 @@ def test_tope_por_persona(api, salida):
 def test_tocar_una_opcion(api, salida, tipo):
     tocado = {"type": tipo, tipo: {"id": "listo", "title": "Auto listo"}}
     _mandar(api, _aviso(_mensaje(type="interactive", text=None, interactive=tocado)))
-    assert "listo para retirar" in salida[0][2].texto
+    assert "ya está listo" in salida[0][2].texto
 
 
-def test_un_audio_recibe_el_menu(api, salida):
+def test_un_audio_recibe_el_saludo(api, salida):
     _mandar(api, _aviso(_mensaje(type="audio", text=None, audio={"id": "9"})))
-    assert salida[0][2].opciones == demo.OPCIONES_MENU
+    assert salida[0][2].texto == demo.BIENVENIDA
 
 
 @pytest.mark.parametrize("cuerpo", [
@@ -171,6 +173,13 @@ def test_registra_lo_que_meta_no_entrego_sin_el_telefono(api, caplog):
     ("¿cómo va mi auto?", "Último avance"),
     ("recordatorio de turno", "mañana"),
     ("turnos", "está confirmado"),
+    ("¿Se puede pagar con tarjeta?", "Mercado Pago"),
+    ("¿mis datos están seguros?", "Cada taller está aislado"),
+    ("lo puedo usar en el celu? celular", "navegador del celular"),
+    ("tengo una duda", "Estas son las que más nos hacen"),
+    ("quiero más info", "Todo sobre Boxly en la web"),
+    ("gracias!!", "Gracias a vos"),
+    ("una explanada", "Soy el bot de *Boxly*"),
     ("asdf", "Soy el bot de *Boxly*"),
 ])
 def test_entiende_lo_que_escriben(api, texto, esperado):
@@ -185,23 +194,63 @@ def test_los_precios_salen_de_los_planes_activos(api):
         db.flush()
         texto = demo.responder(db, opcion="planes").texto
         db.rollback()
-    assert "*Box*: $ 129.000,00 por mes" in texto
+    assert "*Box* · *$129.000* por mes" in texto
     assert "Box Plus" not in texto
 
 
 def test_cada_opcion_lleva_a_algo_y_entra_en_los_limites_de_meta(api):
+    """Recorre toda la conversación desde el saludo, como si se tocara cada opción."""
+    vistas, pendientes = set(), ["hola"]
     with SessionLocal() as db:
-        for opcion in demo.OPCIONES_MENU:
-            respuesta = demo.responder(db, opcion=opcion.id)
-            assert respuesta.texto != demo.BIENVENIDA
+        while pendientes:
+            clave = pendientes.pop()
+            vistas.add(clave)
+            respuesta = demo.responder(db, opcion=clave)
+            assert (respuesta.texto == demo.BIENVENIDA) is (clave == "hola")
             assert len(respuesta.texto) <= whatsapp.MAX_TEXTO
-            assert 1 <= len(respuesta.opciones) <= whatsapp.MAX_BOTONES
-            if opcion.id in demo.EJEMPLOS:
+            assert 1 <= len(respuesta.opciones) <= 10
+            ids = [o.id for o in respuesta.opciones]
+            assert len(ids) == len(set(ids)) and clave not in ids
+            maximo = 20 if len(ids) <= whatsapp.MAX_BOTONES else 24
+            assert all(len(o.titulo) <= maximo and len(o.detalle) <= 72 for o in respuesta.opciones)
+            pendientes += [i for i in ids if i not in vistas]
+            # WhatsApp no acepta imágenes en las listas.
+            assert not respuesta.imagen or len(ids) <= whatsapp.MAX_BOTONES
+            if clave in demo.EJEMPLOS:
                 assert respuesta.texto.startswith("_Ejemplo")
-    assert set(demo.EJEMPLOS) <= {o.id for o in demo.OPCIONES_MENU}
-    assert len(demo.OPCIONES_MENU) <= 10
-    for opcion in (*demo.OPCIONES_MENU, demo.MENU):
-        assert len(opcion.titulo) <= 20 and len(opcion.detalle) <= 72
+            if clave not in ("hola", "menu"):
+                assert "https://boxly.test/boxly" in respuesta.texto
+    assert set(demo.EJEMPLOS) | {p[0] for p in demo.PREGUNTAS} <= vistas
+
+
+def test_los_enlaces_llevan_a_paginas_y_secciones_que_existen(api):
+    fuentes = Path(__file__).parents[2] / "frontend" / "src"
+    if not fuentes.is_dir():
+        pytest.skip("sin el código del frontend")
+    rutas = (fuentes / "App.jsx").read_text(encoding="utf-8")
+    secciones = "".join(
+        a.read_text(encoding="utf-8") for a in (fuentes / "components/landing").glob("*.jsx")
+    )
+    with SessionLocal() as db:
+        claves = ["web", "preguntas", "planes", "probar", "listo", *(p[0] for p in demo.PREGUNTAS)]
+        textos = " ".join(demo.responder(db, opcion=c).texto for c in claves)
+    enlaces = set(re.findall(r"https://boxly\.test(/[^\s#]*)(?:#(\S+))?", textos))
+    assert len(enlaces) >= 5
+    for ruta, seccion in enlaces:
+        assert f'path="{ruta}"' in rutas
+        assert not seccion or f'id="{seccion}"' in secciones
+
+
+def test_las_imagenes_existen_en_la_web(api):
+    publicos = Path(__file__).parents[2] / "frontend" / "public"
+    if not publicos.is_dir():
+        pytest.skip("sin el código del frontend")
+    with SessionLocal() as db:
+        imagenes = [demo.responder(db, opcion=c).imagen for c in ("hola", "estado")]
+    for imagen in imagenes:
+        archivo = publicos / imagen.removeprefix("https://boxly.test/")
+        assert archivo.suffix in (".png", ".jpg")
+        assert 0 < archivo.stat().st_size < 5 * 1024 * 1024
 
 
 # --- Envío a Meta -----------------------------------------------------------------
@@ -244,6 +293,14 @@ def test_formas_de_un_mensaje(meta):
     assert (lista["type"], len(lista["action"]["sections"][0]["rows"])) == ("list", 4)
 
 
+def test_un_mensaje_con_imagen(meta):
+    _enviar(Mensaje("Hola", (Opcion("a", "A"),), "https://boxly.test/foto.jpg"))
+    _enviar(Mensaje("Hola", tuple(Opcion(str(i), str(i)) for i in range(4)), "https://x.test/a.jpg"))
+    con_botones, lista = (p[2]["interactive"] for p in meta.pedidos)
+    assert con_botones["header"]["image"]["link"] == "https://boxly.test/foto.jpg"
+    assert "header" not in lista
+
+
 def test_con_el_numero_de_prueba_reintenta_sin_el_9(meta):
     meta.respuestas = [(400, {"error": {"code": 131030}})]
     assert _enviar(Mensaje("Hola")).resultado == "enviado"
@@ -272,8 +329,8 @@ def test_sin_conexion_no_rompe(monkeypatch):
 
 
 @pytest.mark.parametrize("estado, precio, aviso", [
-    (200, "*Box Único*: $ 129.000,00 por mes", False),
-    (503, "*Box*: $ 35.000,00 por mes", True),
+    (200, "*Box Único* · *$129.000* por mes", False),
+    (503, "*Box* · *$35.000* por mes", True),
 ])
 def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys, estado, precio, aviso):
     from scripts import whatsapp_bot
@@ -282,12 +339,12 @@ def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys, estado, 
     monkeypatch.setattr(httpx, "get", lambda url, timeout: httpx.Response(
         estado, json=planes, request=httpx.Request("GET", url)
     ))
-    entradas = iter(["hola", "99", "7"])
+    entradas = iter(["hola", "99", "2"])
     monkeypatch.setattr("builtins.input", lambda _: next(entradas))
     monkeypatch.setattr("app.db.session.engine.connect", None)
     with pytest.raises(StopIteration):
         whatsapp_bot.probar()
     salida = capsys.readouterr().out
-    assert "Elegí un número del 1 al 8." in salida
+    assert "Elegí un número del 1 al 3." in salida
     assert precio in salida
     assert ("Sin conexión" in salida) is aviso

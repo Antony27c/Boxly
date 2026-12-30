@@ -33,10 +33,13 @@ class Opcion:
 
 @dataclass(frozen=True)
 class Mensaje:
-    """Hasta tres opciones salen como botones; con más, como lista desplegable."""
+    """Hasta tres opciones salen como botones; con más, como lista desplegable.
+
+    ``imagen`` es una dirección pública (JPG o PNG). WhatsApp solo la acepta con botones."""
 
     texto: str
     opciones: tuple[Opcion, ...] = ()
+    imagen: str = ""
 
 
 @dataclass(frozen=True)
@@ -83,10 +86,10 @@ def _contenido(mensaje: Mensaje) -> dict:
             for o in mensaje.opciones
         ]
         accion = {"button": "Ver opciones", "sections": [{"rows": filas}]}
-    return {
-        "type": "interactive",
-        "interactive": {"type": tipo, "body": {"text": texto}, "action": accion},
-    }
+    interactivo = {"type": tipo, "body": {"text": texto}, "action": accion}
+    if mensaje.imagen and tipo == "button":
+        interactivo["header"] = {"type": "image", "image": {"link": mensaje.imagen}}
+    return {"type": "interactive", "interactive": interactivo}
 
 
 def _llamar(numero: NumeroWhatsApp, destino: str, mensaje: Mensaje) -> tuple[int, dict]:
