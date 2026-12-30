@@ -47,5 +47,5 @@ def webhook(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="No autorizado")
     respuesta = service.procesar_mensaje(db, datos or {})
     if respuesta is not None:
-        tareas.add_task(telegram.enviar, *respuesta)
+        tareas.add_task(service.contestar, *respuesta)
     return MessageResponse(detail="ok")

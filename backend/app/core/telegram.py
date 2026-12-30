@@ -1,11 +1,13 @@
 """Envío de mensajes con el bot de Telegram de Boxly (un solo bot para todos los talleres)."""
 import hashlib
 import logging
+import re
 from dataclasses import dataclass
 
 import httpx
 
 from app.core.config import get_settings
+from app.core.whatsapp import Mensaje
 
 logger = logging.getLogger(__name__)
 
@@ -52,21 +54,59 @@ def _negrita(texto: str) -> list[dict]:
     if not texto.startswith(TITULO):
         return []
     primera = texto.split("\n", 1)[0]
-    return [{"type": "bold", "offset": 0, "length": len(primera.encode("utf-16-le")) // 2}]
+    return [{"type": "bold", "offset": 0, "length": _largo(primera)}]
+
+
+def _largo(texto: str) -> int:
+    return len(texto.encode("utf-16-le")) // 2
+
+
+def _sin_marcas(texto: str) -> tuple[str, list[dict]]:
+    """Pasa el *negrita* y el _cursiva_ de WhatsApp al formato por posición de Telegram."""
+    limpio, formato, desde = "", [], 0
+    for marca in re.finditer(r"(?<!\w)([*_])(\S(?:[^\n]*?\S)?)\1(?!\w)", texto):
+        limpio += texto[desde : marca.start()]
+        tipo = "bold" if marca[1] == "*" else "italic"
+        formato.append({"type": tipo, "offset": _largo(limpio), "length": _largo(marca[2])})
+        limpio += marca[2]
+        desde = marca.end()
+    return limpio + texto[desde:], formato
 
 
 def enviar(chat_id: int, texto: str) -> ResultadoTelegram:
     """Manda texto plano, con el nombre del taller en negrita. Nunca lanza."""
+    return _mandar(
+        "sendMessage",
+        {
+            "chat_id": chat_id,
+            "text": texto[:MAX_TEXTO],
+            "entities": _negrita(texto),
+            "link_preview_options": {"is_disabled": True},
+        },
+    )
+
+
+def enviar_mensaje(chat_id: int, mensaje: Mensaje) -> ResultadoTelegram:
+    """Un mensaje con opciones: salen como teclado y tocar una escribe su título. Nunca lanza."""
+    texto, formato = _sin_marcas(mensaje.texto)
+    titulos = [{"text": opcion.titulo} for opcion in mensaje.opciones]
+    teclado = {
+        "keyboard": [titulos[i : i + 2] for i in range(0, len(titulos), 2)],
+        "resize_keyboard": True,
+    }
+    datos = {"chat_id": chat_id, "reply_markup": teclado if titulos else {"remove_keyboard": True}}
+    if mensaje.imagen:
+        return _mandar("sendPhoto", {
+            **datos, "photo": mensaje.imagen, "caption": texto, "caption_entities": formato,
+        })
+    return _mandar("sendMessage", {
+        **datos, "text": texto, "entities": formato, "link_preview_options": {"is_disabled": True},
+    })
+
+
+def _mandar(metodo: str, datos: dict) -> ResultadoTelegram:
     try:
-        estado, cuerpo = llamar(
-            "sendMessage",
-            {
-                "chat_id": chat_id,
-                "text": texto[:MAX_TEXTO],
-                "entities": _negrita(texto),
-                "link_preview_options": {"is_disabled": True},
-            },
-        )
+        estado, cuerpo = llamar(metodo, datos)
     except ConnectionError as problema:
         logger.error("Aviso de Telegram sin enviar: %s", problema)
         return ResultadoTelegram("fallido", str(problema))

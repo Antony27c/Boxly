@@ -169,15 +169,15 @@ def test_correos_con_la_marca_del_taller(enviados):
     assert len(enviados) == 4
     for nombre, html in enviados:
         assert nombre == "Pérez & Hijos SRL"
-        assert "Boxly Taller Mecánico" not in html and "#2563eb" not in html
-        assert "<h1>Pérez &amp; Hijos &lt;SRL&gt;</h1>" in html and "#c62828" in html
+        assert "favicon.png" not in html and "#cba135" not in html
+        assert ">Pérez &amp; Hijos &lt;SRL&gt;</div>" in html and "#c62828" in html
         assert 'src="https://x.com/logo.png"' in html
 
 
 def test_sin_marca_el_correo_sigue_siendo_de_boxly(enviados):
     asyncio.run(correo.enviar_invitacion_portal("c@x.com", "Ana", "https://x.com/a"))
     [(nombre, html)] = enviados
-    assert nombre is None and "Boxly Taller Mecánico" in html and "#2563eb" in html
+    assert nombre is None and "favicon.png" in html and "#cba135" in html
 
 
 def test_la_invitacion_sale_con_la_marca(api, datos, enviados):

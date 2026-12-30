@@ -1,4 +1,5 @@
 import Icono from '@/components/ui/Icono'
+import ProbarBots from './ProbarBots'
 import TallerEnVivo from './TallerEnVivo'
 
 export default function Hero() {
@@ -26,6 +27,7 @@ export default function Hero() {
           <p className="mt-3 text-sm text-muted">
             14 días del plan Box Plus, previa aprobación.
           </p>
+          <ProbarBots className="mt-7" />
         </div>
         <TallerEnVivo />
       </div>

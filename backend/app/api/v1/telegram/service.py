@@ -14,11 +14,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.pagos.service import cobra_online, puede_pagar
+from app.api.v1.whatsapp import demo
 from app.core import telegram
 from app.core.config import get_settings
 from app.core.email import pesos
 from app.core.funciones import FUNCION_TELEGRAM_AUTOMATICO, taller_tiene
 from app.core.suscripcion import ZONA_ARGENTINA
+from app.core.whatsapp import Mensaje, Opcion
 from app.db.session import SessionLocal, fijar_taller
 from app.models import (
     Cliente,
@@ -50,7 +52,7 @@ SIN_CODIGO = (
     "Para activar los avisos:\n"
     "1️⃣ Entrá a tu portal: {web}/portal\n"
     "2️⃣ Tocá «Recibir avisos por Telegram»\n\n"
-    "🔧 ¿Tenés un taller? Conocé Boxly: {web}/boxly"
+    "🔧 ¿Tenés un taller? Tocá «Ver ejemplos» y mirá cómo serían los avisos para tus clientes."
 )
 ENLACE_VENCIDO = (
     "⌛ Ese enlace ya se usó o venció.\n\nPedí uno nuevo desde tu portal: {web}/portal"
@@ -183,14 +185,31 @@ def _dar_de_baja(db: Session, chat_id: int) -> str:
     )
 
 
-def procesar_mensaje(db: Session, update: dict) -> tuple[int, str] | None:
+# La landing abre el bot con t.me/<bot>?start=demo.
+INICIO_DEMO = "demo"
+# Las opciones de la demo llegan como texto: el título del botón que tocó.
+_OPCIONES_DEMO = {
+    opcion.titulo: opcion.id
+    for opcion in (
+        *demo.OPCIONES_MENU, demo.MENU,
+        *(Opcion(clave, titulo) for clave, titulo, _, _ in demo.PREGUNTAS),
+    )
+}
+
+
+def procesar_mensaje(db: Session, update: dict) -> tuple[int, str | Mensaje] | None:
     """Atiende un mensaje al bot y devuelve ``(chat, respuesta)``. Ignora los grupos."""
     mensaje = update.get("message")
     chat = mensaje.get("chat") if isinstance(mensaje, dict) else None
     if not isinstance(chat, dict) or chat.get("type") != "private" or not isinstance(chat.get("id"), int):
         return None
-    partes = str(mensaje.get("text") or "").split()
+    escrito = str(mensaje.get("text") or "").strip()
+    partes = escrito.split()
     comando = partes[0].lower() if partes else ""
+    if escrito in _OPCIONES_DEMO:
+        return chat["id"], demo.responder(db, opcion=_OPCIONES_DEMO[escrito])
+    if comando == "/start" and partes[1:] == [INICIO_DEMO]:
+        return chat["id"], demo.responder(db)
     if comando == "/start" and len(partes) > 1:
         texto = _vincular_chat(db, chat["id"], partes[1])
     elif comando in ("/baja", "/stop", "baja"):
@@ -199,8 +218,16 @@ def procesar_mensaje(db: Session, update: dict) -> tuple[int, str] | None:
         vinculado = db.scalar(
             select(VinculoTelegram.id).where(VinculoTelegram.chat_id == chat["id"]).limit(1)
         )
-        texto = (AYUDA if vinculado else SIN_CODIGO).format(web=_web())
+        if not vinculado:
+            return chat["id"], Mensaje(SIN_CODIGO.format(web=_web()), (demo.MENU,))
+        texto = AYUDA.format(web=_web())
     return chat["id"], texto
+
+
+def contestar(chat_id: int, respuesta: str | Mensaje) -> telegram.ResultadoTelegram:
+    if isinstance(respuesta, Mensaje):
+        return telegram.enviar_mensaje(chat_id, respuesta)
+    return telegram.enviar(chat_id, respuesta)
 
 
 # --- Avisos al cliente ------------------------------------------------------------

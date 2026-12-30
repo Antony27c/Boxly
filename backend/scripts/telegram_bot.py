@@ -12,7 +12,7 @@ Desde backend/, con el venv activo:
 """
 import sys
 
-from app.api.v1.telegram.service import procesar_mensaje
+from app.api.v1.telegram.service import contestar, procesar_mensaje
 from app.core import telegram
 from app.core.config import get_settings
 from app.db.session import SessionLocal
@@ -54,7 +54,8 @@ def perfil() -> None:
     """Lo que se ve al abrir el bot. La foto se carga a mano en @BotFather (/setuserpic)."""
     _pedir("setMyDescription", {"description": (
         "🔧 Te aviso por acá cómo va tu auto en el taller: cambios de estado, turnos y pagos.\n\n"
-        "Activá los avisos desde tu portal de Boxly.\n\nEste chat lo atiende un bot."
+        "Activá los avisos desde tu portal de Boxly. Si tenés un taller, acá podés ver ejemplos.\n\n"
+        "Este chat lo atiende un bot."
     )})
     _pedir("setMyShortDescription", {
         "short_description": "Avisos de tu taller mecánico: cómo va tu auto, turnos y pagos.",
@@ -84,7 +85,7 @@ def escuchar() -> None:
             with SessionLocal() as db:
                 respuesta = procesar_mensaje(db, update)
             if respuesta is not None:
-                envio = telegram.enviar(*respuesta)
+                envio = contestar(*respuesta)
                 print(f"Mensaje atendido ({envio.resultado}).", flush=True)
 
 

@@ -1,13 +1,15 @@
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from html import escape
 
 import httpx
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
+from app.core import correo_estilo as estilo
 from app.core.config import get_settings
 from app.core.marca import Marca
+from app.core.suscripcion import ZONA_ARGENTINA
 from app.schemas.orden import ESTADOS_ORDEN
 
 logger = logging.getLogger(__name__)
@@ -49,148 +51,52 @@ def _get_fastmail() -> FastMail:
     return _fastmail
 
 
-# Plantilla HTML para notificación de cambio de estado
-ESTADO_TEMPLATE = """
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <style>
-        body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
-        .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
-        .header {{
-            background: #2563eb; color: white; padding: 20px; text-align: center;
-            border-radius: 8px 8px 0 0;
-        }}
-        .content {{ background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; }}
-        .info {{ background: white; padding: 15px; border-left: 4px solid #2563eb; margin: 20px 0; }}
-        .estado {{ font-size: 18px; font-weight: bold; color: #2563eb; }}
-        .footer {{ text-align: center; margin-top: 30px; color: #666; font-size: 12px; }}
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>🔧 Boxly Taller Mecánico</h1>
-        </div>
-        <div class="content">
-            <h2>Actualización de tu orden de trabajo</h2>
-            <p>Hola <strong>{cliente_nombre}</strong>,</p>
-            <p>Tu vehículo <strong>{vehiculo_patente}</strong> ({vehiculo_marca} {vehiculo_modelo})
-            ha cambiado de estado.</p>
-            
-            <div class="info">
-                <p><strong>Orden:</strong> {orden_codigo}</p>
-                <p><strong>Nuevo estado:</strong> <span class="estado">{estado_nombre}</span></p>
-                <p><strong>Descripción:</strong> {comentario}</p>
-            </div>
-            
-            {progreso}
-            {pago}
-
-            <p>Si tenés alguna consulta, no dudes en contactarnos.</p>
-            
-            <div class="footer">
-                <p>Boxly Taller Mecánico - {fecha}</p>
-            </div>
-        </div>
-    </div>
-</body>
-</html>
-"""
- 
-COBRO_TEMPLATE = ESTADO_TEMPLATE.replace("{progreso}", "").replace(
-    "<h2>Actualización de tu orden de trabajo</h2>", "<h2>Tu orden tiene un cobro emitido</h2>"
-).replace(
-    "ha cambiado de estado.", "ya tiene el monto a pagar definido."
-).replace(
-    """<p><strong>Nuevo estado:</strong> <span class="estado">{estado_nombre}</span></p>
-                <p><strong>Descripción:</strong> {comentario}</p>""",
-    """<p><strong>Monto a pagar:</strong> <span class="estado">{monto}</span></p>
-                <p><strong>Estado de la orden:</strong> {estado_nombre}</p>""",
-)
-
-
-def _barra_progreso(estado_codigo: str) -> str:
-    """Etapas de la orden con las superadas y la actual marcadas (estilos en línea: es para email)."""
-    if estado_codigo == "cancelado":
-        return (
-            '<p style="color:#b91c1c;font-weight:bold;margin:20px 0;">'
-            "Esta orden fue cancelada.</p>"
-        )
-    etapas = [codigo for codigo in ESTADOS_ORDEN if codigo != "cancelado"]
-    if estado_codigo not in etapas:
-        return ""
-    actual = etapas.index(estado_codigo)
-    celdas = []
-    for indice, codigo in enumerate(etapas):
-        if indice < actual:
-            fondo, color, peso = "#16a34a", "#16a34a", "normal"
-        elif indice == actual:
-            fondo, color, peso = "#2563eb", "#2563eb", "bold"
-        else:
-            fondo, color, peso = "#d1d5db", "#6b7280", "normal"
-        celdas.append(
-            '<td align="center" valign="top" style="padding:0 2px;">'
-            f'<div style="height:6px;background:{fondo};border-radius:3px;"></div>'
-            f'<div style="font-size:11px;color:{color};font-weight:{peso};margin-top:6px;">'
-            f"{escape(ESTADOS_ORDEN[codigo][0])}</div></td>"
-        )
-    return (
-        '<p style="margin:20px 0 6px;"><strong>Avance de tu orden</strong> '
-        f"(etapa {actual + 1} de {len(etapas)})</p>"
-        '<table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>'
-        + "".join(celdas)
-        + "</tr></table>"
-    )
-
-
 def pesos(valor) -> str:
     """Monto en pesos con el formato argentino: $ 15.000,00."""
     return "$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-_CAJA = "background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:16px;margin:20px 0;"
-_TITULO_PAGO = '<p style="margin:0 0 6px;"><strong>Cómo pagar</strong></p>'
+def _fuerte(texto: str) -> str:
+    return f"<strong>{escape(texto)}</strong>"
+
+
+def _avance(estado_codigo: str) -> str:
+    if estado_codigo == "cancelado":
+        return estilo.resultado("Esta orden fue cancelada.", bien=False)
+    etapas = [codigo for codigo in ESTADOS_ORDEN if codigo != "cancelado"]
+    if estado_codigo not in etapas:
+        return ""
+    return estilo.avance(
+        etapas.index(estado_codigo) + 1, len(etapas), ESTADOS_ORDEN[estado_codigo][0]
+    )
 
 
 def _como_pagar(enlace: str) -> str:
     """Online por Mercado Pago si el taller cobra online (hay enlace); si no, en el local."""
     if not enlace:
-        return (
-            '<p style="margin:0;">Lo abonás en el taller cuando retires tu vehículo: '
-            "efectivo, tarjeta, transferencia u otro medio.</p>"
+        return estilo.parrafo(
+            "Lo abonás en el taller cuando retires tu vehículo: "
+            "efectivo, tarjeta, transferencia u otro medio."
         )
     return (
-        '<p style="margin:0 0 12px;">Podés pagar online con Mercado Pago desde tu cuenta de Boxly:</p>'
-        f'<p style="text-align:center;margin:0 0 12px;"><a href="{escape(enlace, quote=True)}" '
-        'style="background:#2563eb;color:white;padding:12px 28px;border-radius:6px;'
-        'text-decoration:none;font-weight:bold;display:inline-block;">Pagar mi orden</a></p>'
-        '<p style="font-size:13px;color:#666;margin:0;">También podés abonarlo en el taller '
-        "cuando retires tu vehículo.</p>"
+        estilo.parrafo("Podés pagar online con Mercado Pago desde tu cuenta de Boxly.")
+        + estilo.boton("Pagar mi orden", enlace)
+        + estilo.nota("También podés abonarlo en el taller cuando retires tu vehículo.")
     )
 
 
 def _bloque_pago(estado_codigo: str, monto: str | None, pagada: bool, enlace: str) -> str:
-    """Cómo pagar, solo con la orden lista o entregada (estilos en línea: es para email)."""
+    """Cómo pagar, solo con la orden lista o entregada."""
     if estado_codigo not in ("listo", "entregado"):
         return ""
     if pagada:
-        return (
-            '<p style="color:#16a34a;font-weight:bold;margin:20px 0;">'
-            "✔ Esta orden ya está paga. ¡Gracias!</p>"
-        )
+        return estilo.resultado("✔ Esta orden ya está paga. ¡Gracias!", bien=True)
     if not monto:
-        return (
-            f'<div style="{_CAJA}">{_TITULO_PAGO}'
-            '<p style="margin:0;">El taller todavía está definiendo el monto a pagar. '
-            "Te avisamos por este medio apenas esté listo.</p></div>"
-        )
-    return (
-        f'<div style="{_CAJA}">{_TITULO_PAGO}'
-        f'<p style="margin:0 0 12px;">Monto a pagar: <strong>{escape(monto)}</strong></p>'
-        f"{_como_pagar(enlace)}</div>"
-    )
+        return estilo.caja("Cómo pagar", estilo.parrafo(
+            "El taller todavía está definiendo el monto a pagar. "
+            "Te avisamos por este medio apenas esté listo."
+        ))
+    return estilo.caja("Total a pagar", estilo.monto(monto) + _como_pagar(enlace))
 
 
 def _proveedor() -> str:
@@ -233,26 +139,6 @@ async def _enviar_http(
         raise RuntimeError(f"{proveedor} respondió {estado}: {cuerpo[:300]}")
 
 
-_TITULO_BOXLY = "<h1>🔧 Boxly Taller Mecánico</h1>"
-_PIE_BOXLY = "Boxly Taller Mecánico - "
-_COLOR_BOXLY = "#2563eb"
-
-
-def _vestir(html: str, marca: Marca) -> str:
-    """El mismo correo con el logo, el nombre y el color del taller."""
-    nombre = escape(marca.nombre)
-    titulo = f"<h1>{nombre}</h1>"
-    if marca.logo_url:
-        # Sobre blanco: un logo pensado para papel no se pierde en el color de fondo.
-        titulo = (
-            f'<img src="{escape(marca.logo_url, quote=True)}" alt="{nombre}" '
-            'style="max-height: 72px; max-width: 220px; background: #fff; padding: 8px; '
-            'border-radius: 6px;">' + titulo
-        )
-    html = html.replace(_TITULO_BOXLY, titulo).replace(_PIE_BOXLY, f"{nombre} · con Boxly - ")
-    return html.replace(_COLOR_BOXLY, marca.color) if marca.color else html
-
-
 def _nombre_remitente(marca: Marca) -> str:
     """Va en un encabezado: sin los caracteres que lo romperían."""
     return " ".join("".join(c for c in marca.nombre if c not in '<>",;:@\\()[]').split())
@@ -262,8 +148,6 @@ async def _enviar(
     email: str, asunto: str, html: str, orden_codigo: str, marca: Marca | None = None
 ) -> ResultadoEnvio:
     """Manda el correo. Nunca lanza: devuelve cómo salió."""
-    if marca is not None:
-        html = _vestir(html, marca)
     settings = get_settings()
     proveedor = _proveedor()
     if proveedor == "smtp":
@@ -291,7 +175,7 @@ def _extra(marca: Marca | None) -> dict:
 
 
 def _fecha() -> str:
-    return datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
+    return datetime.now(ZONA_ARGENTINA).strftime("%d/%m/%Y %H:%M")
 
 
 async def enviar_notificacion_cambio_estado(
@@ -314,22 +198,23 @@ async def enviar_notificacion_cambio_estado(
     `monto` es el cobro emitido (None si todavía no hay); `enlace_pago` lleva a
     la orden en el portal y va vacío si el taller no cobra online.
     """
-    html = ESTADO_TEMPLATE.format(
-        cliente_nombre=escape(cliente_nombre),
-        vehiculo_patente=escape(vehiculo_patente),
-        vehiculo_marca=escape(vehiculo_marca),
-        vehiculo_modelo=escape(vehiculo_modelo),
-        orden_codigo=escape(orden_codigo),
-        estado_nombre=escape(estado_nombre),
-        comentario=escape(comentario),
-        progreso=_barra_progreso(estado_codigo),
-        pago=_bloque_pago(estado_codigo, monto, pagada, enlace_pago),
-        fecha=_fecha(),
+    auto = f"{vehiculo_marca} {vehiculo_modelo}"
+    html = estilo.pagina(
+        f"Tu {auto}: {estado_nombre}",
+        estilo.parrafo(f"Hola {_fuerte(cliente_nombre)}, hay novedades de tu vehículo.")
+        + _avance(estado_codigo)
+        + (estilo.cita(comentario) if comentario else "")
+        + _bloque_pago(estado_codigo, monto, pagada, enlace_pago)
+        + estilo.ficha([
+            ("Vehículo", escape(f"{auto} ({vehiculo_patente})")),
+            ("Orden", escape(orden_codigo)),
+            ("Estado", escape(estado_nombre)),
+        ])
+        + estilo.nota("¿Tenés alguna consulta? Comunicate con tu taller."),
+        _fecha(), marca, comentario,
     )
-    return await _enviar(
-        email, f"Actualización de orden {orden_codigo} - {estado_nombre}", html, orden_codigo,
-        **_extra(marca),
-    )
+    asunto = " ".join(f"Tu {auto}: {estado_nombre} (orden {orden_codigo})".split())
+    return await _enviar(email, asunto, html, orden_codigo, **_extra(marca))
 
 
 async def enviar_notificacion_cobro(
@@ -345,59 +230,24 @@ async def enviar_notificacion_cobro(
     marca: Marca | None = None,
 ) -> ResultadoEnvio:
     """Aviso al cliente de que se emitió (aprobó) el cobro de su orden, con cómo pagarlo."""
-    html = COBRO_TEMPLATE.format(
-        cliente_nombre=escape(cliente_nombre),
-        vehiculo_patente=escape(vehiculo_patente),
-        vehiculo_marca=escape(vehiculo_marca),
-        vehiculo_modelo=escape(vehiculo_modelo),
-        orden_codigo=escape(orden_codigo),
-        estado_nombre=escape(estado_nombre),
-        monto=escape(monto),
-        pago=f'<div style="{_CAJA}">{_TITULO_PAGO}{_como_pagar(enlace_pago)}</div>',
-        fecha=_fecha(),
+    auto = f"{vehiculo_marca} {vehiculo_modelo}"
+    html = estilo.pagina(
+        "Ya está el total de tu orden",
+        estilo.parrafo(
+            f"Hola {_fuerte(cliente_nombre)}, el taller definió cuánto tenés que pagar "
+            f"por tu {_fuerte(auto)}."
+        )
+        + estilo.caja("Total a pagar", estilo.monto(monto) + _como_pagar(enlace_pago))
+        + estilo.ficha([
+            ("Vehículo", escape(f"{auto} ({vehiculo_patente})")),
+            ("Orden", escape(orden_codigo)),
+            ("Estado", escape(estado_nombre)),
+        ])
+        + estilo.nota("¿Tenés alguna consulta? Comunicate con tu taller."),
+        _fecha(), marca, f"Total a pagar: {monto}",
     )
-    return await _enviar(
-        email, f"Cobro emitido - orden {orden_codigo}", html, orden_codigo, **_extra(marca)
-    )
-
-
-INVITACION_TEMPLATE = """
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background: #2563eb; color: white; padding: 20px; text-align: center;
-                    border-radius: 8px 8px 0 0;">
-            <h1>🔧 Boxly Taller Mecánico</h1>
-        </div>
-        <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px;">
-            <h2>Activá tu cuenta</h2>
-            <p>Hola <strong>{cliente_nombre}</strong>,</p>
-            <p>El taller te dio de alta en Boxly.
-            Desde tu cuenta vas a poder seguir el estado de tus vehículos, ver tus órdenes y pagar online.</p>
-            <p>Revisá que tus datos sean correctos y elegí tu contraseña:</p>
-            <p style="text-align: center; margin: 30px 0;">
-                <a href="{enlace}"
-                   style="background: #2563eb; color: white; padding: 12px 28px; border-radius: 6px;
-                          text-decoration: none; font-weight: bold;">Activar mi cuenta</a>
-            </p>
-            <p style="font-size: 13px; color: #666;">
-                Si el botón no funciona, copiá este enlace en tu navegador:<br>{enlace}
-            </p>
-            <p style="font-size: 13px; color: #666;">
-                El enlace vale {horas} horas. Si no esperabas este correo, ignoralo.
-            </p>
-            <p style="text-align: center; margin-top: 30px; color: #666; font-size: 12px;">
-                Boxly Taller Mecánico - {fecha}
-            </p>
-        </div>
-    </div>
-</body>
-</html>
-"""
+    asunto = " ".join(f"Total a pagar por tu {auto} (orden {orden_codigo})".split())
+    return await _enviar(email, asunto, html, orden_codigo, **_extra(marca))
 
 
 async def enviar_invitacion_portal(
@@ -406,46 +256,18 @@ async def enviar_invitacion_portal(
     """Invitación para que el cliente confirme sus datos y cree su contraseña."""
     from app.core.security import INVITACION_HORAS
 
-    html = INVITACION_TEMPLATE.format(
-        cliente_nombre=escape(cliente_nombre),
-        enlace=escape(enlace, quote=True),
-        horas=INVITACION_HORAS,
-        fecha=_fecha(),
+    html = estilo.pagina(
+        "Activá tu cuenta",
+        estilo.parrafo(f"Hola {_fuerte(cliente_nombre)}, tu taller te dio de alta en Boxly.")
+        + estilo.parrafo(
+            "Desde tu cuenta vas a poder seguir el estado de tus vehículos, ver tus órdenes "
+            "y pagar online si tu taller lo ofrece."
+        )
+        + estilo.boton("Activar mi cuenta", enlace, repetir=True)
+        + estilo.nota(f"El enlace vale {INVITACION_HORAS} horas. Si no esperabas este correo, ignoralo."),
+        _fecha(), marca, "Elegí tu contraseña y seguí tu auto desde el celular.",
     )
     return await _enviar(email, "Activá tu cuenta de Boxly", html, "invitación", **_extra(marca))
-
-
-PASSWORD_TEMPORAL_TEMPLATE = """
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background: #2563eb; color: white; padding: 20px; text-align: center;
-                    border-radius: 8px 8px 0 0;">
-            <h1>🔧 Boxly Taller Mecánico</h1>
-        </div>
-        <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px;">
-            <h2>{titulo}</h2>
-            <p>Hola <strong>{nombre}</strong>,</p>
-            <p>{motivo} Tu contraseña temporal es:</p>
-            <p style="text-align: center; margin: 24px 0; font-size: 22px; font-family: monospace;
-                      letter-spacing: 2px;"><strong>{password}</strong></p>
-            <p>Entrá con tu correo ({email}) y esa contraseña: Boxly te va a pedir que elijas
-            una nueva antes de seguir. La temporal deja de servir apenas la cambiás.</p>
-            <p style="font-size: 13px; color: #666;">
-                Si no esperabas este correo, avisale a Boxly o al administrador de tu taller.
-            </p>
-            <p style="text-align: center; margin-top: 30px; color: #666; font-size: 12px;">
-                Boxly Taller Mecánico - {fecha}
-            </p>
-        </div>
-    </div>
-</body>
-</html>
-"""
 
 
 async def enviar_password_temporal(
@@ -460,53 +282,33 @@ async def enviar_password_temporal(
     else:
         titulo, asunto = "Te damos la bienvenida a Boxly", "Tu cuenta de Boxly está lista"
         motivo = (
-            f"Dimos de alta el taller <strong>{escape(taller_nuevo)}</strong> en Boxly "
+            f"Dimos de alta <strong>{escape(taller_nuevo)}</strong> en Boxly "
             "y vos sos su administrador."
         )
-    html = PASSWORD_TEMPORAL_TEMPLATE.format(
-        titulo=titulo,
-        motivo=motivo,
-        nombre=escape(nombre),
-        email=escape(email),
-        password=escape(password),
-        fecha=_fecha(),
+    entrar = f"{get_settings().frontend_url.rstrip('/')}/login"
+    html = estilo.pagina(
+        titulo,
+        estilo.parrafo(f"Hola {_fuerte(nombre)}. {motivo}")
+        + estilo.parrafo("Tu contraseña temporal es:")
+        + estilo.clave(password)
+        + estilo.parrafo(
+            f"Entrá con tu correo ({escape(email)}) y esa contraseña. Boxly te va a pedir que "
+            "elijas una nueva, y la temporal deja de servir."
+        )
+        + estilo.boton("Entrar a Boxly", entrar)
+        + estilo.nota("Si no esperabas este correo, avisale a Boxly o al administrador de tu taller."),
+        _fecha(),
     )
     return await _enviar(email, asunto, html, "alta de taller" if taller_nuevo else "restablecimiento")
-
-
-AVISO_CUENTA_TEMPLATE = """
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background: #2563eb; color: white; padding: 20px; text-align: center;
-                    border-radius: 8px 8px 0 0;">
-            <h1>🔧 Boxly Taller Mecánico</h1>
-        </div>
-        <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px;">
-            <h2>{titulo}</h2>
-            <p>{saludo}</p>
-            {cuerpo}
-            <p style="text-align: center; margin-top: 30px; color: #666; font-size: 12px;">
-                Boxly Taller Mecánico - {fecha}
-            </p>
-        </div>
-    </div>
-</body>
-</html>
-"""
 
 
 async def _enviar_aviso_cuenta(
     email: str, nombre: str, asunto: str, titulo: str, cuerpo: str, motivo: str,
     marca: Marca | None = None,
 ) -> ResultadoEnvio:
-    """Correo de seguridad de la cuenta. ``cuerpo`` es HTML ya escapado por quien llama."""
-    saludo = f"Hola <strong>{escape(nombre)}</strong>," if nombre else "Hola,"
-    html = AVISO_CUENTA_TEMPLATE.format(titulo=titulo, saludo=saludo, cuerpo=cuerpo, fecha=_fecha())
+    """Correo suelto con saludo. ``cuerpo`` es HTML ya escapado por quien llama."""
+    saludo = f"Hola {_fuerte(nombre)}," if nombre else "Hola,"
+    html = estilo.pagina(titulo, estilo.parrafo(saludo) + cuerpo, _fecha(), marca)
     return await _enviar(email, asunto, html, motivo, **_extra(marca))
 
 
@@ -515,18 +317,16 @@ async def enviar_confirmacion_cambio_email(
 ) -> ResultadoEnvio:
     """Al correo NUEVO: el enlace de un solo uso para confirmar que es suyo."""
     cuerpo = (
-        "<p>Pediste usar este correo para entrar a tu cuenta de Boxly. "
-        "Confirmalo para completar el cambio:</p>"
-        '<p style="text-align: center; margin: 30px 0;">'
-        f'<a href="{escape(enlace, quote=True)}" style="background: #2563eb; color: white; '
-        'padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: bold;">'
-        "Confirmar mi correo</a></p>"
-        '<p style="font-size: 13px; color: #666;">'
-        f"Si el botón no funciona, copiá este enlace en tu navegador:<br>{escape(enlace)}</p>"
-        '<p style="font-size: 13px; color: #666;">'
-        f"El enlace vale {minutos} minutos y se usa una sola vez. Al confirmarlo se cierran "
-        "tus sesiones abiertas y vas a entrar con este correo. Si no lo pediste, ignoralo: "
-        "no se cambia nada.</p>"
+        estilo.parrafo(
+            "Pediste usar este correo para entrar a tu cuenta de Boxly. "
+            "Confirmalo para completar el cambio:"
+        )
+        + estilo.boton("Confirmar mi correo", enlace, repetir=True)
+        + estilo.nota(
+            f"El enlace vale {minutos} minutos y se usa una sola vez. Al confirmarlo se cierran "
+            "tus sesiones abiertas y vas a entrar con este correo. Si no lo pediste, ignoralo: "
+            "no se cambia nada."
+        )
     )
     return await _enviar_aviso_cuenta(
         email_nuevo, nombre, "Confirmá tu correo nuevo de Boxly", "Confirmá tu correo nuevo",
@@ -536,12 +336,13 @@ async def enviar_confirmacion_cambio_email(
 
 async def enviar_aviso_cambio_email(email_viejo: str, nombre: str, email_nuevo: str) -> ResultadoEnvio:
     """Al correo VIEJO: se pidió cambiarlo, por si no fue la persona."""
-    cuerpo = (
-        f"<p>Alguien pidió cambiar el correo de tu cuenta de Boxly a <strong>{escape(email_nuevo)}</strong>. "
+    cuerpo = estilo.parrafo(
+        f"Alguien pidió cambiar el correo de tu cuenta de Boxly a {_fuerte(email_nuevo)}. "
         "El cambio recién vale cuando se confirme desde ese correo; hasta entonces seguís "
-        "entrando con este.</p>"
-        "<p>Si fuiste vos, no tenés que hacer nada acá. Si no fuiste, cambiá tu contraseña "
-        "ahora y avisale a tu administrador.</p>"
+        "entrando con este."
+    ) + estilo.parrafo(
+        "Si fuiste vos, no tenés que hacer nada acá. Si no fuiste, cambiá tu contraseña "
+        "ahora y avisale a tu administrador."
     )
     return await _enviar_aviso_cuenta(
         email_viejo, nombre, "Pidieron cambiar el correo de tu cuenta de Boxly",
@@ -552,10 +353,11 @@ async def enviar_aviso_cambio_email(email_viejo: str, nombre: str, email_nuevo: 
 async def enviar_aviso_email_en_uso(email: str) -> ResultadoEnvio:
     """Al correo pedido cuando ya tiene cuenta: así quien lo pidió no se entera de
     qué correos existen (la respuesta de la API es la misma) y el dueño sí."""
-    cuerpo = (
-        "<p>Alguien intentó usar este correo para otra cuenta de Boxly, pero ya tiene una. "
-        "No se cambió nada.</p>"
-        "<p>Si fuiste vos, seguí entrando con tu cuenta de siempre. Si no, ignorá este correo.</p>"
+    cuerpo = estilo.parrafo(
+        "Alguien intentó usar este correo para otra cuenta de Boxly, pero ya tiene una. "
+        "No se cambió nada."
+    ) + estilo.parrafo(
+        "Si fuiste vos, seguí entrando con tu cuenta de siempre. Si no, ignorá este correo."
     )
     return await _enviar_aviso_cuenta(
         email, "", "Intentaron usar tu correo en Boxly", "Intento de uso de tu correo",
@@ -571,14 +373,16 @@ async def enviar_aviso_solicitud(
     panel = f"{settings.frontend_url.rstrip('/')}/plataforma/solicitudes"
     correo = escape(email)
     cuerpo = (
-        "<p>Llegó un pedido nuevo desde la página de Boxly.</p><ul>"
-        f"<li>Taller: <strong>{escape(taller)}</strong></li>"
-        f"<li>Nombre: {escape(nombre)}</li>"
-        f'<li>Correo: <a href="mailto:{correo}">{correo}</a></li>'
-        f"<li>Teléfono: {escape(telefono or '(no lo dejó)')}</li>"
-        f"<li>Ciudad: {escape(ciudad or '(no la dejó)')}</li>"
-        f"<li>Mensaje: {escape(mensaje or '(sin mensaje)')}</li></ul>"
-        f'<p><a href="{escape(panel)}">Ver la solicitud en el panel</a></p>'
+        estilo.parrafo("Llegó un pedido nuevo desde la página de Boxly.")
+        + estilo.ficha([
+            ("Taller", escape(taller)),
+            ("Nombre", escape(nombre)),
+            ("Correo", f'<a href="mailto:{correo}">{correo}</a>'),
+            ("Teléfono", escape(telefono or "(no lo dejó)")),
+            ("Ciudad", escape(ciudad or "(no la dejó)")),
+            ("Mensaje", escape(mensaje or "(sin mensaje)")),
+        ])
+        + estilo.boton("Ver la solicitud", panel)
     )
     # El asunto es un encabezado: sin saltos de línea aunque el nombre los traiga.
     asunto = " ".join(f"Nueva solicitud de Boxly: {taller}".split())
@@ -593,13 +397,12 @@ async def enviar_recordatorio_service(
     telefono: str | None, marca: Marca | None = None,
 ) -> ResultadoEnvio:
     """Al dueño del auto, unos días antes: le toca el próximo service."""
-    contacto = f" al <strong>{escape(telefono)}</strong>" if telefono else ""
+    contacto = f" al {_fuerte(telefono)}" if telefono else ""
     cuerpo = (
-        f"<p>A tu <strong>{escape(auto)}</strong> le toca: <strong>{escape(trabajo)}</strong>.</p>"
-        f"<p>Fecha sugerida: {escape(cuando)}.</p>"
-        f"<p>Para pedir turno, comunicate con <strong>{escape(taller)}</strong>{contacto}.</p>"
-        '<p style="font-size: 13px; color: #666;">Si no querés recibir estos recordatorios, '
-        "avisale al taller.</p>"
+        estilo.parrafo(f"A tu {_fuerte(auto)} le toca el próximo service.")
+        + estilo.ficha([("Trabajo", escape(trabajo)), ("Fecha sugerida", escape(cuando))])
+        + estilo.parrafo(f"Para pedir turno, comunicate con {_fuerte(taller)}{contacto}.")
+        + estilo.nota("Si no querés recibir estos recordatorios, avisale al taller.")
     )
     asunto = " ".join(f"{taller}: le toca service a tu {auto}".split())
     return await _enviar_aviso_cuenta(
