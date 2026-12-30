@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.api.v1.telegram import service
 from app.core import telegram
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password
@@ -26,6 +27,7 @@ from app.models import (
     VinculoTelegram,
 )
 from app.models.usuario import RolUsuario
+from app.schemas.orden import ESTADOS_ORDEN
 
 TOKEN = "123:clave-secreta"
 CHAT = 9_876_543_210  # no entra en 32 bits, como los de verdad
@@ -233,6 +235,24 @@ def test_baja_por_chat_y_por_portal(api, vinculado, mensajes):
     assert mensajes == []
 
 
+def test_responde_segun_tenga_o_no_los_avisos(api, datos, mensajes, monkeypatch):
+    monkeypatch.setattr(get_settings(), "frontend_url", "https://boxly.test/")
+    for escrito in ("hola", "/start", "/ayuda"):
+        _escribir(api, escrito)
+        assert "Para activar los avisos" in mensajes[-1][1]
+        assert "https://boxly.test/portal" in mensajes[-1][1]
+        assert "https://boxly.test/boxly" in mensajes[-1][1]
+    _escribir(api, f"/start {_codigo(api, datos)}")
+    _escribir(api, "¿cómo va mi auto?")
+    assert "están activados" in mensajes[-1][1] and "{" not in mensajes[-1][1]
+    _escribir(api, "Baja")
+    assert "no te mandamos más avisos" in mensajes[-1][1] and _vinculos() == []
+
+
+def test_cada_estado_tiene_su_mensaje():
+    assert set(service._ESTADO_PARA_EL_CLIENTE) == set(ESTADOS_ORDEN)
+
+
 # --- Avisos de la orden ------------------------------------------------------------
 
 
@@ -360,6 +380,22 @@ def test_resultado_segun_la_respuesta(monkeypatch, estado, cuerpo, esperado, per
     monkeypatch.setattr(httpx, "post", lambda *a, **k: httpx.Response(estado, json=cuerpo))
     envio = telegram.enviar(CHAT, "hola")
     assert (envio.resultado, envio.chat_perdido) == (esperado, perdido)
+
+
+def test_el_nombre_del_taller_va_en_negrita(monkeypatch):
+    enviados = []
+
+    def post(url, json, timeout):
+        enviados.append(json)
+        return httpx.Response(200, json={"ok": True})
+
+    monkeypatch.setattr(httpx, "post", post)
+    telegram.enviar(CHAT, "🔧 Taller <b>*_Ñandú\n\nHola")
+    telegram.enviar(CHAT, "Hola")
+    con_titulo, sin_titulo = enviados
+    # El emoji ocupa dos lugares en UTF-16; los signos raros viajan como texto.
+    assert con_titulo["entities"] == [{"type": "bold", "offset": 0, "length": 20}]
+    assert "parse_mode" not in con_titulo and sin_titulo["entities"] == []
 
 
 def test_la_clave_del_bot_no_llega_a_los_registros(monkeypatch, caplog):

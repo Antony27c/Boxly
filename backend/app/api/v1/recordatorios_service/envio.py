@@ -58,7 +58,8 @@ def _mandar(db, fila: RecordatorioService, canal: str) -> bool:
     if canal == "telegram":
         contacto = f" al {telefono}" if telefono else ""
         texto = "\n\n".join([
-            taller, f"A tu {auto} le toca: {fila.trabajo}.", f"Fecha sugerida: {cuando}.",
+            telegram_service.titulo(db, fila.taller_id), f"🛢️ A tu {auto} le toca: {fila.trabajo}.",
+            f"📅 Fecha sugerida: {cuando}.",
             f"Para pedir turno, comunicate con el taller{contacto}.",
         ])
         chat_id = telegram_service.chat_del_cliente(db, cliente.id, fila.taller_id)

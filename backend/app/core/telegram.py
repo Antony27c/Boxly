@@ -14,6 +14,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 URL_API = "https://api.telegram.org"
 MAX_TEXTO = 4096
+TITULO = "🔧 "  # con esto empiezan los avisos de un taller
 
 
 @dataclass
@@ -45,14 +46,24 @@ def llamar(metodo: str, datos: dict | None = None, espera: float = 10) -> tuple[
         raise ConnectionError(f"Telegram no respondió bien ({type(problema).__name__})") from None
 
 
+def _negrita(texto: str) -> list[dict]:
+    """El nombre del taller en negrita. Va por posición y no con marcas en el texto: así
+    los datos del taller no pueden romper el formato. Telegram cuenta en UTF-16."""
+    if not texto.startswith(TITULO):
+        return []
+    primera = texto.split("\n", 1)[0]
+    return [{"type": "bold", "offset": 0, "length": len(primera.encode("utf-16-le")) // 2}]
+
+
 def enviar(chat_id: int, texto: str) -> ResultadoTelegram:
-    """Manda texto plano (sin formato: los datos del taller no pueden romperlo). Nunca lanza."""
+    """Manda texto plano, con el nombre del taller en negrita. Nunca lanza."""
     try:
         estado, cuerpo = llamar(
             "sendMessage",
             {
                 "chat_id": chat_id,
                 "text": texto[:MAX_TEXTO],
+                "entities": _negrita(texto),
                 "link_preview_options": {"is_disabled": True},
             },
         )
