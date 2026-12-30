@@ -490,7 +490,7 @@ class OrdenService:
             vehiculo = orden.vehiculo
             datos_comunes = (
                 orden.cliente.email,
-                f"{orden.cliente.apellido}, {orden.cliente.nombre}",
+                orden.cliente.nombre,
                 vehiculo.patente if vehiculo else "N/A",
                 vehiculo.marca if vehiculo else "N/A",
                 vehiculo.modelo if vehiculo else "N/A",

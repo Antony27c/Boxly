@@ -192,3 +192,49 @@ main > section.landing-seccion:nth-of-type(even),
 .landing-saltar:focus-visible {
   transform: translateY(0);
 }
+
+/* Botones para probar los avisos: el ícono lleva el color de cada app. */
+.probar-bots > p {
+  font-size: 0.875rem;
+  color: rgb(var(--c-muted));
+}
+
+.probar-bots > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+}
+
+.probar-bots-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border: 1px solid rgb(var(--c-g600));
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(var(--c-ink));
+  background: rgb(var(--c-g800));
+  transition:
+    background-color 160ms ease,
+    transform 120ms ease;
+}
+
+.probar-bots-boton:hover {
+  background: rgb(var(--c-g700));
+}
+
+.probar-bots-boton:active {
+  transform: scale(0.98);
+}
+
+.probar-bots-boton--whatsapp svg {
+  color: #1faa53;
+}
+
+.probar-bots-boton--telegram svg {
+  color: #2a9fd8;
+}

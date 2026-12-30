@@ -1,5 +1,5 @@
 """
-Envía un correo de prueba con la plantilla de cambio de estado.
+Envía un correo de prueba con el aspecto de los avisos.
 
 Uso (desde backend/, con venv activo y SMTP_* definidos en .env):
 
@@ -8,6 +8,7 @@ Uso (desde backend/, con venv activo y SMTP_* definidos en .env):
 import asyncio
 import sys
 
+from app.core import correo_estilo as estilo
 from app.core import email as mail
 from app.core.config import get_settings
 
@@ -18,10 +19,8 @@ async def main(destino: str) -> None:
         sys.exit("Faltan SMTP_USER / SMTP_PASSWORD en backend/.env")
     # send_message directo (no el wrapper) para ver el error real si falla
     from fastapi_mail import MessageSchema, MessageType
-    html = mail.ESTADO_TEMPLATE.format(
-        cliente_nombre="Prueba, Cliente", vehiculo_patente="ABC123",
-        vehiculo_marca="Marca", vehiculo_modelo="Modelo", orden_codigo="OT-PRUEBA",
-        estado_nombre="Listo", comentario="Correo de prueba de Boxly", fecha="--",
+    html = estilo.pagina(
+        "Correo de prueba", estilo.parrafo("Si lo ves, el envío de correos de Boxly funciona."), "--"
     )
     await mail._get_fastmail().send_message(MessageSchema(
         subject="Prueba Boxly", recipients=[destino], body=html, subtype=MessageType.html))

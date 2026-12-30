@@ -47,8 +47,8 @@ def test_barra_de_progreso_marca_etapa_actual(smtp):
     asyncio.run(mail.enviar_notificacion_cambio_estado(
         "c@x.com", "Perez, Juan", "ABC123", "VW", "Gol", "OT-1", "En diagnóstico", "ok", "en_diagnostico"))
     body = smtp.send_message.call_args[0][0].body
-    assert "etapa 3 de 6" in body and body.count("#16a34a") == 4  # 2 superadas: barra + texto cada una
-    assert "Entregado" in body
+    assert "etapa 3 de 6" in body
+    assert body.count("height:8px") == 6 and body.count("border-radius:4px;background:#cba135") == 3
 
 
 def test_cancelada_no_muestra_barra_y_cobro_no_la_lleva(smtp):
@@ -125,7 +125,7 @@ def test_pesos_con_formato_argentino():
 def test_listo_con_cobro_y_pago_online_muestra_el_boton(smtp):
     body = _cuerpo_estado(smtp, "listo", "Listo", monto="$ 15.000,00",
                           enlace_pago="http://app/portal/orden/7")
-    assert "Cómo pagar" in body and "$ 15.000,00" in body and "Mercado Pago" in body
+    assert "Total a pagar" in body and "$ 15.000,00" in body and "Mercado Pago" in body
     assert 'href="http://app/portal/orden/7"' in body and "Pagar mi orden" in body
 
 
@@ -142,7 +142,7 @@ def test_listo_sin_cobro_avisa_que_se_define(smtp):
 
 def test_orden_pagada_agradece_y_otros_estados_no_hablan_de_pago(smtp):
     assert "ya está paga" in _cuerpo_estado(smtp, "entregado", "Entregado", pagada=True)
-    assert "Cómo pagar" not in _cuerpo_estado(smtp, "en_diagnostico", "En diagnóstico")
+    assert "pagar" not in _cuerpo_estado(smtp, "en_diagnostico", "En diagnóstico")
 
 
 def test_correo_de_cobro_lleva_como_pagar(smtp):
@@ -153,3 +153,24 @@ def test_correo_de_cobro_lleva_como_pagar(smtp):
     asyncio.run(mail.enviar_notificacion_cobro("c@x.com", "P", "A", "V", "G", "OT-1", "Listo", "$ 9.000,00"))
     body = smtp.send_message.call_args[0][0].body
     assert "abonás en el taller" in body and "Pagar mi orden" not in body
+
+
+def test_todos_los_correos_comparten_el_aspecto_y_escapan(smtp):
+    malo = "<script>x</script>"
+    envios = [
+        mail.enviar_notificacion_cambio_estado("c@x.com", malo, malo, malo, malo, malo, malo, malo, "listo"),
+        mail.enviar_notificacion_cobro("c@x.com", malo, malo, malo, malo, malo, malo, malo, "http://x"),
+        mail.enviar_invitacion_portal("c@x.com", malo, "http://x/" + malo),
+        mail.enviar_password_temporal("c@x.com", malo, malo, taller_nuevo=malo),
+        mail.enviar_confirmacion_cambio_email("c@x.com", malo, "http://x/" + malo, 30),
+        mail.enviar_aviso_cambio_email("c@x.com", malo, malo),
+        mail.enviar_aviso_email_en_uso("c@x.com"),
+        mail.enviar_aviso_solicitud(malo, malo, malo, malo, malo, malo),
+        mail.enviar_recordatorio_service("c@x.com", malo, malo, malo, malo, malo, malo),
+    ]
+    for envio in envios:
+        assert asyncio.run(envio).resultado == "enviado"
+        html = smtp.send_message.call_args[0][0].body
+        assert html.count("<!DOCTYPE html>") == 1 and "Gestión para talleres mecánicos" in html
+        assert "<script>" not in html and "{{" not in html
+        assert html.count("<table") == html.count("</table>")

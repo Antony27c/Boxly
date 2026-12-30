@@ -99,8 +99,8 @@
 .cierre-demo::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(14 17 20 / 0.94) 20%, rgb(14 17 20 / 0.55)); }
 .cierre-demo::after { content: ''; position: absolute; inset: 0 0 auto; height: 0.625rem; background: repeating-linear-gradient(-45deg, rgb(var(--c-amber)) 0 14px, #1c2024 14px 28px); }
 .cierre-demo h2 { max-width: 16ch; font-size: clamp(2rem, 4.5vw, 3.25rem); font-weight: 700; line-height: 1.06; letter-spacing: -0.035em; text-wrap: balance; }
-.cierre-demo p { margin-top: 1rem; color: rgb(255 255 255 / 0.82); }
-.cierre-demo .landing-caja > div { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.cierre-demo p, .cierre-demo .probar-bots > p { margin-top: 1rem; color: rgb(255 255 255 / 0.82); }
+.cierre-demo .landing-caja > div:not(.probar-bots) { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
 
 @media (hover: hover) and (pointer: fine) {
   .producto-enlace:hover { text-decoration-color: currentColor; }

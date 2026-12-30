@@ -8,11 +8,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.api.v1.telegram import service
+from app.api.v1.whatsapp import demo
 from app.core import telegram
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password
 from app.core.suscripcion import ZONA_ARGENTINA
 from app.core.telegram import ResultadoTelegram
+from app.core.whatsapp import Mensaje, Opcion
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.main import app
@@ -59,6 +61,7 @@ def mensajes(monkeypatch):
         return lista.respuesta
 
     monkeypatch.setattr(telegram, "enviar", falso)
+    monkeypatch.setattr(telegram, "enviar_mensaje", lambda chat, m: falso(chat, m.texto))
     return lista
 
 
@@ -241,12 +244,24 @@ def test_responde_segun_tenga_o_no_los_avisos(api, datos, mensajes, monkeypatch)
         _escribir(api, escrito)
         assert "Para activar los avisos" in mensajes[-1][1]
         assert "https://boxly.test/portal" in mensajes[-1][1]
-        assert "https://boxly.test/boxly" in mensajes[-1][1]
+        assert "Ver ejemplos" in mensajes[-1][1]
     _escribir(api, f"/start {_codigo(api, datos)}")
     _escribir(api, "¿cómo va mi auto?")
     assert "están activados" in mensajes[-1][1] and "{" not in mensajes[-1][1]
     _escribir(api, "Baja")
     assert "no te mandamos más avisos" in mensajes[-1][1] and _vinculos() == []
+
+
+def test_un_interesado_prueba_la_demo_sin_vincularse(api, datos, mensajes):
+    _escribir(api, "/start demo")
+    assert mensajes[-1][1] == demo.BIENVENIDA
+    for tocado, esperado in (
+        ("Ver ejemplos", demo.OTRO), ("Auto listo", "ya está listo"), ("Planes y precios", "por mes"),
+        ("Tengo una duda", "más nos hacen"), ("¿Cómo se paga?", "Mercado Pago"),
+    ):
+        _escribir(api, tocado)
+        assert esperado in mensajes[-1][1]
+    assert _vinculos() == []
 
 
 def test_cada_estado_tiene_su_mensaje():
@@ -396,6 +411,27 @@ def test_el_nombre_del_taller_va_en_negrita(monkeypatch):
     # El emoji ocupa dos lugares en UTF-16; los signos raros viajan como texto.
     assert con_titulo["entities"] == [{"type": "bold", "offset": 0, "length": 20}]
     assert "parse_mode" not in con_titulo and sin_titulo["entities"] == []
+
+
+def test_un_mensaje_con_opciones_e_imagen(monkeypatch):
+    enviados = []
+
+    def llamar(metodo, datos):
+        enviados.append((metodo, datos))
+        return 200, {"ok": True}
+
+    monkeypatch.setattr(telegram, "llamar", llamar)
+    opciones = tuple(Opcion(str(i), f"Opción {i}") for i in range(3))
+    telegram.enviar_mensaje(CHAT, Mensaje("🔧 *Taller* de _Ana_ 2*3*4", opciones, "https://x.test/a.jpg"))
+    telegram.enviar_mensaje(CHAT, Mensaje("Chau"))
+    (foto, con_foto), (texto, sin_opciones) = enviados
+    assert (foto, texto) == ("sendPhoto", "sendMessage")
+    assert con_foto["caption"] == "🔧 Taller de Ana 2*3*4"
+    assert con_foto["caption_entities"] == [
+        {"type": "bold", "offset": 3, "length": 6}, {"type": "italic", "offset": 13, "length": 3},
+    ]
+    assert [len(fila) for fila in con_foto["reply_markup"]["keyboard"]] == [2, 1]
+    assert sin_opciones["reply_markup"] == {"remove_keyboard": True}
 
 
 def test_la_clave_del_bot_no_llega_a_los_registros(monkeypatch, caplog):
