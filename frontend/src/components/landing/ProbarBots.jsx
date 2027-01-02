@@ -1,7 +1,7 @@
 import Icono from '@/components/ui/Icono'
 
 const BOTS = [
-  { icono: 'whatsapp', nombre: 'WhatsApp', enlace: 'https://wa.me/5493875654168?text=hola' },
+  { icono: 'whatsapp', nombre: 'WhatsApp', enlace: 'https://wa.me/5493875654168?text=Hola%2C%20tengo%20un%20taller%20y%20quiero%20conocer%20Boxly' },
   { icono: 'telegram', nombre: 'Telegram', enlace: 'https://t.me/BoxlyAvisosBot?start=demo' },
 ]
 

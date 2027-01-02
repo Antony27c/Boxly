@@ -12,7 +12,7 @@ describe('Botones para probar los avisos', () => {
     render(<MemoryRouter>{seccion}</MemoryRouter>)
     const whatsapp = screen.getByRole('link', { name: 'Probar en WhatsApp' })
     const telegram = screen.getByRole('link', { name: 'Probar en Telegram' })
-    expect(whatsapp).toHaveAttribute('href', 'https://wa.me/5493875654168?text=hola')
+    expect(whatsapp).toHaveAttribute('href', 'https://wa.me/5493875654168?text=Hola%2C%20tengo%20un%20taller%20y%20quiero%20conocer%20Boxly')
     expect(telegram).toHaveAttribute('href', 'https://t.me/BoxlyAvisosBot?start=demo')
     for (const enlace of [whatsapp, telegram]) expect(enlace).toHaveAttribute('rel', 'noopener noreferrer')
   })
