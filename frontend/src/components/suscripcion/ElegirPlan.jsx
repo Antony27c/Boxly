@@ -12,7 +12,7 @@ import { suscripcionService } from '@/services/suscripcion'
 import { pesos } from '@/utils/formato'
 import BajaPersonal from './BajaPersonal'
 import CorreoMercadoPago from './CorreoMercadoPago'
-import { esDemo } from './finDemo'
+import { demoSinPago, esDemo } from './finDemo'
 import {
   AVISO_COBRO_NO_HABILITADO,
   AVISO_SIN_LINK_DE_PAGO,
@@ -55,7 +55,11 @@ function ConfirmarPlan({
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           {demo
-            ? `${precio} Después de confirmar, activás el débito automático en Mercado Pago.`
+            ? `${precio} ${
+                demoSinPago(suscripcion)
+                  ? 'Te llevamos a Mercado Pago para que autorices el débito automático. El primer pago se cobra al autorizarlo; si no lo autorizás, no se cobra nada y tu plan no cambia.'
+                  : 'Rige desde tu próximo pago.'
+              }`
             : actual
               ? `${precio} Seguís con tu plan actual y se cancela el cambio que tenías elegido.`
               : `${precio} Rige desde tu próximo pago: hasta entonces seguís con tu plan actual.`}
@@ -78,7 +82,7 @@ function ConfirmarPlan({
           </div>
         )}
         {perdida.sobran > 0 && <BajaPersonal onBaja={onCambio} />}
-        {demo && !suscripcion?.cobro_automatico && (
+        {demoSinPago(suscripcion) && (
           <CorreoMercadoPago value={correoMp} onChange={onCorreoMp} disabled={procesando} />
         )}
         {error && <Alert>{error}</Alert>}
@@ -186,7 +190,11 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, cor
                 <div className="flex flex-wrap gap-1.5">
                   {recomendado && <Badge tono="ambar">Recomendado</Badge>}
                   {actual && !demo && <Badge tono="ok">Plan actual</Badge>}
-                  {proximo && <Badge tono="neutro">Desde tu próximo pago</Badge>}
+                  {proximo && (
+                    <Badge tono="neutro">
+                      {demoSinPago(suscripcion) ? 'Falta autorizar el pago' : 'Desde tu próximo pago'}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <p className="mt-2 text-2xl font-bold text-ink">

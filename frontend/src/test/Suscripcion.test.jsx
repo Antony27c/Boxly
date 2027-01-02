@@ -328,6 +328,18 @@ describe('Suscripcion', () => {
       await waitFor(() => expect(servicio.activarCobro).toHaveBeenLastCalledWith('tok', 'pago@mp.com'))
     })
 
+    it('con un plan elegido y sin autorizar en Mercado Pago no anuncia ningún cobro', async () => {
+      servicio.obtener.mockResolvedValue({ ...DEMO(), plan_proximo: PLANES[0], proximo_monto: 619000 })
+      montar()
+
+      expect(await screen.findByText(/^Elegiste .+: falta autorizar el pago$/)).toBeInTheDocument()
+      expect(screen.getByText('Ninguno programado')).toBeInTheDocument()
+      expect(await screen.findByText('Falta autorizar el pago')).toBeInTheDocument()
+      expect(screen.queryByText(/Desde tu próximo pago/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Seguí con Box Plus' }))
+      expect(await screen.findByText(/si no lo autorizás, no se cobra nada/)).toBeInTheDocument()
+    })
+
     it('si el débito automático no está habilitado lo explica', async () => {
       servicio.obtener.mockResolvedValue(DEMO())
       servicio.activarCobro.mockRejectedValue(Object.assign(new Error('x'), { status: 503 }))
