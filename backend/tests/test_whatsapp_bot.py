@@ -351,5 +351,5 @@ def test_probar_en_la_terminal_no_necesita_la_base(monkeypatch, capsys, estado, 
 
 
 def test_el_mensaje_que_trae_la_landing_recibe_la_bienvenida():
-    # El texto ya escrito del botón «Probar en WhatsApp» (ProbarBots.jsx).
+    # El texto ya escrito del botón «Ver en WhatsApp» (ConocerPorChat.jsx).
     assert demo.responder(None, "Hola, tengo un taller y quiero conocer Boxly").texto == demo.BIENVENIDA

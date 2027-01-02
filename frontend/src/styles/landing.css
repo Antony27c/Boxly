@@ -193,20 +193,20 @@ main > section.landing-seccion:nth-of-type(even),
   transform: translateY(0);
 }
 
-/* Botones para probar los avisos: el ícono lleva el color de cada app. */
-.probar-bots > p {
+/* Botones para conocer Boxly por chat: el ícono lleva el color de cada app. */
+.conocer-chat > p {
   font-size: 0.875rem;
   color: rgb(var(--c-muted));
 }
 
-.probar-bots > div {
+.conocer-chat > div {
   display: flex;
   flex-wrap: wrap;
   gap: 0.625rem;
   margin-top: 0.625rem;
 }
 
-.probar-bots-boton {
+.conocer-chat-boton {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -223,18 +223,18 @@ main > section.landing-seccion:nth-of-type(even),
     transform 120ms ease;
 }
 
-.probar-bots-boton:hover {
+.conocer-chat-boton:hover {
   background: rgb(var(--c-g700));
 }
 
-.probar-bots-boton:active {
+.conocer-chat-boton:active {
   transform: scale(0.98);
 }
 
-.probar-bots-boton--whatsapp svg {
+.conocer-chat-boton--whatsapp svg {
   color: #1faa53;
 }
 
-.probar-bots-boton--telegram svg {
+.conocer-chat-boton--telegram svg {
   color: #2a9fd8;
 }
