@@ -38,8 +38,24 @@ logger = logging.getLogger(__name__)
 DETALLE_SIN_TOKEN = "El cobro automático todavía no está configurado"
 DETALLE_MP = "No pudimos comunicarnos con Mercado Pago"
 DETALLE_RECHAZO = (
-    "Mercado Pago no aceptó la suscripción. Revisá que el correo sea el de tu cuenta de Mercado Pago."
+    "Mercado Pago no aceptó la suscripción. Revisá que el correo sea el de tu cuenta de Mercado Pago. "
+    "Si está bien, escribinos y lo resolvemos."
 )
+# Parte del mensaje de MP -> lo que le sirve saber a quien paga.
+_MOTIVOS_RECHAZO = {
+    "different site": "Esa cuenta de Mercado Pago es de otro país. Usá una de Argentina.",
+    "valid email": "Ese correo no es válido. Escribí el de tu cuenta de Mercado Pago.",
+    "test user": (
+        "Los pagos de Boxly están en modo de prueba y no aceptan cuentas reales. "
+        "No se te cobró nada: escribinos y lo resolvemos."
+    ),
+}
+
+
+def _detalle_rechazo(exc: Exception) -> str:
+    motivo = str(exc).lower()
+    return next((texto for parte, texto in _MOTIVOS_RECHAZO.items() if parte in motivo), DETALLE_RECHAZO)
+
 
 # Topics de webhook de la cuenta de Boxly (docs de MP para preapproval).
 _TIPOS_PREAPPROVAL = {"preapproval", "subscription_preapproval"}
@@ -225,7 +241,7 @@ def activar_cobro(
             logger.warning("Mercado Pago no creó la suscripción del taller %s: %s", taller.id, exc)
             if exc.transitorio:
                 raise HTTPException(status.HTTP_502_BAD_GATEWAY, DETALLE_MP) from None
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, DETALLE_RECHAZO) from None
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, _detalle_rechazo(exc)) from None
     taller.mp_preapproval_id = str(preapproval.get("id") or "") or None
     # Solo queda activo cuando MP la autoriza (avisa por webhook).
     taller.cobro_automatico = preapproval.get("status") == "authorized"

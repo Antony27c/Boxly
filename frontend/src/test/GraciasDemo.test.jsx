@@ -121,6 +121,7 @@ describe('GraciasDemo', () => {
     montarGracias()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir con Box Plus' }))
     await waitFor(() => expect(servicioSuscripcion.activarCobro).toHaveBeenCalledWith('tok', expect.any(String)))
     expect(servicioSuscripcion.cambiarPlan).not.toHaveBeenCalled()
     await waitFor(() => expect(window.location.hash).toBe('#mp-demo'))

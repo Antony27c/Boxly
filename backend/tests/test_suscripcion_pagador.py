@@ -1,4 +1,8 @@
 """El correo con el que el taller paga la suscripción en Mercado Pago."""
+import io
+import urllib.error
+import urllib.request
+
 import pytest
 
 from app.api.v1.suscripcion_mp import cliente_mp, service
@@ -70,6 +74,35 @@ def test_si_mp_no_la_acepta_dice_por_que(api, datos, mp, monkeypatch, transitori
     r = api.post(RUTA, json={"correo": "a@mp.com"}, headers=datos["headers"]["admin"])
     assert r.status_code == codigo
     assert r.json()["detail"] == (service.DETALLE_MP if transitorio else service.DETALLE_RECHAZO)
+
+
+@pytest.mark.parametrize("motivo,esperado", [
+    ("HTTP Error 400: Bad Request Payer is associated with a different site", "otro país"),
+    ("Invalid value for payer_email, must be a valid email address", "no es válido"),
+    ("Both payer and collector must be real or test users", "modo de prueba"),
+])
+def test_explica_el_motivo_del_rechazo(api, datos, mp, monkeypatch, motivo, esperado):  # noqa: F811
+    _con_mp(monkeypatch)
+
+    def falla(token, **campos):
+        raise cliente_mp.MercadoPagoError(motivo)
+
+    monkeypatch.setattr(cliente_mp, "crear_preapproval", falla)
+    r = api.post(RUTA, json={"correo": "a@mp.com"}, headers=datos["headers"]["admin"])
+    assert r.status_code == 400 and esperado in r.json()["detail"]
+
+
+@pytest.mark.parametrize("cuerpo,esperado", [
+    (b'{"message": "motivo de MP"}', "motivo de MP"), (b"<html>", "400"),
+])
+def test_el_error_guarda_lo_que_respondio_mp(monkeypatch, cuerpo, esperado):
+    def falla(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(cuerpo))
+
+    monkeypatch.setattr(urllib.request, "urlopen", falla)
+    with pytest.raises(cliente_mp.MercadoPagoError, match=esperado) as error:
+        cliente_mp.obtener_preapproval("tok", "pre-1")
+    assert error.value.transitorio is False
 
 
 def test_dos_clics_seguidos_no_dejan_dos_suscripciones(api, datos, mp, monkeypatch):  # noqa: F811

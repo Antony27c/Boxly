@@ -440,3 +440,36 @@ async def enviar_recordatorio_service(
         email, nombre, asunto, "Se acerca el próximo service", cuerpo, "recordatorio de service",
         **_extra(marca),
     )
+
+
+# evento -> (título, comienzo del asunto, frase)
+_TURNO = {
+    "nuevo": ("Tenés un turno", "turno para el", "te agendamos un turno en el taller."),
+    "movido": ("Tu turno cambió", "tu turno cambió al", "cambiamos tu turno. Esta es la nueva fecha:"),
+    "confirmado": ("Turno confirmado", "turno confirmado para el",
+                   "tu turno está confirmado. ¡Te esperamos!"),
+    "cancelado": ("Se canceló tu turno", "se canceló tu turno del", "se canceló este turno:"),
+    "recordatorio": ("Te esperamos mañana", "te esperamos mañana,", "te recordamos tu turno de mañana."),
+}
+
+
+async def enviar_aviso_turno(
+    email: str, nombre: str, taller: str, evento: str, cuando: str, auto: str | None,
+    telefono: str | None, marca: Marca | None = None,
+) -> ResultadoEnvio:
+    """``evento``: nuevo, movido, confirmado, cancelado o recordatorio."""
+    titulo, comienzo, frase = _TURNO[evento]
+    contacto = f"{escape(taller)}{f' al {_fuerte(telefono)}' if telefono else ''}"
+    filas = [("Cuándo", escape(cuando)), ("Taller", escape(taller))]
+    if auto:
+        filas.append(("Vehículo", escape(auto)))
+    motivo = "Para pedir otro turno" if evento == "cancelado" else "Si no podés venir"
+    html = estilo.pagina(
+        titulo,
+        estilo.parrafo(f"Hola {_fuerte(nombre)}, {frase}")
+        + estilo.ficha(filas)
+        + estilo.nota(f"{motivo}, comunicate con {contacto}."),
+        _fecha(), marca, f"{cuando}, {taller}",
+    )
+    asunto = " ".join(f"{taller}: {comienzo} {cuando}".split())
+    return await _enviar(email, asunto, html, "turno", **_extra(marca))

@@ -123,7 +123,7 @@ crontab -e
 # 0 3 * * *  cd /ruta/al/proyecto && bash scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
-Si usás el bot de Telegram, sumá el recordatorio de los turnos de mañana. Va cada hora:
+Sumá el recordatorio de los turnos de mañana, por Telegram o correo. Va cada hora:
 el script solo manda entre las 18 y las 21 de Argentina y una vez por turno.
 
 ```bash

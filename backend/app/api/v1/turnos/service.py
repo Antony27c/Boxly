@@ -6,8 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.clientes import repository as clientes_repository
 from app.api.v1.mecanicos.service import validar_mecanico_activo
-from app.api.v1.telegram.service import programar_aviso_turno
-from app.api.v1.turnos import repository
+from app.api.v1.turnos import avisos, repository
 from app.api.v1.vehiculos import repository as vehiculos_repository
 from app.core.suscripcion import ZONA_ARGENTINA
 from app.models.usuario import Usuario
@@ -204,7 +203,7 @@ def create_turno(
         ),
         payload["fecha_hora"],
     )
-    programar_aviso_turno(db, tareas, turno, "nuevo")
+    avisos.programar(db, tareas, turno, "nuevo")
     return _to_response(turno)
 
 
@@ -245,14 +244,14 @@ def update_turno(
     turno = _guardar(db, lambda: repository.update(db, turno, payload), fecha_hora, turno.id)
     # Un solo aviso por edición, el que más le importa al cliente.
     if turno.estado != estado_anterior and turno.estado == "cancelado":
-        programar_aviso_turno(db, tareas, turno, "cancelado")
+        avisos.programar(db, tareas, turno, "cancelado")
     elif turno.estado in ("pendiente", "confirmado"):
         if turno.cliente_id != cliente_anterior:
-            programar_aviso_turno(db, tareas, turno, "nuevo")
+            avisos.programar(db, tareas, turno, "nuevo")
         elif hora_cambiada:
-            programar_aviso_turno(db, tareas, turno, "movido")
+            avisos.programar(db, tareas, turno, "movido")
         elif turno.estado != estado_anterior:
-            programar_aviso_turno(db, tareas, turno, "confirmado")
+            avisos.programar(db, tareas, turno, "confirmado")
     return _to_response(turno)
 
 
@@ -268,12 +267,12 @@ def cambiar_estado(
     cambio = data.estado != turno.estado
     turno = repository.update(db, turno, {"estado": data.estado})
     if cambio and data.estado in ("confirmado", "cancelado"):
-        programar_aviso_turno(db, tareas, turno, data.estado)
+        avisos.programar(db, tareas, turno, data.estado)
     return _to_response(turno)
 
 
 def delete_turno(db: Session, turno_id: int, tareas: BackgroundTasks | None = None) -> None:
     turno = _get_or_404(db, turno_id)
     if turno.estado in ("pendiente", "confirmado"):
-        programar_aviso_turno(db, tareas, turno, "cancelado")
+        avisos.programar(db, tareas, turno, "cancelado")
     repository.delete(db, turno)
