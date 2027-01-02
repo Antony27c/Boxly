@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import interior from '@/assets/taller/interior-taller.webp'
-import ProbarBots from './ProbarBots'
+import ConocerPorChat from './ConocerPorChat'
 import '@/styles/producto.css'
 
 // Final de Producto y de Planes: el formulario de la demo está en Inicio.
@@ -15,7 +15,7 @@ export default function CierreDemo({ otra }) {
           <Link to="/boxly#contacto" className="landing-boton">Pedí una demo</Link>
           <Link to={otra.ruta} className="landing-boton landing-boton--secundario">{otra.texto}</Link>
         </div>
-        <ProbarBots className="mt-8" />
+        <ConocerPorChat className="mt-8" />
       </div>
     </section>
   )
