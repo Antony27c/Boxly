@@ -41,6 +41,14 @@ ID_SEGURO = re.compile(r"[A-Za-z0-9_-]{1,64}")
 VENTANA_FIRMA_SEG = 300
 
 
+def _motivo(exc: urllib.error.HTTPError) -> str:
+    """Lo que explica MP en el cuerpo del error; vacío si no se entiende."""
+    try:
+        return str(json.loads(exc.read())["message"])[:300]
+    except Exception:
+        return ""
+
+
 def request(
     method: str,
     path: str,
@@ -70,7 +78,7 @@ def request(
         # permanente de MP (recurso inexistente, datos inválidos); 5xx y 429
         # sí son transitorios y MP los reintenta si el webhook no da 200.
         raise MercadoPagoError(
-            str(exc), transitorio=exc.code >= 500 or exc.code == 429
+            f"{exc} {_motivo(exc)}".strip(), transitorio=exc.code >= 500 or exc.code == 429
         ) from exc
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise MercadoPagoError(str(exc), transitorio=True) from exc

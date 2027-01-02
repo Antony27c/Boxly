@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import Alert from '@/components/ui/Alert'
 import Button from '@/components/ui/Button'
 import Textarea from '@/components/ui/Textarea'
-import CorreoMercadoPago from '@/components/suscripcion/CorreoMercadoPago'
 import ElegirPlan from '@/components/suscripcion/ElegirPlan'
 import { fechasFinDemo, DIAS_PARA_ELEGIR } from '@/components/suscripcion/finDemo'
 import { useAuth } from '@/context/AuthContext'
@@ -220,14 +219,12 @@ export default function GraciasDemo() {
           <h2 id="como-seguir" className="text-lg font-semibold">
             Cómo seguir
           </h2>
-          <div className="mt-3">
-            <CorreoMercadoPago value={correoMp} onChange={setCorreoMp} />
-          </div>
           <ElegirPlan
             suscripcion={suscripcion}
             onCambio={recargar}
             antesDeIrAPagar={() => marcarEncuestaResuelta(token)}
             correoMp={correoMp}
+            onCorreoMp={setCorreoMp}
           />
         </section>
       )}

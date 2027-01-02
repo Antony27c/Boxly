@@ -234,7 +234,12 @@ export default function Suscripcion() {
             ? 'Elegí cómo seguir cuando termine la demo.'
             : 'El plan que elijas rige desde tu próximo pago: hasta entonces seguís con el actual.'}
         </p>
-        <ElegirPlan suscripcion={suscripcion} onCambio={recargar} correoMp={correoMp} />
+        <ElegirPlan
+          suscripcion={suscripcion}
+          onCambio={recargar}
+          correoMp={correoMp}
+          onCorreoMp={setCorreoMp}
+        />
       </section>
 
       <section className={CLASE_TARJETA} aria-labelledby="cobro-suscripcion">

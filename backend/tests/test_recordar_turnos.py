@@ -1,12 +1,14 @@
-"""Recordatorio por Telegram del turno de mañana (scripts/recordar_turnos.py)."""
+"""Recordatorio por Telegram o correo del turno de mañana (scripts/recordar_turnos.py)."""
 from datetime import datetime, time, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.v1.telegram import recordatorios
 from app.api.v1.telegram.recordatorios import en_horario, recordar_turnos_de_manana
 from app.core import telegram
 from app.core.config import get_settings
+from app.core.email import ResultadoEnvio
 from app.core.security import create_access_token, hash_password
 from app.core.suscripcion import hoy
 from app.core.telegram import ResultadoTelegram
@@ -136,3 +138,53 @@ def test_mover_el_turno_habilita_otro_recordatorio(ids, mensajes):
 @pytest.mark.parametrize("hora_utc,esperado", [(20, False), (21, True), (23, True), (0, False), (12, False)])
 def test_el_horario_es_el_argentino(hora_utc, esperado):
     assert en_horario(datetime(2026, 12, 23, hora_utc, 30, tzinfo=timezone.utc)) is esperado
+
+
+@pytest.fixture
+def correos(monkeypatch):
+    enviados = []
+
+    async def falso(**datos):
+        enviados.append(datos)
+        return ResultadoEnvio("enviado", "Turno")
+
+    monkeypatch.setattr(recordatorios, "enviar_aviso_turno", falso)
+    return enviados
+
+
+def _sin_telegram(ids):
+    with SessionLocal() as db:
+        db.delete(db.get(VinculoTelegram, ids["ana"]))
+        db.commit()
+
+
+def test_sin_telegram_va_por_correo_una_sola_vez(ids, mensajes, correos):
+    _cambiar(Cliente, ids["ana"], email="ana@x.com")
+    _sin_telegram(ids)
+    assert recordar_turnos_de_manana() == (1, 0)
+    assert recordar_turnos_de_manana() == (0, 0)
+    [correo] = correos
+    assert mensajes == [] and correo["email"] == "ana@x.com"
+    assert correo["evento"] == "recordatorio" and correo["taller"] == "El Pistón"
+
+
+def test_con_telegram_no_duplica_y_si_falla_va_el_correo(ids, mensajes, correos):
+    _cambiar(Cliente, ids["ana"], email="ana@x.com")
+    assert recordar_turnos_de_manana() == (1, 0)
+    assert len(mensajes) == 1 and correos == []
+    _cambiar(Turno, ids["turno"], recordatorio_en=None)
+    mensajes.respuesta = ResultadoTelegram("fallido", "sin conexión")
+    assert recordar_turnos_de_manana() == (1, 0) and len(correos) == 1
+
+
+def test_el_bot_apagado_no_frena_los_correos(ids, mensajes, correos, monkeypatch):
+    _cambiar(Cliente, ids["ana"], email="ana@x.com")
+    monkeypatch.setattr(get_settings(), "telegram_bot_token", "")
+    assert recordar_turnos_de_manana() == (1, 0) and len(correos) == 1 and mensajes == []
+
+
+def test_box_no_recuerda_por_correo(ids, correos):
+    _cambiar(Cliente, ids["ana"], email="ana@x.com")
+    _cambiar(Taller, 1, plan_codigo="esencial")
+    _sin_telegram(ids)
+    assert recordar_turnos_de_manana() == (0, 0) and correos == []

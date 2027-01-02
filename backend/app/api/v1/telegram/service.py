@@ -20,7 +20,6 @@ from app.core import telegram
 from app.core.config import get_settings
 from app.core.email import pesos
 from app.core.funciones import FUNCION_TELEGRAM_AUTOMATICO, taller_tiene
-from app.core.suscripcion import ZONA_ARGENTINA
 from app.core.whatsapp import Mensaje, Opcion
 from app.db.session import SessionLocal, fijar_taller
 from app.models import (
@@ -346,23 +345,15 @@ _TEXTO_TURNO = {
 def programar_aviso_turno(
     db: Session, tareas: BackgroundTasks | None, turno: Turno, evento: str
 ) -> None:
-    """``evento``: nuevo, movido, confirmado o cancelado. Los turnos pasados no avisan.
-
-    El texto se arma ahora y no en segundo plano: al borrar un turno ya no estaría.
-    """
+    """Lo llama ``turnos.avisos.programar``, que decide cuándo corresponde avisar."""
     if tareas is None or not telegram.configurado():
-        return
-    # La hora del turno es la de pared del taller, sin zona.
-    ahora = datetime.now(ZONA_ARGENTINA).replace(tzinfo=None)
-    fecha = turno.fecha_hora.replace(tzinfo=None)
-    if fecha < ahora:
         return
     try:
         chat_id = chat_del_cliente(db, turno.cliente_id, turno.taller_id)
         if chat_id is None:
             return
         lineas = [
-            titulo(db, turno.taller_id), _TEXTO_TURNO[evento].format(cuando=cuando(fecha))
+            titulo(db, turno.taller_id), _TEXTO_TURNO[evento].format(cuando=cuando(turno.fecha_hora))
         ]
         if turno.vehiculo is not None:
             lineas.append(f"🚗 {auto(turno.vehiculo)}")

@@ -292,6 +292,7 @@ describe('Suscripcion', () => {
       montar()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Seguir con Box Plus' }))
       await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalledWith('tok', 'ana@taller.com'))
       expect(servicio.cambiarPlan).not.toHaveBeenCalled()
       await waitFor(() => expect(window.location.hash).toBe('#mp-init'))
@@ -311,12 +312,29 @@ describe('Suscripcion', () => {
       await waitFor(() => expect(servicio.activarCobro).toHaveBeenCalled())
     })
 
+    it('si Mercado Pago rechaza el correo, se corrige ahí mismo y se reintenta', async () => {
+      servicio.obtener.mockResolvedValue(DEMO())
+      servicio.activarCobro.mockRejectedValueOnce(Object.assign(new Error('Ese correo no es válido.'), { status: 400 }))
+      montar()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
+      const dialogo = await screen.findByRole('dialog')
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir con Box Plus' }))
+      expect(await within(dialogo).findByText('Ese correo no es válido.')).toBeInTheDocument()
+      fireEvent.change(within(dialogo).getByLabelText('Correo de tu cuenta de Mercado Pago'), {
+        target: { value: 'pago@mp.com' },
+      })
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Seguir con Box Plus' }))
+      await waitFor(() => expect(servicio.activarCobro).toHaveBeenLastCalledWith('tok', 'pago@mp.com'))
+    })
+
     it('si el débito automático no está habilitado lo explica', async () => {
       servicio.obtener.mockResolvedValue(DEMO())
       servicio.activarCobro.mockRejectedValue(Object.assign(new Error('x'), { status: 503 }))
       montar()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Seguí con Box Plus' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Seguir con Box Plus' }))
       expect(
         (await screen.findAllByText('El débito automático todavía no está habilitado. Escribinos y te ayudamos.')).length,
       ).toBeGreaterThan(0)

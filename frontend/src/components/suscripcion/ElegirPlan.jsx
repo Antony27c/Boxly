@@ -11,6 +11,7 @@ import { etiquetaFuncion, funcionesDePlan } from '@/lib/funcionesPlan'
 import { suscripcionService } from '@/services/suscripcion'
 import { pesos } from '@/utils/formato'
 import BajaPersonal from './BajaPersonal'
+import CorreoMercadoPago from './CorreoMercadoPago'
 import { esDemo } from './finDemo'
 import {
   AVISO_COBRO_NO_HABILITADO,
@@ -44,12 +45,13 @@ export function ListaFunciones({ funciones, className = '' }) {
    puede desde acá, aunque el taller esté en solo lectura o suspendido). */
 function ConfirmarPlan({
   plan, suscripcion, demo, error, aviso, procesando, onConfirmar, onCerrar, onCambio,
+  correoMp, onCorreoMp,
 }) {
   const perdida = loQueSePierde(suscripcion, plan)
   const actual = plan.codigo === suscripcion?.plan?.codigo
   const precio = `El plan ${plan.nombre} cuesta ${pesos(plan.precio_mensual)} por mes.`
   return (
-    <Modal abierto titulo={`Pasar a ${plan.nombre}`} onCerrar={procesando ? () => {} : onCerrar} ancho="max-w-md">
+    <Modal abierto titulo={`${demo ? 'Seguir con' : 'Pasar a'} ${plan.nombre}`} onCerrar={procesando ? () => {} : onCerrar} ancho="max-w-md">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           {demo
@@ -76,6 +78,9 @@ function ConfirmarPlan({
           </div>
         )}
         {perdida.sobran > 0 && <BajaPersonal onBaja={onCambio} />}
+        {demo && !suscripcion?.cobro_automatico && (
+          <CorreoMercadoPago value={correoMp} onChange={onCorreoMp} disabled={procesando} />
+        )}
         {error && <Alert>{error}</Alert>}
         {aviso && <Alert tipo="warning">{aviso}</Alert>}
       </div>
@@ -94,7 +99,7 @@ function ConfirmarPlan({
 /* Tarjetas de los planes y su elección. Box Plus va "Recomendado". Con una demo
    (de Box Plus), Box Plus queda preseleccionado y destacado con "Seguí con Box Plus", y el
    resto como opción secundaria; elegir un plan en la demo activa el cobro. */
-export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, correoMp }) {
+export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, correoMp, onCorreoMp }) {
   const { token } = useAuth()
   const { avisar } = useToast()
   const cargarPlanes = useCallback((t) => suscripcionService.planes(t), [])
@@ -155,12 +160,6 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, cor
     setAConfirmar(plan)
   }
 
-  // En la demo, Box Plus sigue sin preguntar si no se pierde nada; si no, se confirma.
-  function seguirConPro(plan) {
-    if (plan.codigo === planActual) elegir(plan)
-    else abrir(plan)
-  }
-
   const lista = planes ?? []
   return (
     <>
@@ -202,9 +201,8 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, cor
                 <div className="mt-4">
                   <Button
                     className="w-full"
-                    cargando={procesando && !aConfirmar}
                     disabled={procesando}
-                    onClick={() => seguirConPro(plan)}
+                    onClick={() => abrir(plan)}
                   >
                     Seguí con {plan.nombre}
                   </Button>
@@ -227,9 +225,6 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, cor
           )
         })}
       </div>
-      {!aConfirmar && (error || aviso) && (
-        <div className="mt-3">{error ? <Alert>{error}</Alert> : <Alert tipo="warning">{aviso}</Alert>}</div>
-      )}
       {aConfirmar && (
         <ConfirmarPlan
           plan={aConfirmar}
@@ -241,6 +236,8 @@ export default function ElegirPlan({ suscripcion, onCambio, antesDeIrAPagar, cor
           onConfirmar={() => elegir(aConfirmar)}
           onCerrar={() => setAConfirmar(null)}
           onCambio={onCambio}
+          correoMp={correoMp}
+          onCorreoMp={onCorreoMp}
         />
       )}
     </>
