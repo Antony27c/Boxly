@@ -8,7 +8,7 @@ import Select from '@/components/ui/Select'
 import { useAuth } from '@/context/AuthContext'
 import useRecurso from '@/hooks/useRecurso'
 import useTaller from '@/hooks/useTaller'
-import { mensajeOrden, urlPortal } from '@/lib/plantillasWhatsapp'
+import { mensajeOrden, presupuestoListo, urlPortal } from '@/lib/plantillasWhatsapp'
 import { puedeUsarWhatsApp } from '@/lib/whatsapp'
 import { clientesService } from '@/services/clientes'
 import { ordenesService } from '@/services/ordenes'
@@ -171,7 +171,7 @@ export function ModalAsignarMecanico({ orden, onCerrar, onListo }) {
   )
 }
 
-function BotonWhatsAppOrden({ orden, className }) {
+function BotonWhatsAppOrden({ orden, presupuesto, className }) {
   const { taller } = useTaller()
   const clienteId = orden.cliente_id
   const cargar = useCallback((t) => clientesService.obtener(clienteId, t), [clienteId])
@@ -179,22 +179,23 @@ function BotonWhatsAppOrden({ orden, className }) {
   // Hasta tener el teléfono del cliente no se muestra nada; si no se pudo
   // leer, tampoco (no es que le falte el teléfono).
   if (cargando || error || !cliente) return null
-  const mensaje = mensajeOrden(orden, {
+  const datos = {
     cliente: cliente.nombre,
     vehiculo: [orden.vehiculo_marca, orden.vehiculo_modelo].filter(Boolean).join(' '),
     patente: orden.vehiculo_patente,
     taller: taller?.nombre,
-    portal: urlPortal(),
-  })
+    portal: presupuesto ? `${urlPortal()}/orden/${orden.id}` : urlPortal(),
+  }
+  const mensaje = presupuesto ? presupuestoListo(datos) : mensajeOrden(orden, datos)
   return <BotonWhatsApp telefono={cliente.telefono} mensaje={mensaje} className={className} />
 }
 
 /**
  * WhatsApp al cliente de la orden con el mensaje según el estado (recibido,
- * a cotizar, listo). Solo recepción y el administrador: el mecánico no lo ve.
+ * a cotizar, listo), o con el enlace para responder si es por un `presupuesto`. Solo recepción y el administrador: el mecánico no lo ve.
  */
-export function WhatsAppOrden({ orden, className = '' }) {
+export function WhatsAppOrden({ orden, presupuesto = false, className = '' }) {
   const { usuario } = useAuth()
   if (!orden?.cliente_id || !puedeUsarWhatsApp(usuario?.rol)) return null
-  return <BotonWhatsAppOrden orden={orden} className={className} />
+  return <BotonWhatsAppOrden orden={orden} presupuesto={presupuesto} className={className} />
 }

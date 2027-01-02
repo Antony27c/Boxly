@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -45,3 +45,5 @@ class DetalleOrdenResponse(SinDineroMixin, BaseModel):
     precio_unitario: Optional[Decimal] = None
     a_cotizar: bool = False
     subtotal: Optional[Decimal] = None
+    # None = todavía no está en un presupuesto que siga en pie.
+    presupuesto: Optional[Literal["esperando", "aceptado"]] = None

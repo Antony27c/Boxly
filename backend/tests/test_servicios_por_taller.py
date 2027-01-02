@@ -341,6 +341,7 @@ def test_respaldo_del_taller2_no_tiene_filas_del_taller1(api, datos):
         [
             "usuarios.csv", "clientes.csv", "vehiculos.csv", "ordenes.csv",
             "detalles_orden.csv", "historial_estado.csv", "repuestos.csv", "recordatorios_service.csv",
+            "presupuestos.csv", "presupuesto_items.csv",
             "turnos.csv", "pagos.csv", "horarios_mecanico.csv",
             "configuracion_taller.csv",
         ]

@@ -31,9 +31,17 @@ function tokenDelEnlace({ hash, search }) {
   )
 }
 
+/* A dónde seguir después de activar (#…&ir=/portal/orden/7): el correo de un presupuesto
+   lleva directo a responderlo. Solo pantallas del portal. */
+function destinoDelEnlace({ hash }) {
+  const destino = new URLSearchParams(hash.replace(/^#/, '')).get('ir') ?? ''
+  return /^\/portal\/orden\/\d+$/.test(destino) ? destino : null
+}
+
 export default function ActivarCuenta() {
   const location = useLocation()
   const [token] = useState(() => tokenDelEnlace(location))
+  const [destino] = useState(() => destinoDelEnlace(location))
   const { login } = useAuth()
   const navigate = useNavigate()
 
@@ -85,7 +93,7 @@ export default function ActivarCuenta() {
     try {
       await authService.activar({ token, password, confirmo_datos: true })
       const usuario = await login({ email: cliente.email, password })
-      navigate(inicioSegunRol(usuario?.rol), { replace: true })
+      navigate(destino ?? inicioSegunRol(usuario?.rol), { replace: true })
     } catch (error) {
       setErrorApi(error.message)
     } finally {
@@ -105,7 +113,11 @@ export default function ActivarCuenta() {
           <div className="mt-6 space-y-4">
             <Alert>{errorEnlace}</Alert>
             {cuentaYaActiva && (
-              <Link to="/login" className="inline-block text-amber-texto hover:underline">
+              <Link
+                to="/login"
+                state={destino ? { desde: destino } : undefined}
+                className="inline-block text-amber-texto hover:underline"
+              >
                 Ir a iniciar sesión
               </Link>
             )}

@@ -183,6 +183,7 @@ const AYUDA_FUNCIONES = {
   whatsapp_manual: 'Boxly prepara el mensaje. Una persona del taller lo revisa y lo envía desde su teléfono.',
   avisos: 'Avisos de turnos y de estados de las órdenes, sin que nadie tenga que mandarlos.',
   arca: 'Facturas electrónicas desde una reparación, con confirmación de una persona del taller.',
+  presupuesto_partes: 'El cliente acepta unos trabajos y otros no. Si no responde, Boxly se lo recuerda al día siguiente.',
   recordatorios_service: 'Le avisa al cliente cuando se acerca el próximo service.',
   marca_propia: 'La marca del taller en las pantallas que la admiten.',
 }

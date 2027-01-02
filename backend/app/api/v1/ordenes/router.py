@@ -163,9 +163,12 @@ def agregar_imagen(
     usuario: PersonalUser,
     archivo: UploadFile = File(...),
     etapa: Optional[str] = Form(default=None),
+    detalle_id: Optional[int] = Form(default=None),
 ):
     orden_service.obtener_detalle_orden(db, orden_id, filtro_mecanico(usuario))
-    return orden_service.agregar_imagen(db, orden_id, archivo, etapa, usuario_id=usuario.id)
+    return orden_service.agregar_imagen(
+        db, orden_id, archivo, etapa, usuario_id=usuario.id, detalle_id=detalle_id
+    )
 @router.delete("/{orden_id}/imagenes/{imagen_id}", response_model=MessageResponse)
 def eliminar_imagen(orden_id: int, imagen_id: int, db:DbSession, usuario: PersonalUser):
     orden_service.obtener_detalle_orden(db, orden_id, filtro_mecanico(usuario))

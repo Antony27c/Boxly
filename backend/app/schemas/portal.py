@@ -8,6 +8,7 @@ from app.schemas.detalle_orden import DetalleOrdenResponse
 from app.schemas.imagen_orden import ImagenOrdenResponse
 from app.schemas.orden import HistorialResponse
 from app.schemas.pago import PagoResponse
+from app.schemas.presupuesto import PresupuestoResponse
 from app.schemas.vehiculo import VehiculoResponse
 
 
@@ -86,3 +87,4 @@ class MiOrdenDetalle(BaseModel):
     pagada: bool = False
     puede_pagar: bool = False
     pago: Optional[PagoResponse] = None
+    presupuestos: list[PresupuestoResponse] = []

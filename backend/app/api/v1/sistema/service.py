@@ -30,6 +30,8 @@ from app.models import (
     HorarioMecanico,
     Orden,
     Pago,
+    Presupuesto,
+    PresupuestoItem,
     RecordatorioService,
     Repuesto,
     Taller,
@@ -57,6 +59,8 @@ MODELOS_RESPALDO = {
     "vehiculos": Vehiculo,
     "ordenes": Orden,
     "detalles_orden": DetalleOrden,
+    "presupuestos": Presupuesto,
+    "presupuesto_items": PresupuestoItem,
     "historial_estado": Historial_estado,
     "repuestos": Repuesto,
     "turnos": Turno,
@@ -243,7 +247,9 @@ class SistemaService:
         tabla: Table = modelo.__table__
         columnas = [c for c in tabla.columns if not _columna_sensible(c.name)]
         stmt = select(modelo).order_by(modelo.id)
-        if not hasattr(modelo, "taller_id"):
+        if modelo is PresupuestoItem:
+            stmt = stmt.where(PresupuestoItem.presupuesto_id.in_(select(Presupuesto.id)))
+        elif not hasattr(modelo, "taller_id"):
             # Sin columna propia (detalles e historial): se acotan por la orden,
             # que sí queda filtrada por el taller de la sesión.
             stmt = stmt.where(modelo.orden_id.in_(select(Orden.id)))

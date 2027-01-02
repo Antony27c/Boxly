@@ -3,10 +3,17 @@ import Button from '@/components/ui/Button'
 import Field from '@/components/ui/Field'
 import { lineaACotizar } from '@/services/ordenes'
 import { pesos } from '@/utils/formato'
+import FotoLinea from './FotoLinea'
+
+const EN_PRESUPUESTO = {
+  esperando: { texto: 'Espera al cliente', tono: 'ambar' },
+  aceptado: { texto: 'Aceptado por el cliente', tono: 'ok' },
+}
 
 /* Una línea de la orden: descripción, precio (si se ve), y las acciones de
    cotizar (con su formulario en línea) y quitar. */
 export default function LineaDetalle({
+  orden,
   item,
   verPrecios,
   puedeCotizar,
@@ -16,9 +23,12 @@ export default function LineaDetalle({
   quitando,
   onQuitar,
   cotizacion,
+  onFoto,
 }) {
   const pendiente = lineaACotizar(item)
   const enCotizacion = cotizacion.cotizando === item.id
+  const enPresupuesto = EN_PRESUPUESTO[item.presupuesto]
+  const esperando = item.presupuesto === 'esperando'
   const guardandoPrecio = cotizacion.guardando === item.id
 
   return (
@@ -30,8 +40,13 @@ export default function LineaDetalle({
             {item.repuesto_id ? 'Repuesto' : 'Mano de obra'} · {item.cantidad}
             {verPrecios && (pendiente ? ' · precio a definir' : ` × ${pesos(item.precio_unitario)}`)}
           </p>
+          {enPresupuesto && (
+            <Badge tono={enPresupuesto.tono} className="mt-1.5">
+              {enPresupuesto.texto}
+            </Badge>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-2 max-sm:max-w-[45%]">
           {verPrecios &&
             (pendiente ? (
               <Badge tono="ambar">A cotizar</Badge>
@@ -43,12 +58,13 @@ export default function LineaDetalle({
               Cotizar
             </Button>
           )}
+          {editable && !esperando && <FotoLinea orden={orden} linea={item} onSubida={onFoto} />}
           {editable && (
             <Button
               variante="fantasma"
               cargando={quitando === item.id}
-              disabled={guardandoLinea || Boolean(bloqueo)}
-              title={bloqueo?.titulo}
+              disabled={guardandoLinea || Boolean(bloqueo) || esperando}
+              title={bloqueo?.titulo ?? (esperando ? 'Está en un presupuesto que espera respuesta' : undefined)}
               onClick={() => onQuitar(item)}
             >
               Quitar

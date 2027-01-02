@@ -13,6 +13,7 @@ from app.api.v1.plataforma_solicitudes.router import router as plataforma_solici
 from app.api.v1.plataforma_suscripciones.router import router as plataforma_suscripciones_router
 from app.api.v1.plataforma_talleres.router import router as plataforma_talleres_router
 from app.api.v1.portal.router import router as portal_router
+from app.api.v1.presupuestos.router import router as presupuestos_router
 from app.api.v1.publico.router import router as publico_router
 from app.api.v1.recordatorios_service.router import router as recordatorios_service_router
 from app.api.v1.repuestos.router import router as repuestos_router
@@ -38,6 +39,7 @@ api_router.include_router(recordatorios_service_router, prefix="/api/v1")
 api_router.include_router(repuestos_router, prefix="/api/v1")
 api_router.include_router(turnos_router, prefix="/api/v1")
 api_router.include_router(ordenes_router, prefix="/api/v1/ordenes", tags=["Ordenes"])
+api_router.include_router(presupuestos_router, prefix="/api/v1")
 api_router.include_router(catalogo_router, prefix="/api/v1")
 api_router.include_router(metricas_router,prefix="/api/v1")
 api_router.include_router(portal_router, prefix="/api/v1")

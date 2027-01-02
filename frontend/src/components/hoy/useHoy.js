@@ -4,6 +4,7 @@ import useRecurso from '@/hooks/useRecurso'
 import { hoyAR } from '@/lib/fechas'
 import { ROLES_ADMIN, ROLES_MOSTRADOR, tieneAcceso } from '@/routes/navegacion'
 import { estadoCobro, ordenesService } from '@/services/ordenes'
+import { presupuestosService } from '@/services/presupuestos'
 import { repuestosService } from '@/services/repuestos'
 import { turnosService } from '@/services/turnos'
 
@@ -22,9 +23,13 @@ export default function useHoy(usuario) {
     [],
   )
 
+  const cargarPresupuestos = useCallback((t) => presupuestosService.pendientes(t), [])
+
   const ordenes = useRecurso(cargarOrdenes)
   const turnos = useRecurso(cargarTurnos)
   const stock = useRecurso(cargarStock)
+  // Como los avisos: si falla o tarda, el resto del día se ve igual.
+  const presupuestos = useRecurso(cargarPresupuestos)
   // Los avisos no frenan el resto del día: cargan aparte y se muestran cuando llegan.
   const avisos = useAvisosStock(tieneAcceso(ROLES_MOSTRADOR, rol) && Boolean(repuestosService.avisos))
 
@@ -50,6 +55,7 @@ export default function useHoy(usuario) {
     esAdmin,
     datos,
     avisos,
+    presupuestos: presupuestos.datos ?? [],
     esperando: recursos.some((recurso) => recurso.cargando),
     errores: recursos.map((recurso) => recurso.error).filter(Boolean),
     hayStockBajo: Boolean(repuestosService.stockBajo),

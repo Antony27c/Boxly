@@ -7,6 +7,7 @@ from app.api.v1.ordenes.service import orden_service
 from app.api.v1.pagos.motivos import cargar_motivos
 from app.api.v1.pagos.service import puede_pagar
 from app.api.v1.portal import repository
+from app.api.v1.presupuestos import service as presupuestos_service
 from app.api.v1.vehiculos import repository as vehiculos_repository
 from app.models.orden import Orden
 from app.models.usuario import Usuario
@@ -153,4 +154,6 @@ def get_mi_orden(db: Session, usuario: Usuario, orden_id: int) -> MiOrdenDetalle
         pagada=orden.pagada,
         puede_pagar=puede_pagar(orden),
         pago=PagoResponse.model_validate(orden.pagos[-1]) if orden.pagos else None,
+        # Uno anulado es un borrador del taller: al cliente no le sirve.
+        presupuestos=[p for p in presupuestos_service.listar(db, orden.id) if p.estado != "anulado"],
     )

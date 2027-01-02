@@ -9,6 +9,7 @@ export const FUNCIONES = {
   arca: 'Facturación electrónica ARCA',
   recordatorios_service: 'Recordatorios automáticos de service',
   marca_propia: 'Personalización de marca',
+  presupuesto_partes: 'Presupuesto por partes y recordatorio al cliente',
 }
 
 export function etiquetaFuncion(codigo) {

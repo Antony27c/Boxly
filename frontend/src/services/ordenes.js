@@ -301,10 +301,11 @@ export const ordenesService = {
   imagenes: (ordenId, token) =>
     api.get(`${RECURSO}/${ordenId}/imagenes`, token).then((lista) => lista.map(imagenDesdeApi)),
 
-  subirImagen: (ordenId, archivo, etapa, token) => {
+  subirImagen: (ordenId, archivo, etapa, token, detalleId = null) => {
     const formulario = new FormData()
     formulario.append('archivo', archivo)
     if (etapa) formulario.append('etapa', CODIGOS[etapa] ?? etapa)
+    if (detalleId) formulario.append('detalle_id', detalleId)
     return api.subir(`${RECURSO}/${ordenId}/imagenes`, formulario, token).then(imagenDesdeApi)
   },
 

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { presupuestoDesdeApi } from '@/services/presupuestos'
 import { historialDesdeApi, imagenDesdeApi, nombreEstado } from '@/services/ordenes'
 
 export const ESTADOS_PAGABLES = ['listo', 'entregado']
@@ -13,6 +14,7 @@ function detalleDesdeApi(orden) {
     ...orden,
     historial: (orden.historial ?? []).map(historialDesdeApi),
     imagenes: (orden.imagenes ?? []).map(imagenDesdeApi),
+    presupuestos: (orden.presupuestos ?? []).map(presupuestoDesdeApi),
     pasos: (orden.pasos ?? []).map((paso) => ({ ...paso, nombre: paso.nombre ?? nombreEstado(paso.codigo) })),
   }
 }

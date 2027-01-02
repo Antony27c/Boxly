@@ -12,6 +12,7 @@ class ImagenOrdenResponse(BaseModel):
     id: int
     orden_id: int
     etapa: Optional[str] = None
+    detalle_id: Optional[int] = None
     url: str
     usuario_id: Optional[int] = None
     usuario_nombre: Optional[str] = None
