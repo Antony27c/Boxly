@@ -4,6 +4,11 @@ import { diaMes, finAcceso } from './estados'
 
 export const DIAS_PARA_ELEGIR = 3
 
+// En la demo, elegir un plan no cobra nada hasta autorizar el pago en Mercado Pago.
+export function demoSinPago(suscripcion) {
+  return esDemo(suscripcion) && !suscripcion.cobro_automatico
+}
+
 export function esDemo(suscripcion) {
   return suscripcion?.tipo_acceso === 'demo'
 }

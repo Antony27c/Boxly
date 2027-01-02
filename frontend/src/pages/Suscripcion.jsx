@@ -21,6 +21,7 @@ import {
 } from '@/components/suscripcion/estados'
 import {
   avisoAntesDeFinDemo,
+  demoSinPago,
   esDemo,
   fraseAccesoSinCargo,
   fraseDemoVencida,
@@ -142,6 +143,7 @@ export default function Suscripcion() {
   if (!suscripcion) return null
 
   const visual = estadoVisual(suscripcion)
+  const sinPago = demoSinPago(suscripcion)
   const avisoDemo = avisoAntesDeFinDemo(suscripcion)
   const sobran = personalExcedido(suscripcion.personal_activo, suscripcion.max_personal)
   const listaPagos = pagos ?? []
@@ -170,7 +172,8 @@ export default function Suscripcion() {
             </dd>
             {suscripcion.plan_proximo && (
               <dd className="text-muted">
-                Desde tu próximo pago: {suscripcion.plan_proximo.nombre}
+                {sinPago ? 'Elegiste' : 'Desde tu próximo pago:'} {suscripcion.plan_proximo.nombre}
+                {sinPago && ': falta autorizar el pago'}
               </dd>
             )}
           </div>
@@ -187,7 +190,11 @@ export default function Suscripcion() {
           <div>
             <dt className="text-muted">Próximo cobro</dt>
             <dd className="font-medium text-ink">
-              {suscripcion.proximo_monto != null ? pesos(suscripcion.proximo_monto) : '—'}
+              {sinPago
+                ? 'Ninguno programado'
+                : suscripcion.proximo_monto != null
+                  ? pesos(suscripcion.proximo_monto)
+                  : '—'}
             </dd>
           </div>
           <div>
