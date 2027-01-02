@@ -5,12 +5,13 @@ import useAnimarLista from '@/hooks/useAnimarLista'
 import { pesos } from '@/utils/formato'
 import FormularioLinea from './FormularioLinea'
 import LineaDetalle from './LineaDetalle'
+import PresupuestoOrden from './PresupuestoOrden'
 import useDetallesOrden from './useDetallesOrden'
 
 /* Líneas de la orden (trabajos y repuestos). El estado y las llamadas viven en
    `useDetallesOrden`; cada línea, en `LineaDetalle`, y el alta, en
    `FormularioLinea`. onCambio: avisa a la página que cambiaron las líneas. */
-export default function DetallesOrden({ orden, onCambio }) {
+export default function DetallesOrden({ orden, onCambio, onFoto }) {
   const lineas = useDetallesOrden(orden, onCambio)
   const { editable, verPrecios, bloqueo, detalles, cargando, error, recargar } = lineas
   // Agregar o quitar un repuesto o una tarea no hace saltar el resto de las líneas.
@@ -42,6 +43,7 @@ export default function DetallesOrden({ orden, onCambio }) {
           {detalles.map((item) => (
             <LineaDetalle
               key={item.id}
+              orden={orden}
               item={item}
               verPrecios={verPrecios}
               puedeCotizar={lineas.puedeCotizar}
@@ -51,6 +53,7 @@ export default function DetallesOrden({ orden, onCambio }) {
               quitando={lineas.quitando}
               onQuitar={lineas.quitar}
               cotizacion={lineas.cotizacion}
+              onFoto={onFoto}
             />
           ))}
         </ul>
@@ -70,6 +73,16 @@ export default function DetallesOrden({ orden, onCambio }) {
       {editable && (
         <FormularioLinea nuevaLinea={lineas.nuevaLinea} esMecanico={lineas.esMecanico} bloqueo={bloqueo} />
       )}
+
+      <PresupuestoOrden
+        orden={orden}
+        lineas={detalles ?? []}
+        editable={editable && !bloqueo}
+        onCambio={() => {
+          recargar()
+          onCambio?.()
+        }}
+      />
     </div>
   )
 }

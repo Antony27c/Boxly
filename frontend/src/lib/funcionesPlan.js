@@ -25,6 +25,7 @@ export const PLANES_RESPALDO = [
       'whatsapp_automatico',
       'telegram_automatico',
       'arca',
+      'presupuesto_partes',
     ],
   },
   {
@@ -38,6 +39,7 @@ export const PLANES_RESPALDO = [
       'whatsapp_automatico',
       'telegram_automatico',
       'arca',
+      'presupuesto_partes',
       'recordatorios_service',
       'marca_propia',
     ],
@@ -47,6 +49,7 @@ export const PLANES_RESPALDO = [
 // Lo que cubre "gestion" (la gestión diaria), contado en la landing.
 export const DETALLE_GESTION = [
   'Clientes, vehículos y turnos',
+  'Presupuestos que el cliente responde desde su celular',
   'Órdenes con fotos e historial de órdenes del vehículo',
   'Inventario con avisos de stock mínimo',
   'Cobros con registro del pago en el local y métricas básicas',

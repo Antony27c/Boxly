@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ActivarCuenta from '@/pages/ActivarCuenta'
@@ -9,7 +9,7 @@ vi.mock('@/services/auth', () => ({
 }))
 
 vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ login: vi.fn() }),
+  useAuth: () => ({ login: vi.fn().mockResolvedValue({ rol: 'cliente' }) }),
 }))
 
 const CLIENTE = { nombre: 'Juan', apellido: 'Perez', email: 'juan@x.com', dni: '•••••678' }
@@ -32,6 +32,7 @@ function montar(entrada) {
             </>
           }
         />
+        <Route path="*" element={<Ubicacion />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -61,5 +62,17 @@ describe('ActivarCuenta', () => {
     montar('/activar')
     expect(screen.getByText(/Falta el enlace de activación/)).toBeInTheDocument()
     expect(authService.activacionInfo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['/portal/orden/7', '/portal/orden/7'],
+    ['https://otro.com', '/portal'],
+  ])('después de activar sigue al presupuesto, solo dentro del portal (%s)', async (ir, destino) => {
+    montar(`/activar#token=abc&ir=${ir}`)
+    fireEvent.change(await screen.findByLabelText('Contraseña'), { target: { value: 'clave1234' } })
+    fireEvent.change(screen.getByLabelText('Repetí la contraseña'), { target: { value: 'clave1234' } })
+    fireEvent.click(screen.getByLabelText('Confirmo que mis datos son correctos.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
+    await waitFor(() => expect(screen.getByTestId('url').textContent).toBe(destino))
   })
 })

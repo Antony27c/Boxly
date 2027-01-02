@@ -344,6 +344,7 @@ export default function OrdenDetalle() {
           <DetallesOrden
             key={version}
             orden={orden}
+            onFoto={recargarSeguimiento}
             onCambio={() => {
               recargar()
               recargarSeguimiento()

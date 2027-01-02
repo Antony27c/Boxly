@@ -15,6 +15,7 @@ const ordenes = vi.hoisted(() => ({ listar: vi.fn() }))
 const turnos = vi.hoisted(() => ({ listar: vi.fn() }))
 const clientes = vi.hoisted(() => ({ listar: vi.fn() }))
 const vehiculos = vi.hoisted(() => ({ listar: vi.fn() }))
+const presupuestos = vi.hoisted(() => ({ pendientes: vi.fn().mockResolvedValue([]) }))
 const repuestos = vi.hoisted(() => ({ stockBajo: vi.fn() }))
 
 vi.mock('@/services/ordenes', async (importOriginal) => {
@@ -24,6 +25,7 @@ vi.mock('@/services/ordenes', async (importOriginal) => {
 vi.mock('@/services/turnos', () => ({ turnosService: turnos }))
 vi.mock('@/services/clientes', () => ({ clientesService: clientes }))
 vi.mock('@/services/vehiculos', () => ({ vehiculosService: vehiculos }))
+vi.mock('@/services/presupuestos', () => ({ presupuestosService: presupuestos }))
 vi.mock('@/services/repuestos', () => ({ repuestosService: repuestos }))
 // Primeros pasos tiene sus propios tests y consulta otros servicios: acá se reemplaza.
 vi.mock('@/components/inicio/PrimerosPasos', () => ({ default: () => null }))
@@ -399,5 +401,29 @@ describe('Hoy — mecánico', () => {
 
     expect(await screen.findByRole('button', { name: /GG777HH/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /cobro/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('Hoy: presupuestos', () => {
+  it('primero lo que contestó el cliente; sin presupuestos no aparece el bloque', async () => {
+    auth.usuario = { id: 1, nombre: 'Ana', apellido: 'Perez', rol: 'recepcion' }
+    const fila = { orden_id: 10, orden_codigo: 'OT-1', cliente: 'Ana Paz', total: '700.00', desde: '2027-01-02T13:00:00Z' }
+    ordenes.listar.mockResolvedValue([])
+    turnos.listar.mockResolvedValue([])
+    repuestos.stockBajo.mockResolvedValue([])
+    presupuestos.pendientes.mockResolvedValueOnce([
+      { ...fila, id: 1, vehiculo: 'Ford Focus', situacion: 'esperando' },
+      { ...fila, id: 2, vehiculo: 'Fiat Cronos', situacion: 'duda' },
+    ])
+    const { unmount } = montar()
+    const enlaces = await screen.findAllByRole('link', { name: /Ana Paz/ })
+    expect(enlaces.map((enlace) => enlace.textContent)).toEqual([
+      expect.stringContaining('Tiene una duda'),
+      expect.stringContaining('Espera respuesta'),
+    ])
+    unmount()
+    montar()
+    await screen.findByText('Turnos de hoy')
+    expect(screen.queryByText('Presupuestos')).not.toBeInTheDocument()
   })
 })

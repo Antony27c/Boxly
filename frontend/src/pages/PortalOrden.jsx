@@ -7,6 +7,7 @@ import { Chip, Chips, Ficha, FichaCabecera } from '@/components/ui/Ficha'
 import Loader from '@/components/ui/Loader'
 import Patente from '@/components/ui/Patente'
 import LineaDeTiempo from '@/components/ordenes/LineaDeTiempo'
+import PresupuestoPortal from '@/components/portal/PresupuestoPortal'
 import RutaSeguimiento from '@/components/portal/RutaSeguimiento'
 import { useAuth } from '@/context/AuthContext'
 import useRecurso from '@/hooks/useRecurso'
@@ -134,6 +135,8 @@ export default function PortalOrden() {
           </Chips>
         </FichaCabecera>
       </Ficha>
+
+      <PresupuestoPortal presupuestos={orden.presupuestos} onCambio={recargar} />
 
       <section className="rounded-box border border-graphite-700 bg-graphite-800 p-5">
         <RutaSeguimiento pasos={orden.pasos} />

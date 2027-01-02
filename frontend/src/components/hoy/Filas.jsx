@@ -3,6 +3,8 @@ import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import { Ficha } from '@/components/ui/Ficha'
 import { ETIQUETA_PAGO_A_DEVOLVER, accionEjecutable, pagosDuplicados } from '@/services/ordenes'
+import { pesos } from '@/utils/formato'
+import { formatearFecha } from '@/lib/fechas'
 import { DatoOrden, DatoVehiculo, LineaPersona } from './DatosFila'
 import { ACENTO_TURNO, BOTON_FILA, FILA, acentoOrden } from './estilos'
 
@@ -76,6 +78,37 @@ export function FilaTurno({ turno, cliente, vehiculo }) {
       >
         Recibir auto
       </Button>
+    </Ficha>
+  )
+}
+
+const SITUACION = {
+  duda: { texto: 'Tiene una duda', tono: 'peligro', acento: 'danger' },
+  aceptado: { texto: 'Aceptado', tono: 'ok', acento: 'ok' },
+  aceptado_en_parte: { texto: 'Aceptado en parte', tono: 'ok', acento: 'ok' },
+  no_aceptado: { texto: 'No aceptado', tono: 'neutro', acento: 'neutro' },
+  esperando: { texto: 'Espera respuesta', tono: 'ambar', acento: 'amber' },
+}
+
+// Lo que contestó (o todavía no) el cliente; se atiende desde la orden.
+export function FilaPresupuesto({ presupuesto }) {
+  const situacion = SITUACION[presupuesto.situacion]
+  return (
+    <Ficha acento={situacion.acento} className={FILA}>
+      <Link
+        to={`/ordenes/${presupuesto.orden_id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 max-sm:pr-3"
+      >
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-base font-extrabold tracking-tight text-ink">
+            {presupuesto.vehiculo}
+          </span>
+          <span className="mt-1 block truncate text-xs text-muted">
+            {presupuesto.cliente} · {pesos(presupuesto.total)} · {formatearFecha(presupuesto.desde)}
+          </span>
+        </span>
+        <Badge tono={situacion.tono}>{situacion.texto}</Badge>
+      </Link>
     </Ficha>
   )
 }

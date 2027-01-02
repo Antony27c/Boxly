@@ -4,6 +4,7 @@ from sqlalchemy import BigInteger, and_, cast, delete, exists, func, not_, or_, 
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.v1.pagos.motivos import cargar_motivos
+from app.api.v1.presupuestos import repository as presupuestos_repository
 from app.models.detalle_orden import DetalleOrden
 from app.models.imagen_orden import ImagenOrden
 from app.models.notificacion import Notificacion
@@ -210,14 +211,15 @@ class OrdenRepository:
             select(Notificacion).where(Notificacion.orden_id == orden.id)
         ):
             db.delete(notificacion)
-        for detalle in db.scalars(
-            select(DetalleOrden).where(DetalleOrden.orden_id == orden.id)
-        ):
-            db.delete(detalle)
+        presupuestos_repository.borrar_de_orden(db, orden.id)
         for imagen in db.scalars(
             select(ImagenOrden).where(ImagenOrden.orden_id == orden.id)
         ):
             db.delete(imagen)
+        for detalle in db.scalars(
+            select(DetalleOrden).where(DetalleOrden.orden_id == orden.id)
+        ):
+            db.delete(detalle)
         db.delete(orden)
         db.commit()
 

@@ -250,6 +250,37 @@ async def enviar_notificacion_cobro(
     return await _enviar(email, asunto, html, orden_codigo, **_extra(marca))
 
 
+async def enviar_presupuesto(
+    email: str, cliente_nombre: str, vehiculo_patente: str, vehiculo_marca: str, vehiculo_modelo: str,
+    orden_codigo: str, trabajos: list[tuple[str, str]], total: str, enlace: str,
+    recordatorio: bool = False, marca: Marca | None = None,
+) -> ResultadoEnvio:
+    """El presupuesto para que lo responda en su portal. ``trabajos``: (descripción, monto)."""
+    auto = f"{vehiculo_marca} {vehiculo_modelo}"
+    if recordatorio:
+        titulo = "Tu presupuesto espera respuesta"
+        intro = f"el taller todavía no sabe si querés seguir con los trabajos de tu {_fuerte(auto)}."
+    else:
+        titulo = "Tu presupuesto está listo"
+        intro = f"el taller revisó tu {_fuerte(auto)} y te pasa lo que encontró."
+    html = estilo.pagina(
+        titulo,
+        estilo.parrafo(
+            f"Hola {_fuerte(cliente_nombre)}, {intro} Miralo y respondé si lo aceptás o si tenés "
+            "una duda."
+        )
+        + estilo.caja("Total del presupuesto", estilo.monto(total) + estilo.boton("Ver y responder", enlace))
+        + estilo.ficha([(nombre, escape(monto)) for nombre, monto in trabajos])
+        + estilo.nota(
+            f"Vehículo {escape(vehiculo_patente)}, orden {escape(orden_codigo)}. "
+            "Si preferís responder por teléfono, comunicate con tu taller."
+        ),
+        _fecha(), marca, f"Total: {total}",
+    )
+    asunto = " ".join(f"Presupuesto de tu {auto} (orden {orden_codigo})".split())
+    return await _enviar(email, asunto, html, orden_codigo, **_extra(marca))
+
+
 async def enviar_invitacion_portal(
     email: str, cliente_nombre: str, enlace: str, marca: Marca | None = None
 ) -> ResultadoEnvio:

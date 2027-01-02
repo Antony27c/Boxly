@@ -19,6 +19,7 @@ FUNCION_TELEGRAM_AUTOMATICO = "telegram_automatico"  # avisos automáticos por T
 FUNCION_ARCA = "arca"  # facturas electrónicas ARCA
 FUNCION_RECORDATORIOS_SERVICE = "recordatorios_service"  # recordatorios de service
 FUNCION_MARCA_PROPIA = "marca_propia"  # personalización de marca
+FUNCION_PRESUPUESTO_PARTES = "presupuesto_partes"  # el cliente acepta unos trabajos y otros no
 
 FUNCIONES = (
     FUNCION_GESTION,
@@ -28,6 +29,7 @@ FUNCIONES = (
     FUNCION_ARCA,
     FUNCION_RECORDATORIOS_SERVICE,
     FUNCION_MARCA_PROPIA,
+    FUNCION_PRESUPUESTO_PARTES,
 )
 
 

@@ -136,6 +136,13 @@ Los recordatorios de service van igual (manda entre las 10 y las 13, por Telegra
 # 5 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_services >> backups/recordatorios.log 2>&1
 ```
 
+El recordatorio de los presupuestos sin respuesta (uno solo, un día después de enviarlo, entre
+las 10 y las 20):
+
+```bash
+# 10 * * * *  cd /ruta/al/proyecto && docker compose exec -T api python -m scripts.recordar_presupuestos >> backups/recordatorios.log 2>&1
+```
+
 Un backup que queda solo en el VPS se pierde junto con el VPS, y sin cifrar
 expone los datos de todos los talleres. Cifrado y copia externa se activan con
 variables del `.env` (o del entorno del cron); sin ellas el backup es local y

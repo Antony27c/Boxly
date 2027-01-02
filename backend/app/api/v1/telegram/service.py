@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.pagos.service import cobra_online, puede_pagar
+from app.api.v1.presupuestos import repository as presupuestos_repository
 from app.api.v1.whatsapp import demo
 from app.core import telegram
 from app.core.config import get_settings
@@ -264,6 +265,18 @@ def _texto_orden(db: Session, orden: Orden, comentario: str, tipo: str) -> str:
     vehiculo = auto(orden.vehiculo)
     if tipo == "cobro":
         lineas.append(f"💵 El total de tu {vehiculo} es {precio(orden.costo_final)}.")
+    elif tipo in ("presupuesto", "recordatorio_presupuesto"):
+        items = presupuestos_repository.listar(db, orden.id)[0].items
+        lineas.append(
+            f"📋 Ya está el presupuesto de tu {vehiculo}."
+            if tipo == "presupuesto"
+            else f"📋 El presupuesto de tu {vehiculo} está esperando tu respuesta."
+        )
+        lineas.append("\n".join(f"• {i.descripcion}: {precio(i.subtotal)}" for i in items[:10]))
+        lineas.append(
+            f"💵 Total: {precio(sum(i.subtotal for i in items))}\n"
+            "Entrá a tu portal para aceptarlo, rechazarlo o preguntar."
+        )
     else:
         icono, frase = _ESTADO_PARA_EL_CLIENTE[orden.estado]
         lineas.append(f"{icono} Tu {vehiculo}: {ESTADOS_ORDEN[orden.estado][0]}\n{frase}")
@@ -289,11 +302,11 @@ def avisar_orden(orden_id: int, comentario: str, tipo: str = "cambio_estado") ->
             if chat_id is None:
                 return
             estado_orden = orden.estado
-            asunto = (
-                f"Cobro de la orden {orden.codigo}"
-                if tipo == "cobro"
-                else f"Orden {orden.codigo}: {ESTADOS_ORDEN[estado_orden][0]}"
-            )
+            asunto = {
+                "cobro": f"Cobro de la orden {orden.codigo}",
+                "presupuesto": f"Presupuesto de la orden {orden.codigo}",
+                "recordatorio_presupuesto": f"Recordatorio del presupuesto de la orden {orden.codigo}",
+            }.get(tipo, f"Orden {orden.codigo}: {ESTADOS_ORDEN[estado_orden][0]}")
             envio = mandar(db, chat_id, _texto_orden(db, orden, comentario, tipo))
             db.add(
                 Notificacion(

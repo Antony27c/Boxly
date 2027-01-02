@@ -2,12 +2,12 @@ import AvisosStock from '@/components/inventario/AvisosStock'
 import { pesos } from '@/utils/formato'
 import Bloque from './Bloque'
 import { MAX_ITEMS } from './estilos'
-import { FilaOrden, FilaRepuesto, FilaTurno } from './Filas'
+import { FilaOrden, FilaPresupuesto, FilaRepuesto, FilaTurno } from './Filas'
 
 /* Grilla del día de recepción y administración: avisos de stock, turnos,
    listos, sin mecánico, cobros por aprobar (admin) y stock bajo. */
 export default function BloquesDelDia({ dia }) {
-  const { datos, rol, esAdmin, avisos } = dia
+  const { datos, rol, esAdmin, avisos, presupuestos } = dia
   return (
     <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* Avisos de stock mínimo sin leer: arriba de todo y a lo ancho, son para atender ya. */}
@@ -18,6 +18,25 @@ export default function BloquesDelDia({ dia }) {
         onEntendido={avisos.marcarLeido}
         className="animate-bay-in lg:col-span-2"
       />
+
+      {/* Solo cuando hay alguno: una respuesta o una duda del cliente es para atender ya. */}
+      {presupuestos.length > 0 && (
+        <Bloque
+          titulo="Presupuestos"
+          icono="dinero"
+          destino="/ordenes"
+          cantidad={presupuestos.length}
+          delay={0}
+          className="lg:col-span-2"
+        >
+          {[...presupuestos]
+            .sort((a, b) => (a.situacion === 'esperando') - (b.situacion === 'esperando'))
+            .slice(0, MAX_ITEMS)
+            .map((presupuesto) => (
+              <FilaPresupuesto key={presupuesto.id} presupuesto={presupuesto} />
+            ))}
+        </Bloque>
+      )}
 
       <Bloque
         titulo="Turnos de hoy"

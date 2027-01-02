@@ -10,13 +10,21 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.mecanicos.service import validar_mecanico_activo
 from app.api.v1.pagos.service import cobra_online, marcar_aprobado, puede_pagar
+from app.api.v1.presupuestos import repository as presupuestos_repository
 from app.api.v1.repuestos.service import registrar_movimiento_stock
 from app.api.v1.telegram.service import programar_aviso_orden
+from app.api.v1.users import repository as users_repository
 from app.core import imagenes
 from app.core.config import UPLOADS_DIR, get_settings
-from app.core.email import enviar_notificacion_cambio_estado, enviar_notificacion_cobro, pesos
+from app.core.email import (
+    enviar_notificacion_cambio_estado,
+    enviar_notificacion_cobro,
+    enviar_presupuesto,
+    pesos,
+)
 from app.core.errores import COBRO_EMITIDO, ORDEN_PAGADA, ErrorConCodigo
 from app.core.marca import con_marca
+from app.core.security import create_invitation_token
 from app.db.session import SessionLocal, fijar_taller
 from app.models.detalle_orden import DetalleOrden
 from app.models.imagen_orden import ImagenOrden
@@ -143,6 +151,11 @@ class OrdenService:
             )
         if any(d.precio_unitario is None for d in orden.detalles):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Hay trabajos sin cotizar")
+        if presupuestos_repository.abierto(Session.object_session(orden), orden.id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Hay un presupuesto esperando respuesta. Anotá lo que contestó el cliente o anulalo.",
+            )
         if monto is None or monto <= 0:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Indicá el monto a cobrar",
@@ -442,6 +455,10 @@ class OrdenService:
             orden.estado = datos.estado
             if datos.estado == "entregado" and orden.fecha_entrega is None:
                 orden.fecha_entrega= datetime.now(timezone.utc)
+            if datos.estado in ("entregado", "cancelado"):
+                abierto = presupuestos_repository.abierto(db, orden.id)
+                if abierto is not None:
+                    abierto.estado = "anulado"
             if datos.estado == "cancelado" and self._devolver_stock(db, orden):
                 orden_repository.guardar_historial(
                     db,
@@ -510,6 +527,17 @@ class OrdenService:
                     partial(enviar_notificacion_cobro, **marca),
                     *datos_comunes, pesos(orden.costo_final), enlace_pago,
                 )
+            elif tipo in ("presupuesto", "recordatorio_presupuesto"):
+                # Pudo anularse o responderse antes de que saliera: va el último.
+                items = presupuestos_repository.listar(db, orden.id)[0].items
+                envio = anyio.from_thread.run(
+                    partial(enviar_presupuesto, **marca),
+                    *datos_comunes[:-1],
+                    [(f"{i.cantidad} x {i.descripcion}", pesos(i.subtotal)) for i in items],
+                    pesos(sum(i.subtotal for i in items)),
+                    self._enlace_portal(db, orden),
+                    tipo == "recordatorio_presupuesto",
+                )
             else:
                 envio = anyio.from_thread.run(
                     partial(enviar_notificacion_cambio_estado, **marca),
@@ -532,6 +560,16 @@ class OrdenService:
                 enviado_por_id=enviado_por_id,
             )
             return NotificacionResponse.model_validate(notificacion)
+
+    def _enlace_portal(self, db: Session, orden: Orden) -> str:
+        """La orden en el portal. Si el cliente no tiene cuenta, primero la activa y llega igual."""
+        base, ruta = get_settings().frontend_url.rstrip("/"), f"/portal/orden/{orden.id}"
+        cliente = orden.cliente
+        if users_repository.get_by_cliente_id(db, cliente.id) or users_repository.get_by_email(
+            db, cliente.email
+        ):
+            return base + ruta
+        return f"{base}/activar#token={create_invitation_token(cliente.id, cliente.email)}&ir={ruta}"
 
     def reenviar_aviso(self, db: Session, orden_id: int, usuario_id: int) -> NotificacionResponse:
         orden = self.obtener_detalle_orden(db, orden_id)
@@ -603,6 +641,12 @@ class OrdenService:
                 codigo=COBRO_EMITIDO,
             )
 
+    def _linea_en_presupuesto(self) -> HTTPException:
+        return HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este trabajo está en un presupuesto que espera respuesta. Anulalo para cambiarlo.",
+        )
+
     def _devolver_stock(self, db: Session, orden: Orden) -> bool:
         """Devuelve al stock los repuestos de las líneas de la orden.
 
@@ -640,10 +684,18 @@ class OrdenService:
         self.obtener_detalle_orden(db, orden_id)
         # `sin_dinero` lo marcó el pre-check del router en session.info.
         sin_dinero = _es_sin_dinero(db, orden_id)
-        return [
+        lineas = [
             self._a_response_detalle(d, sin_dinero=sin_dinero)
             for d in orden_repository.listar_detalles(db, orden_id)
         ]
+        esperando = presupuestos_repository.lineas_esperando(db, orden_id)
+        aceptadas = presupuestos_repository.lineas_aceptadas(db, orden_id)
+        for linea in lineas:
+            if linea.id in esperando:
+                linea.presupuesto = "esperando"
+            elif linea.id in aceptadas:
+                linea.presupuesto = "aceptado"
+        return lineas
     def agregar_detalle(
         self, db: Session, orden_id: int, datos: DetalleOrdenCreate,
         usuario: Usuario,
@@ -716,6 +768,13 @@ class OrdenService:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Linea no encontrada en esta Orden",
             )
+        if detalle_id in presupuestos_repository.lineas_esperando(db, orden_id):
+            raise self._linea_en_presupuesto()
+        if detalle_id in presupuestos_repository.lineas_aceptadas(db, orden_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="El cliente ya aceptó este precio. Quitá el trabajo y mandá otro presupuesto.",
+            )
         detalle.precio_unitario = datos.precio_unitario
         orden_repository.guardar_historial(
             db,
@@ -739,6 +798,9 @@ class OrdenService:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Linea no encontrada en esta Orden",
             )
+        if detalle_id in presupuestos_repository.lineas_esperando(db, orden_id):
+            raise self._linea_en_presupuesto()
+        presupuestos_repository.soltar_linea(db, detalle_id)
         # El stock vuelve solo si este request borró la línea: un DELETE que
         # llega tarde (doble clic) borra 0 filas y no devuelve nada.
         if not orden_repository.borrar_detalle(db, detalle):
@@ -765,13 +827,19 @@ class OrdenService:
             for img in orden_repository.listar_imagenes(db, orden_id)
         ]
     def agregar_imagen(
-        self, db: Session, orden_id: int, archivo: UploadFile, etapa: Optional[str], usuario_id: int
+        self, db: Session, orden_id: int, archivo: UploadFile, etapa: Optional[str], usuario_id: int,
+        detalle_id: Optional[int] = None,
     ) -> ImagenOrdenResponse:
         orden = self.obtener_detalle_orden(db, orden_id)
         etapa = etapa or orden.estado
         if etapa not in ESTADOS_ORDEN:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"Etapa desconocida: '{etapa}'",
+            )
+
+        if detalle_id is not None and orden_repository.obtener_detalle(db, orden_id, detalle_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Linea no encontrada en esta Orden",
             )
 
         contenido = archivo.file.read(MAX_BYTES_IMAGEN + 1)
@@ -783,6 +851,7 @@ class OrdenService:
             etapa=etapa,
             url=f"/uploads/ordenes/{orden.id}/{nombre_archivo}",
             usuario_id=usuario_id,
+            detalle_id=detalle_id,
         )
         imagen = orden_repository.guardar_imagen(db, imagen)
 

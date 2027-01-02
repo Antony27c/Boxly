@@ -28,6 +28,8 @@ TABLAS_CSV = [
     "vehiculos",
     "ordenes",
     "detalles_orden",
+    "presupuestos",
+    "presupuesto_items",
     "historial_estado",
     "repuestos",
     "turnos",

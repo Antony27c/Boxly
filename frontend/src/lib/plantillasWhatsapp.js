@@ -96,6 +96,15 @@ export function trabajosACotizar(datos = {}) {
   )
 }
 
+export function presupuestoListo(datos = {}) {
+  return unir(
+    hola(datos.cliente),
+    deTaller(datos.taller),
+    `Ya está el presupuesto de ${tuVehiculo(datos)}.`,
+    enPortal(datos.portal, 'Miralo y respondé desde acá:'),
+  )
+}
+
 export function autoListo(datos = {}) {
   return unir(
     hola(datos.cliente),

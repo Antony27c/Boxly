@@ -41,6 +41,8 @@ from app.models import (
     Orden,
     Pago,
     PagoSuscripcion,
+    Presupuesto,
+    PresupuestoItem,
     RecordatorioService,
     Repuesto,
     Taller,
@@ -164,6 +166,17 @@ CASOS_PARAMS = [
         {"archivo": ("foto.png", PNG_TINY, "image/png")},
     ),
     ("DELETE", "/api/v1/ordenes/{orden_id}/imagenes/{imagen_id}", None, None),
+    # presupuestos
+    ("GET", "/api/v1/ordenes/{orden_id}/presupuestos", None, None),
+    ("POST", "/api/v1/ordenes/{orden_id}/presupuestos", None, None),
+    ("POST", "/api/v1/ordenes/{orden_id}/presupuestos/{presupuesto_id}/anular", None, None),
+    (
+        "POST",
+        "/api/v1/ordenes/{orden_id}/presupuestos/{presupuesto_id}/respuesta",
+        {"decisiones": [{"item_id": 1, "acepta": True}], "medio": "local"},
+        None,
+    ),
+    ("POST", "/api/v1/ordenes/{orden_id}/presupuestos/{presupuesto_id}/visto", None, None),
     # pagos
     ("POST", "/api/v1/pagos/ordenes/{orden_id}", None, None),
     ("GET", "/api/v1/pagos/{pago_id}", None, None),
@@ -191,6 +204,18 @@ CASOS_PARAMS = [
     ("GET", "/api/v1/mecanicos/{mecanico_id}/calendario", None, None),
     # portal del cliente
     ("GET", "/api/v1/mis-ordenes/{orden_id}", None, None),
+    (
+        "POST",
+        "/api/v1/mis-ordenes/{orden_id}/presupuestos/{presupuesto_id}/respuesta",
+        {"decisiones": [{"item_id": 1, "acepta": True}]},
+        None,
+    ),
+    (
+        "POST",
+        "/api/v1/mis-ordenes/{orden_id}/presupuestos/{presupuesto_id}/consulta",
+        {"texto": "¿Es urgente?"},
+        None,
+    ),
     # soporte: revocar el acceso del otro taller tiene que dar 404
     ("POST", "/api/v1/soporte/accesos/{acceso_id}/revocar", None, None),
 ]
@@ -210,6 +235,7 @@ CASOS_LISTAS = [
     ("GET", "/api/v1/ordenes/estados"),
     ("GET", "/api/v1/repuestos"),
     ("GET", "/api/v1/repuestos/avisos"),
+    ("GET", "/api/v1/presupuestos/pendientes"),
     ("GET", "/api/v1/repuestos/stock-bajo"),
     ("GET", "/api/v1/soporte/accesos"),
     ("GET", "/api/v1/soporte/actividad"),
@@ -536,7 +562,16 @@ def datos():
             vehiculo_id=datos_b["vehiculo"].id, trabajo="ServiceB-centinela",
             fecha=(ahora + timedelta(days=90)).date(), taller_id=taller_b.id,
         )
-        db.add_all([acceso_a, acceso_b, recordatorio_b, *auditorias])
+        # Uno en cada taller: el respaldo y los pendientes de A no pueden traer el de B.
+        presupuesto_a, presupuesto_b = (
+            Presupuesto(
+                taller_id=datos["orden"].taller_id, orden_id=datos["orden"].id, numero=1,
+                enviado_por_id=datos["admin"].id,
+                items=[PresupuestoItem(descripcion=texto, cantidad=1, precio_unitario=10)],
+            )
+            for datos, texto in ((datos_a, "Trabajo propio"), (datos_b, "PresupuestoB-centinela"))
+        )
+        db.add_all([acceso_a, acceso_b, recordatorio_b, presupuesto_a, presupuesto_b, *auditorias])
         db.commit()
 
         # Nombres de path-param -> id de la entidad del taller B.
@@ -555,6 +590,7 @@ def datos():
             "acceso_id": acceso_b.id,
             "aviso_id": datos_b["aviso_interno"].id,
             "recordatorio_id": recordatorio_b.id,
+            "presupuesto_id": presupuesto_b.id,
         }
         headers = {
             "admin": datos_a["admin"],
@@ -582,7 +618,7 @@ def datos():
             "B0000001", "PAT-B-001", "OT-B-0001", "REP-B-001",
             "ClienteB", "MarcaB", "ModeloB", "RepuestoB", "DetalleB",
             "TrabajoB", "AvisoB", "TurnoB", "AdminB", "RecepB", "MecanicoB",
-            "CuentaB", "b-centinela", "TallerBravo", "MotivoB", "Ref-B",
+            "CuentaB", "b-centinela", "TallerBravo", "MotivoB", "PresupuestoB", "Ref-B",
         }
         return {
             "headers": headers, "b_ids": b_ids, "a_ids": a_ids,
@@ -855,6 +891,8 @@ TABLAS_RESPALDO = [
     "vehiculos",
     "ordenes",
     "detalles_orden",
+    "presupuestos",
+    "presupuesto_items",
     "historial_estado",
     "repuestos",
     "turnos",
